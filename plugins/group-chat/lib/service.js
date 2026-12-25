@@ -125,43 +125,6 @@ function humanAliasOf(group) {
 }
 
 /**
- * Aliases @-named in the message text, in order of first mention.
- *
- * A mention ends only at a non-ASCII alias character, so "@carol请答复" still
- * names carol while "@bobby" does not name bob. Unknown names are ignored.
- */
-function mentionedAliases(text, candidates) {
-  const body = fold(typeof text === 'string' ? text : '')
-  if (body === '' || !Array.isArray(candidates) || candidates.length === 0) return []
-  const hits = []
-  for (const alias of candidates) {
-    if (typeof alias !== 'string' || alias === '') continue
-    const folded = fold(alias)
-    const escaped = folded.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
-    const match = new RegExp(`@${escaped}(?![a-z0-9_-])`, 'u').exec(body)
-    if (match) hits.push({ alias, at: match.index })
-  }
-  return hits.sort((left, right) => left.at - right.at).map((hit) => hit.alias)
-}
-
-/**
- * The `*` broadcast default for `group_talk_send` (2.5.6): one reply owner is
- * named unless the caller names one itself. A person @-mentioned in the body
- * gets the turn back; otherwise the first @-named recipient answers;
- * otherwise the organizer answers (else the first agent). This returns the
- * concrete alias: a single addressed agent is its own owner, unlike the
- * explicit-`replyOwner` path where a one-recipient target ignores the hint.
- */
-function defaultBroadcastReplyOwner(text, sessionMembers, group) {
-  if (!Array.isArray(sessionMembers) || sessionMembers.length === 0) return undefined
-  const humanAlias = humanAliasOf(group)
-  const named = mentionedAliases(text, [humanAlias, ...sessionMembers.map((member) => member.alias)])
-  if (named.some((alias) => fold(alias) === fold(humanAlias))) return humanAlias
-  if (named.length > 0) return named[0]
-  return (sessionMembers.find((member) => isOrganizer(member, group)) ?? sessionMembers[0]).alias
-}
-
-/**
  * Resolve the coordination hint for a broadcast.
  *
  * 2.4.22 dropped the implicit default: an absent/blank value opens no turn, so
@@ -2498,23 +2461,17 @@ export class GroupService {
           })
         }
         const sessionMembers = targets.members.filter((member) => member.sessionId !== HUMAN_SESSION)
-        // A tool-driven `*` broadcast names a default owner (2.5.6): the person
-        // if the body @-mentions them, else the first @-named recipient, else
-        // the organizer/first agent (auto). Every other send keeps 2.4.22's
-        // "no responder unless the sender named one".
-        const defaultOwner = request.defaultBroadcastReplyOwner === true
-          && callerSessionId !== HUMAN_SESSION
-          && selector.kind === 'all'
-          ? defaultBroadcastReplyOwner(text, sessionMembers, current)
-          : undefined
         const explicitOwner = typeof request.replyOwner === 'string' && request.replyOwner.trim() !== ''
           ? request.replyOwner
           : undefined
-        // An explicit hint goes through the usual validation (none / auto /
-        // @alias, typo = error); the default is already a concrete alias.
+        // 2.6.1: only an explicit replyOwner opens a turn. The sender already
+        // named the recipients; picking one of them as the default responder
+        // contradicts that intent (a `*` broadcast stays a notification). An
+        // explicit hint goes through the usual validation (none / auto /
+        // @alias, typo = error).
         const replyOwner = explicitOwner !== undefined
           ? resolveReplyOwner(sessionMembers, explicitOwner, current)
-          : defaultOwner
+          : undefined
         // "放开" is a person-only, one-send lift of the daily budget. An agent
         // that sends `overBudget` is ignored: the flag has no wire entry point
         // for models and the guard's ceilings still bound them.

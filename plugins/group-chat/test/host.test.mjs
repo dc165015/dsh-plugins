@@ -150,7 +150,7 @@ test('Host mount registers /group, installs member tools, and uninstalls on diss
     { target: '*', message: '@bob 请确认这个发布', purpose: 'review' },
     { agent: agentA },
   )
-  assert.equal(broadcast.replyOwner, 'bob', 'a whole-room tool send names its default reply owner')
+  assert.equal(broadcast.replyOwner, undefined, 'a whole-room tool send names no reply owner by default (2.6.1)')
 
   const dissolved = await handler({ agent: agentA, rawInput: ' dissolve' })
   assert.equal(dissolved.kind, 'success')
@@ -178,6 +178,8 @@ test('model tool schemas follow allowAgentCreate and allowAgentManage', () => {
   assert.deepEqual(names({ allowAgentManage: true }), [...base, 'group_talk_manage'].sort())
   assert.deepEqual(names({ allowAgentDelegate: true }), [...base, 'group_talk_delegate'].sort())
   assert.equal(names({ allowAgentCreate: true, allowAgentManage: true, allowAgentDelegate: true }).length, 10)
+  const sendSchema = buildTools({ config: { allowAgentNote: true } }).find((tool) => tool.name === 'group_talk_send')
+  assert.equal(typeof sendSchema.parameters.properties.replyOwner?.description, 'string', 'the tool exposes an explicit replyOwner selector')
 })
 
 test('a duplicate mount for the same data file is ignored', async () => {

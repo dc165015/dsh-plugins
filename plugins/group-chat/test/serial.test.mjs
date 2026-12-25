@@ -318,9 +318,9 @@ test('a jump with no open window is inert', async () => {
   assert.equal(h.store.get(h.groupId).audit.filter((row) => row.action === 'serial-jump').length, 0)
 })
 
-test('a tool-driven * broadcast opens the turn for its default owner (2.5.6)', async () => {
+test('an explicit replyOwner on a * broadcast opens the turn (2.6.1)', async () => {
   const h = await harness()
-  const result = await h.send('session-a', { target: '*', message: 'please report status', defaultBroadcastReplyOwner: true })
+  const result = await h.send('session-a', { target: '*', message: 'please report status', replyOwner: 'auto' })
   await h.drain()
   assert.equal(result.message.replyOwner, 'b', 'auto falls back to the first other agent')
   const group = h.store.get(h.groupId)
@@ -334,9 +334,9 @@ test('a tool-driven * broadcast opens the turn for its default owner (2.5.6)', a
   assert.equal(h.store.get(h.groupId).turn, undefined, 'the owner answering closes the turn')
 })
 
-test('a * broadcast that @-mentions the person waits for the person (2.5.6)', async () => {
+test('an explicit human replyOwner on a * broadcast waits for the person (2.6.1)', async () => {
   const h = await harness()
-  const result = await h.send('session-a', { target: '*', message: '@human 请拍板', defaultBroadcastReplyOwner: true })
+  const result = await h.send('session-a', { target: '*', message: '请拍板', replyOwner: 'human' })
   await h.drain()
   assert.equal(result.message.replyOwner, 'human')
   const group = h.store.get(h.groupId)
@@ -352,7 +352,7 @@ test('a * broadcast that @-mentions the person waits for the person (2.5.6)', as
   assert.ok(h.delivered('behind the person'))
 })
 
-test('a * broadcast to an agent-only room can still hand the turn to the person (2.5.6)', async () => {
+test('an explicit human replyOwner on a * broadcast to an agent-only room still hands the turn to the person (2.6.1)', async () => {
   const h = await harness()
   const created = await h.service.create('session-a', {
     name: 'agents only',
@@ -361,9 +361,9 @@ test('a * broadcast to an agent-only room can still hand the turn to the person 
   const result = await h.service.send('session-a', {
     group: created.id,
     target: '*',
-    message: '@human please check',
+    message: 'please check',
     purpose: 'question',
-    defaultBroadcastReplyOwner: true,
+    replyOwner: 'human',
   })
   await h.drain()
   assert.equal(result.message.replyOwner, 'human')

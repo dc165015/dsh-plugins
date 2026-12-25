@@ -9,6 +9,7 @@
 群聊 Group-Chat（npm 包名 `@dc165015/dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
 
 
+> **2.6.1（补丁）：** 撤销 2.5.6 的「`*` 广播自动指定主答」：Agent 用 `group_talk_send` 发消息（包括 `*` 广播）时不再默认命名主答，也不再因此开回合；正文里 @ 到谁也都不影响主答。需要主答/回合时显式传 `replyOwner`（`"@别名"`、`"auto"` 组织者优先或 `"human"`）；人类面板发送本来就不指定主答，行为不变。
 > **2.6.0（新增）：** ① 每个群可设「发言规范」（由建群人编写，最长 1000 字，例：「本群中发言时自己需有 70% 以上把握再发言」）：建群表单（`rules`）、群详情菜单「编辑发言规范」、`/group rules [<群>] <文本>`、HTTP `setRules` 与 `group_talk_manage {action:"set_rules"}` 均可设置，只有群所有者（人类或该群 Agent 所有者）可改；`/group show`、`group_talk_list` 会显示；复制群聊时一并复制。② 成员的系统提示段（全量与紧凑两版）、消息投递信封与帮助文本都带上该群发言规范，并说明它由建群人设定、发群消息时须遵守，但不得覆盖用户/系统规则/安全策略。③ 所有对外文案同步刷新：`group_talk_relay` / `group_talk_relay_reply` 描述与提示、`group_talk_send` / `group_talk_list` / `group_talk_create` 描述、`/group help` 与命令 hint、`purpose-required` 错误与建议均覆盖 priority/receipt/最晚回复时间与发言规范（261 tests）。
 > **2.5.9（新增）：** ① 传话（`group_talk_relay` 与面板「传话」对话框）可自选优先级（low/medium/high，high 直投 `steer`）、是否要求回执（默认开）与回执最晚回复时间（工具参数 `receiptByMinutes` / HTTP 与存储的 `receiptByMs`，仅要求回执时生效，范围 1 分钟–24 小时）：要求回执的传话按该时限过期（未指定时取「发送默认值」里的时限，默认 30 分钟），过期后发起方会收到一条超时通知；不要求回执的传话沿用 `relayTtlMs`（默认 10 分钟），过期不唤醒。② 设置对话框新增「发送默认值」卡片：默认优先级、默认要求回执、回执最晚回复时间（分钟，默认 30，范围 1–1440）；优先级与回执开关改完即存，分钟数在关闭对话框时校验并保存；群聊面板发送与传话对话框的初值都取自这里，显式参数仍可覆盖（253 tests）。
 > **2.5.8（新增）：** ① 群聊优先级改为三档：**low（默认）**、medium、high——面板发消息可选，成员用 `group_talk_send` 的 `priority` 参数；旧值 `ambient`/`urgent` 自动归一为 low/high。low 仍排在群串行队列后面；medium 跳过群串行队列，但到目标会话里仍用 `deliveryMode`（默认 queue，等目标完成当前回合）；high 直投且目标侧用 `steer`（下一个 step 边界）。② 发群消息**默认要求回执**（面板开关默认开、工具参数 `receipt` 默认 true，显式 `false` 关闭）：信封带 `receipt:true` 与回执提示，要求对方先回一条确认（`purpose:"receipt"`）；回执回复本身不再要求回执；面板显示「已送达 · x/y 已回执」。③ 面板移除「插队发送」开关（工具 `jump:true` 仍保留给高级场景）。④ 记录保留可在设置对话框「记录保留」卡片里调：`historyLimit` 默认 5000、范围 0–50000，0 = 不限；改小立即裁剪现存群并把溢出写入归档 `archive/<群>.jsonl`，改大不会把已归档记录拉回；面板保存的值在重启载入时优先于 Host 配置（245 tests）。
@@ -607,7 +608,7 @@ node --test test/*.test.mjs
 - **2.5 新增**：串行窗口、复制群聊、三档优先级与默认回执、`historyLimit` 面板化（含 0 = 不限与 5000 默认）、传话/群聊的发送默认值（默认优先级、默认回执、回执最晚回复时间 30 分钟）。
 - **2.6 新增**：群的发言规范（`rules`，建群人撰写，进系统提示段/信封/面板/命令/复制群聊）。
 
-## 验证状态（2.6.0）
+## 验证状态（2.6.1）
 
 自动化验证（源码，本机）：
 
@@ -620,6 +621,7 @@ node --test test/*.test.mjs
 - 2.5.8 的三档优先级（medium 跳队列/high steer/low 排队）、回执默认开与 `receipt:false`/回执回复不连锁、队列释放保留回执，以及 `historyLimit` 面板校验（0–50000）、改小裁剪并归档、持久化面板值在重启载入时优先，均有 service / 渲染用例；
 - 2.5.9 的发送默认值（校验、局部合并、持久化、仅人类可改）、`send` 与 `relay` 采用默认值且显式参数覆盖、无回执传话过期不唤醒而带回执的过期唤醒、设置对话框默认值卡与传话对话框的渲染/提交，均有 service / 渲染用例；
 - 2.6.0 的发言规范：`normalizeRules`、建群/群主 setRules/清除/owner-only 拒绝/人类可设、复制群聊携带规则、全量与紧凑策略段及投递信封/帮助文本含发言规范、`/group rules` 解析执行、HTTP `setRules` / `create` 带规则 / 超长 `invalid-rules`、面板详情显示与「编辑发言规范」提交流程，均有 service / HTTP / 渲染用例；
+- 2.6.1 的显式主答：Agent 用 `group_talk_send`（含 `*` 广播、正文 @ 到人）默认不命名主答、不开回合；只有显式 `replyOwner`（`@别名`/`auto`/`human`）才开回合；legacy `defaultBroadcastReplyOwner` 不再生效，均有 service / host 用例；
 - 人类操作者建群、发送、管理、`@human` in-room 回执与 self-target、legacy 群可被人类管理，均有 service/HTTP 用例；
 - `main`（key `group-talk-l`）与 `sidebar.panellist`（id `group-talk-l`、order 20）注册有 client 用例；
 - 等待推导、未读水位、列表徽标、对账容错均有直接覆盖；

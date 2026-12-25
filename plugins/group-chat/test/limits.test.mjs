@@ -299,42 +299,62 @@ test('reply owner: preview default, none, explicit alias and validation', async 
   assert.equal(single.message.replyOwner, undefined)
 })
 
-test('a tool-driven * send names a default reply owner (2.5.6)', async () => {
+test('a * send names a reply owner only when the sender asks (2.6.1)', async () => {
   const { service, store } = await harness()
   const group = await withOrganizerGroup(service)
-  const auto = await service.send('session-a', { group: group.id, target: '*', message: 'please report status', defaultBroadcastReplyOwner: true })
-  assert.equal(auto.message.replyOwner, 'bob', 'auto picks the organizer first')
+  service.config.maxEstimatedTokensPerSenderPerBurst = 10_000_000
+  service.config.maxEstimatedTokensPerGroupPerBurst = 10_000_000
+  service.config.maxEstimatedTokensPerHostPerBurst = 10_000_000
+
+  const notice = await service.send('session-a', { group: group.id, target: '*', message: 'please report status' })
+  assert.equal(notice.message.replyOwner, undefined, 'a whole-room send names nobody by default')
+  assert.equal(store.get(group.id).turn, undefined, 'no turn opens without an explicit reply owner')
+
+  const mentioned = await service.send('session-a', { group: group.id, target: '*', message: '@carol 请答复' })
+  assert.equal(mentioned.message.replyOwner, undefined, 'a name in the body is not a reply owner')
+
+  // 2.5.6's flag is gone: passing it names nobody either.
+  const legacy = await service.send('session-a', { group: group.id, target: '*', message: '@bob 请答复', defaultBroadcastReplyOwner: true })
+  assert.equal(legacy.message.replyOwner, undefined)
+  assert.equal(store.get(group.id).turn, undefined)
+
+  const auto = await service.send('session-a', { group: group.id, target: '*', message: 'please report status', replyOwner: 'auto' })
+  assert.equal(auto.message.replyOwner, 'bob', 'explicit auto picks the organizer first')
   assert.equal(store.get(group.id).turn.alias, 'bob')
   assert.equal(store.get(group.id).turn.sessionId, 'session-b')
 
-  const named = await service.send('session-a', { group: group.id, target: '*', message: '@carol 请答复', defaultBroadcastReplyOwner: true })
-  assert.equal(named.message.replyOwner, 'carol', 'an @-mentioned recipient answers')
+  const named = await service.send('session-a', { group: group.id, target: '*', message: 'carol 请答复', replyOwner: '@carol' })
+  assert.equal(named.message.replyOwner, 'carol', 'explicit @alias names that recipient')
   assert.equal(store.get(group.id).turn.alias, 'carol')
 
-  const toHuman = await service.send('session-a', { group: group.id, target: '*', message: '@bob @human please decide', defaultBroadcastReplyOwner: true })
-  assert.equal(toHuman.message.replyOwner, 'human', 'a person @-mentioned in the body wins')
+  const toHuman = await service.send('session-a', { group: group.id, target: '*', message: 'please decide', replyOwner: 'human' })
+  assert.equal(toHuman.message.replyOwner, 'human', 'explicit human hands the turn back')
   assert.equal(store.get(group.id).turn.sessionId, HUMAN_SESSION)
 })
 
-test('the * default reply owner only applies to a whole-room pick with no explicit owner', async () => {
+test('a chosen pair or a single target stays unowned, and a legacy default flag does nothing (2.6.1)', async () => {
   const { service, store } = await harness()
   const group = await withOrganizerGroup(service)
+  service.config.maxEstimatedTokensPerSenderPerBurst = 10_000_000
+  service.config.maxEstimatedTokensPerGroupPerBurst = 10_000_000
+  service.config.maxEstimatedTokensPerHostPerBurst = 10_000_000
 
-  const longer = await service.send('session-a', { group: group.id, target: '*', message: '@bobby FYI', defaultBroadcastReplyOwner: true })
-  assert.equal(longer.message.replyOwner, 'bob', '@bobby is not @bob; auto applies')
-
-  const pair = await service.send('session-a', { group: group.id, target: '@bob,@carol', message: 'both', defaultBroadcastReplyOwner: true })
+  const pair = await service.send('session-a', { group: group.id, target: '@bob,@carol', message: 'both' })
   assert.equal(pair.message.replyOwner, undefined, 'a picked pair stays unowned')
-  const direct = await service.send('session-a', { group: group.id, target: '@carol', message: 'direct', defaultBroadcastReplyOwner: true })
+  const direct = await service.send('session-a', { group: group.id, target: '@carol', message: 'direct' })
   assert.equal(direct.message.replyOwner, undefined, 'a direct send stays unowned')
-  const none = await service.send('session-a', { group: group.id, target: '*', message: 'notice only', defaultBroadcastReplyOwner: true, replyOwner: 'none' })
-  assert.equal(none.message.replyOwner, undefined, 'an explicit none wins over the default')
+  const none = await service.send('session-a', { group: group.id, target: '*', message: 'notice only', replyOwner: 'none' })
+  assert.equal(none.message.replyOwner, undefined, 'an explicit none stays unowned')
+  assert.equal(store.get(group.id).turn, undefined)
 
   // The human operator is never defaulted, and the switch off keeps 2.4.22.
   const byHuman = await service.send(HUMAN_SESSION, { group: group.id, target: '*', message: 'human notice', defaultBroadcastReplyOwner: true })
   assert.equal(byHuman.message.replyOwner, undefined)
   const plain = await service.send('session-a', { group: group.id, target: '*', message: 'plain notice' })
   assert.equal(plain.message.replyOwner, undefined)
+  // The legacy flag is ignored: a whole-room send still names nobody.
+  const flagged = await service.send('session-a', { group: group.id, target: '*', message: '@bob @human please decide', defaultBroadcastReplyOwner: true })
+  assert.equal(flagged.message.replyOwner, undefined)
 })
 
 test('a multi-target send reaches exactly the picked members', async () => {

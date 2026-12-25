@@ -172,14 +172,14 @@ export function buildTools(service) {
       const groups = service.listFor(caller, { messageLimit: 4 }).map((group) => summarize(group, caller))
       return {
         groups,
-        usage: 'Send with group_talk_send({group, target:"@alias"|"#role"|"*"|"@a,@b", message, priority?, receipt?}). priority: low (default unless the settings dialog changed it; waits for the target turn and the room queue), medium (skips the room serial queue, still waits for the target turn), high (steered in at the next step boundary); neither aborts a running tool. receipt: settings default (true unless the human changed it; recipients acknowledge with purpose="receipt" first by the receipt deadline from the settings, default 30 minutes); pass false for plain notices. Each group may carry 发言规范 (speaking rules written by its creator); read them above and follow them when sending. Relay one-to-one confirmations with group_talk_relay({to,intent,message,priority?,receipt?,receiptByMinutes?}); options default to the settings dialog. A "*" send names a default reply owner: a person @-mentioned in the text, else the first @-named recipient, else the organizer/first member when several agents are addressed. Roles are advisory; only the owner can manage the group.',
+        usage: 'Send with group_talk_send({group, target:"@alias"|"#role"|"*"|"@a,@b", message, priority?, receipt?, replyOwner?}). priority: low (default unless the settings dialog changed it; waits for the target turn and the room queue), medium (skips the room serial queue, still waits for the target turn), high (steered in at the next step boundary); neither aborts a running tool. receipt: settings default (true unless the human changed it; recipients acknowledge with purpose="receipt" first by the receipt deadline from the settings, default 30 minutes); pass false for plain notices. Each group may carry 发言规范 (speaking rules written by its creator); read them above and follow them when sending. Relay one-to-one confirmations with group_talk_relay({to,intent,message,priority?,receipt?,receiptByMinutes?}); options default to the settings dialog. A send names no reply owner unless the sender passes replyOwner ("@alias" | "auto" | "none"): without it — including a "*" broadcast — nobody is asked to answer and no turn opens. Roles are advisory; only the owner can manage the group.',
       }
     },
   })
 
   tools.push({
     name: 'group_talk_send',
-    description: 'Send a durable message to another member session in a group. target is @alias for one member, @a,@b for a chosen few, #role for every member with that role, or * for all other members; targets accepts the same selectors as an array. The target session is resumed if inactive. A normal assistant answer is not delivered to the group; use this tool to reply. A multi-recipient send names no reply owner by default, so nobody is asked to answer; address @alias directly (or pass a #role) when you need someone to respond. A * (whole-group) send names a default reply owner: a person @-mentioned in the text, else the first @-named recipient, else the organizer/first member (when several agents are addressed). Sends are rate-limited, deduplicated and charged against daily group/sender/target budgets. priority: low (default unless the settings dialog sets another) waits in the group queue while another member is working; medium skips the queue; high is steered in at the next step boundary. receipt (settings default, true unless changed) asks recipients to acknowledge first with purpose "receipt"; the receipt deadline also comes from the settings dialog. With serial turns on (the default), the result reports queued/queuePosition/queueLength, and the panel shows the window and queue. Messages to the member holding the window, medium/high sends, nudges and replies, and the human bypass skip the queue; a send may also pass jump:true to bypass the queue once (scheduling/correction; member jumps can be disabled by serialAgentJump). Each group may carry 发言规范 (speaking rules written by its creator); follow them when deciding whether and how to send.',
+    description: 'Send a durable message to another member session in a group. target is @alias for one member, @a,@b for a chosen few, #role for every member with that role, or * for all other members; targets accepts the same selectors as an array. The target session is resumed if inactive. A normal assistant answer is not delivered to the group; use this tool to reply. A send names no reply owner unless the sender passes replyOwner: "@alias" names that recipient as the only responder (opens a turn); "auto" picks the organizer, else the first recipient; "none" (the default) names nobody and opens no turn. Without replyOwner — a @alias, a #role or a * broadcast alike — nobody is asked to answer; address @alias directly when you need someone to respond. Sends are rate-limited, deduplicated and charged against daily group/sender/target budgets. priority: low (default unless the settings dialog sets another) waits in the group queue while another member is working; medium skips the queue; high is steered in at the next step boundary. receipt (settings default, true unless changed) asks recipients to acknowledge first with purpose "receipt"; the receipt deadline also comes from the settings dialog. With serial turns on (the default), the result reports queued/queuePosition/queueLength, and the panel shows the window and queue. Messages to the member holding the window, medium/high sends, nudges and replies, and the human bypass skip the queue; a send may also pass jump:true to bypass the queue once (scheduling/correction; member jumps can be disabled by serialAgentJump). Each group may carry 发言规范 (speaking rules written by its creator); follow them when deciding whether and how to send.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -212,6 +212,10 @@ export function buildTools(service) {
           type: 'boolean',
           description: 'Ask the recipients to acknowledge receipt first, by the deadline set in the settings dialog. Defaults to the settings value (true unless the human changed it); pass false for plain notices that need no acknowledgement. The acknowledgement itself is sent with purpose "receipt" and asks for no further receipt.',
         },
+        replyOwner: {
+          type: 'string',
+          description: 'Explicit reply owner: "@alias" (must be one of the recipients; opens a turn for that member), "auto" (the organizer, else the first recipient), or "none" (the default: no reply owner and no turn).',
+        },
         purpose: {
           type: 'string',
           enum: [...MESSAGE_PURPOSES],
@@ -241,7 +245,7 @@ export function buildTools(service) {
         receipt: typeof args.receipt === 'boolean' ? args.receipt : undefined,
         purpose,
         jump: args.jump === true,
-        defaultBroadcastReplyOwner: true,
+        replyOwner: typeof args.replyOwner === 'string' ? args.replyOwner : undefined,
       })
       return {
         group: { id: result.group.id, name: result.group.name, status: result.group.status },

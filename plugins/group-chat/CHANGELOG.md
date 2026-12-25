@@ -1,3 +1,9 @@
+## 2.6.1
+
+- **撤销 2.5.6 的 `*` 广播默认主答**（用户 2026-12-25）：Agent 用 `group_talk_send` 发消息（包括 `*` 广播）不再默认命名主答、不再因此开回合；正文 @ 到人也不影响主答。仅显式 `replyOwner`（`"@别名"`、`"auto"`、`"human"`）才命名主答并开回合；`lib/service.js` 删除 `mentionedAliases` 与 `defaultBroadcastReplyOwner`。`group_talk_send` 工具新增 `replyOwner` 参数（`"@alias" | "auto" | "none"`），描述/usage 更新为「默认无主答」。
+- 测试：`test/limits.test.mjs` 两个默认主答用例改为 2.6.1 断言（默认无主答、正文 @ 不算、legacy flag 无效、显式 auto/@carol/human 才开回合）；`test/serial.test.mjs` 3 例显式传 `replyOwner`；`test/host.test.mjs` 断言广播无主答、schema 含 `replyOwner`。
+- Tests: 261/261（1 项 POSIX-only 用例在 Windows 上跳过）。
+
 ## 2.6.0
 
 - **群的发言规范（发言规范 / speaking rules）**（用户 2026-12-25）：每个群新增 `rules` 字段（字符串，最长 1000 字，去掉 `\u0000` 后取 trim；非字符串或超长抛 `invalid-rules`）。建群时可带 `rules`（面板「新建群聊」表单、`group_talk_create`、HTTP `create`）；群所有者可改：群详情菜单「编辑发言规范」、`/group rules [<群>] <文本>`、HTTP `setRules`、`group_talk_manage {action:"set_rules"}`；只有群所有者（人类或该群 Agent 所有者）可改（`requireOwner`）。`/group show` 与 `group_talk_list` 显示；`copyGroup` 复制规则但各位独立。
