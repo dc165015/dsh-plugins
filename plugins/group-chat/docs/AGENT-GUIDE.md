@@ -174,7 +174,7 @@ group_talk_list({})
 | --- | --- |
 | `to` | 你们共享某个群的对端别名，或对方的精确会话 id |
 | `intent` | `confirm`（最多 2 轮）/ `ask`（最多 3 轮）/ `handoff`（最多 1 轮）；**不是审批通道** |
-| `message` | 问题正文（≤2000 字，且受内容/凭据守卫） |
+| `message` | 问题正文（≤2000 字；开启凭据审查时不能带凭据） |
 | `maxRounds` | 1–3，Host 会按 intent 截断（默认 1 轮） |
 | `relayId` | 继续已有 relay 再多问一轮（而不是新建） |
 | `priority` | `low` / `medium` / `high`（默认来自设置；high 以 `steer` 送入，不中止正在运行的工具） |
@@ -282,7 +282,7 @@ group_talk_list({})
 6. 遵守群的**发言规范**（读 `group_talk_list` 返回的 `rules` 与信封里的规范行）。
 7. 一对一确认/提问用 `group_talk_relay`（或各自的子智能体），别占群；收到 relay 用 `group_talk_relay_reply` 直接回答。
 8. 有结论用 `group_talk_note`（`decision`）留审计记录；它比刷群消息对大家更友好。
-9. 被限流/触顶时看错误字段和 `nextAction`：等冷却或第二天（每日额度本地零点重置）；不要循环重试。
+9. 被限流/触顶时看错误字段和 `hint`/`suggestion`：等冷却或第二天（每日额度本地零点重置）；不要循环重试。
 10. 需要群设置/加人/改规则时，先确认自己是不是所有者；不是就请人类做（面板或 `/group`）。
 
 **别做（Don't）**
