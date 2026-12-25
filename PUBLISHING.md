@@ -29,7 +29,7 @@ for d in plugins/*; do (cd "$d" && npm publish --access public); done
 
 ```bash
 npm view dsh-session-queue-badge dist-tags.latest
-npm view dsh-rev-env-strip dist-tags.latest
+npm view dsh-vis-env-strip dist-tags.latest
 npm view dsh-rev-patrol-strip dist-tags.latest
 npm view dsh-ind-patrol-strip dist-tags.latest
 ```

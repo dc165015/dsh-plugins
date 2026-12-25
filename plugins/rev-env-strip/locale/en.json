@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Rev env strip",
-    "description": "Shows the intraday market-breadth snapshot (state, limit up/down, up ratio, volume ratio, turnover, promotion rate, height, index) in the session header, refreshed every 15 seconds from the local intraday env file."
-  }
-}

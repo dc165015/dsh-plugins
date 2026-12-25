@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const plugins = [
   ['session-queue-badge', 'dsh-session-queue-badge', 'session'],
-  ['rev-env-strip', 'dsh-rev-env-strip', 'ui'],
+  ['vis-env-strip', 'dsh-vis-env-strip', 'ui'],
   ['rev-patrol-strip', 'dsh-rev-patrol-strip', 'ui'],
   ['ind-patrol-strip', 'dsh-ind-patrol-strip', 'ui'],
 ];

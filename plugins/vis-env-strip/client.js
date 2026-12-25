@@ -1,11 +1,11 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-rev-env-strip',
+  id: 'dsh-vis-env-strip',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const NS = 'rev-env-strip';
+    const NS = 'vis-env-strip';
     const POLL_MS = 15000;
-    const URL = '/api/rev-env';
+    const URL = '/api/vis-env';
 
     const DICT = {
       zh: {
@@ -85,21 +85,21 @@ window.__ModuleLoader__.load({
     };
 
     const CSS = `
-.rev-env-strip{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;box-sizing:border-box;width:100%;min-width:0;padding:6px 28px 0 20px;font-size:15px;line-height:22px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
-.rev-env-strip__item{display:inline-flex;align-items:center;flex:0 0 auto;padding:2px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);text-align:left}
-.rev-env-strip__state{font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary)}
-.rev-env-strip__time{padding:0 0 0 10px;border:0;background:none;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
-.rev-env-strip__flag{color:var(--dsw-alias-label-caption)}
-.rev-env-strip__warn{color:var(--dsw-alias-state-error-primary)}
-.rev-env-strip__none{color:var(--dsw-alias-label-caption)}
-.rev-env-strip__arrow{font-size:13px;line-height:1;margin-left:5px;font-weight:700}
-.rev-env-strip__arrow--up{color:var(--dsw-alias-state-error-primary)}
-.rev-env-strip__arrow--down{color:var(--dsw-alias-state-success-primary)}
-.rev-env-strip__item.rev-env-strip__plus{color:var(--dsw-alias-state-error-primary)}
-.rev-env-strip__item.rev-env-strip__minus{color:var(--dsw-alias-state-success-primary)}
-@media (max-width:1700px){.rev-env-strip__t3{display:none}}
-@media (max-width:1280px){.rev-env-strip__t2{display:none}}
-@media (max-width:980px){.rev-env-strip__t1{display:none}}
+.vis-env-strip{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;box-sizing:border-box;width:100%;min-width:0;padding:6px 28px 0 20px;font-size:15px;line-height:22px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
+.vis-env-strip__item{display:inline-flex;align-items:center;flex:0 0 auto;padding:2px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);text-align:left}
+.vis-env-strip__state{font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.vis-env-strip__time{padding:0 0 0 10px;border:0;background:none;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
+.vis-env-strip__flag{color:var(--dsw-alias-label-caption)}
+.vis-env-strip__warn{color:var(--dsw-alias-state-error-primary)}
+.vis-env-strip__none{color:var(--dsw-alias-label-caption)}
+.vis-env-strip__arrow{font-size:13px;line-height:1;margin-left:5px;font-weight:700}
+.vis-env-strip__arrow--up{color:var(--dsw-alias-state-error-primary)}
+.vis-env-strip__arrow--down{color:var(--dsw-alias-state-success-primary)}
+.vis-env-strip__item.vis-env-strip__plus{color:var(--dsw-alias-state-error-primary)}
+.vis-env-strip__item.vis-env-strip__minus{color:var(--dsw-alias-state-success-primary)}
+@media (max-width:1700px){.vis-env-strip__t3{display:none}}
+@media (max-width:1280px){.vis-env-strip__t2{display:none}}
+@media (max-width:980px){.vis-env-strip__t1{display:none}}
 `;
 
     function isNum(v) {
@@ -159,8 +159,8 @@ window.__ModuleLoader__.load({
       if (!snap || !snap.ok) {
         return h(React.Fragment, null,
           h('style', { key: 'css' }, CSS),
-          h('div', { className: 'rev-env-strip', 'data-testid': 'rev-env-strip', title: errText || t('none_tip') },
-            h('span', { className: 'rev-env-strip__item rev-env-strip__none' }, t('none'))));
+          h('div', { className: 'vis-env-strip', 'data-testid': 'vis-env-strip', title: errText || t('none_tip') },
+            h('span', { className: 'vis-env-strip__item vis-env-strip__none' }, t('none'))));
       }
 
       const m = snap.metrics || {};
@@ -172,7 +172,7 @@ window.__ModuleLoader__.load({
       };
       const scCls = (prefix) => {
         const s = scoreOf(prefix);
-        return s > 0 ? ' rev-env-strip__plus' : (s < 0 ? ' rev-env-strip__minus' : '');
+        return s > 0 ? ' vis-env-strip__plus' : (s < 0 ? ' vis-env-strip__minus' : '');
       };
       const cv = (snap.cmp && snap.cmp.values) || {};
       const cmpIdx = (cv.index && typeof cv.index === 'object') ? cv.index : {};
@@ -190,19 +190,19 @@ window.__ModuleLoader__.load({
       const num2 = (v) => dec(v, 2);
       const items = [];
       const add = (cls, text, cur, base, shown, tip) => items.push({ cls, text, arrow: arrowOf(cur, base, shown), tip });
-      items.push({ cls: 'rev-env-strip__state', text: t('env') + ' ' + (snap.state || '—'), tip: t('tip_env') });
-      add('rev-env-strip__t1' + scCls('涨停强度'), t('zt', { v: roundInt(m.zt) }), m.zt, cv.zt, roundInt, t('tip_zt'));
-      add('rev-env-strip__t1' + scCls('亏钱效应'), t('dt', { v: roundInt(m.dt) }), m.dt, cv.dt, roundInt, t('tip_dt'));
-      add('rev-env-strip__t2' + scCls('赚钱效应'), t('up_ratio', { v: roundPct(m.up_ratio) }), m.up_ratio, cv.up_ratio, pctStr, t('tip_up_ratio'));
-      add('rev-env-strip__t1' + scCls('量价'), t('amount_ratio', { v: dec(m.amount_ratio, 2) }), m.amount_ratio, cv.amount_ratio, num2, t('tip_amount_ratio'));
-      add('rev-env-strip__t1', t('amount', { v: roundInt(m.amount), b: dec(isNum(m.amount) ? m.amount / 10 : null, 1) }), m.amount, cv.amount, roundInt, t('tip_amount'));
-      add('rev-env-strip__t2', t('prev_zt', { v: roundInt(m.prev_zt) }), m.prev_zt, cv.prev_zt, roundInt, t('tip_prev_zt'));
-      add('rev-env-strip__t2', t('cont', { v: roundPct(m.cont) }), m.cont, cv.cont, pctStr, t('tip_cont'));
-      add('rev-env-strip__t2', t('height', { v: roundInt(m.height) }), m.height, cv.height, roundInt, t('tip_height'));
-      add('rev-env-strip__t2' + scCls('趋势'), t('ma20_ratio', { v: roundPct(m.ma20_ratio) }), m.ma20_ratio, cv.ma20_ratio, pctStr, t('tip_ma20_ratio'));
-      add('rev-env-strip__t3', t('idx_sh', { v: dec(ix.sh, 2) }), ix.sh, cmpIdx.sh, num2, t('tip_idx_sh'));
-      add('rev-env-strip__t3', t('idx_sz', { v: dec(ix.sz, 2) }), ix.sz, cmpIdx.sz, num2, t('tip_idx_sz'));
-      add('rev-env-strip__t3', t('idx_cyb', { v: dec(ix.cyb, 2) }), ix.cyb, cmpIdx.cyb, num2, t('tip_idx_cyb'));
+      items.push({ cls: 'vis-env-strip__state', text: t('env') + ' ' + (snap.state || '—'), tip: t('tip_env') });
+      add('vis-env-strip__t1' + scCls('涨停强度'), t('zt', { v: roundInt(m.zt) }), m.zt, cv.zt, roundInt, t('tip_zt'));
+      add('vis-env-strip__t1' + scCls('亏钱效应'), t('dt', { v: roundInt(m.dt) }), m.dt, cv.dt, roundInt, t('tip_dt'));
+      add('vis-env-strip__t2' + scCls('赚钱效应'), t('up_ratio', { v: roundPct(m.up_ratio) }), m.up_ratio, cv.up_ratio, pctStr, t('tip_up_ratio'));
+      add('vis-env-strip__t1' + scCls('量价'), t('amount_ratio', { v: dec(m.amount_ratio, 2) }), m.amount_ratio, cv.amount_ratio, num2, t('tip_amount_ratio'));
+      add('vis-env-strip__t1', t('amount', { v: roundInt(m.amount), b: dec(isNum(m.amount) ? m.amount / 10 : null, 1) }), m.amount, cv.amount, roundInt, t('tip_amount'));
+      add('vis-env-strip__t2', t('prev_zt', { v: roundInt(m.prev_zt) }), m.prev_zt, cv.prev_zt, roundInt, t('tip_prev_zt'));
+      add('vis-env-strip__t2', t('cont', { v: roundPct(m.cont) }), m.cont, cv.cont, pctStr, t('tip_cont'));
+      add('vis-env-strip__t2', t('height', { v: roundInt(m.height) }), m.height, cv.height, roundInt, t('tip_height'));
+      add('vis-env-strip__t2' + scCls('趋势'), t('ma20_ratio', { v: roundPct(m.ma20_ratio) }), m.ma20_ratio, cv.ma20_ratio, pctStr, t('tip_ma20_ratio'));
+      add('vis-env-strip__t3', t('idx_sh', { v: dec(ix.sh, 2) }), ix.sh, cmpIdx.sh, num2, t('tip_idx_sh'));
+      add('vis-env-strip__t3', t('idx_sz', { v: dec(ix.sz, 2) }), ix.sz, cmpIdx.sz, num2, t('tip_idx_sz'));
+      add('vis-env-strip__t3', t('idx_cyb', { v: dec(ix.cyb, 2) }), ix.cyb, cmpIdx.cyb, num2, t('tip_idx_cyb'));
 
       const gen = typeof snap.generated === 'string' ? snap.generated : '';
       const hhmm = gen.length >= 16 ? gen.slice(11, 16) : '—';
@@ -224,17 +224,17 @@ window.__ModuleLoader__.load({
       ].filter(Boolean).join('\n');
 
       const kids = items.map((it, i) =>
-        h('span', { key: 'i' + i, className: 'rev-env-strip__item ' + (it.cls || ''), title: it.tip || undefined },
+        h('span', { key: 'i' + i, className: 'vis-env-strip__item ' + (it.cls || ''), title: it.tip || undefined },
           it.text,
-          it.arrow ? h('span', { key: 'a', className: 'rev-env-strip__arrow rev-env-strip__arrow--' + it.arrow.d, title: it.arrow.tip }, it.arrow.s) : null));
-      kids.push(h('span', { key: 'time', className: 'rev-env-strip__item rev-env-strip__time' }, shownTime));
-      if (flag) kids.push(h('span', { key: 'flag', className: 'rev-env-strip__item ' + (warn && !failed ? 'rev-env-strip__warn' : 'rev-env-strip__flag') }, flag));
+          it.arrow ? h('span', { key: 'a', className: 'vis-env-strip__arrow vis-env-strip__arrow--' + it.arrow.d, title: it.arrow.tip }, it.arrow.s) : null));
+      kids.push(h('span', { key: 'time', className: 'vis-env-strip__item vis-env-strip__time' }, shownTime));
+      if (flag) kids.push(h('span', { key: 'flag', className: 'vis-env-strip__item ' + (warn && !failed ? 'vis-env-strip__warn' : 'vis-env-strip__flag') }, flag));
 
       return h(React.Fragment, null,
         h('style', { key: 'css' }, CSS),
         h('div', {
-          className: 'rev-env-strip',
-          'data-testid': 'rev-env-strip',
+          className: 'vis-env-strip',
+          'data-testid': 'vis-env-strip',
           'data-stale': snap.stale ? '1' : '0',
           title: (failed ? '离线：' + errText + '\n' : '') + tip,
         }, kids));
@@ -249,10 +249,10 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, DICT), 'rev-env-strip: dictionaries');
+        ctx.effect(() => ctx.locale.register(NS, DICT), 'vis-env-strip: dictionaries');
         ctx.slots.inject('conversation.hero.frame', () => ctx.slots.register({
           name: 'conversation.hero.frame',
-          id: 'rev-env-strip',
+          id: 'vis-env-strip',
           order: 5,
           locale: NS,
         }, EnvStripLayer));

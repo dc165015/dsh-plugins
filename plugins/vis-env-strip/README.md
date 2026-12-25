@@ -1,8 +1,8 @@
-# 股评环境条 (dsh-rev-env-strip)
+# 宏观环境巡查条 (dsh-vis-env-strip)
 
 DSH Web 客户端插件：在会话内容区顶部（标签页下方第一行，整宽）常驻显示盘中环境指标（每条一个横条、不换行、15px 字号），
-数据来自 `D:\股票\学习\盘中环境.json`（只读），由 Host 插件路由 `GET /api/rev-env` 提供同源自带的精简 JSON。
-挂载位置：`conversation.hero.frame`（hoc 层、scope=root，`id: rev-env-strip`、`order: 5`），层内返回 `[环境条, children]`；三条顶条由同级 hoc 层按 order 嵌套：**本环境条** → ind 板块巡查条（order 20）→ rev 个股巡查条（order 30）。不再占 `conversation.header.leading`，也不再声明 `rev.header.strips` 子槽。
+数据来自 `D:\股票\学习\盘中环境.json`（只读），由 Host 插件路由 `GET /api/vis-env` 提供同源自带的精简 JSON。
+挂载位置：`conversation.hero.frame`（hoc 层、scope=root，`id: vis-env-strip`、`order: 5`），层内返回 `[环境条, children]`；三条顶条由同级 hoc 层按 order 嵌套：**本环境条** → ind 板块巡查条（order 20）→ rev 个股巡查条（order 30）。不再占 `conversation.header.leading`，也不再声明 `rev.header.strips` 子槽。
 
 ## 显示
 
@@ -38,9 +38,9 @@ DSH Web 客户端插件：在会话内容区顶部（标签页下方第一行，
 ## 安装
 
 ```bash
-dsh plugin --profile <profile> add dsh-rev-env-strip
+dsh plugin --profile <profile> add dsh-vis-env-strip
 ```
 
-也可以在 DSH 的 **插件 → 添加插件** 中搜索 `dsh-rev-env-strip`，或在 dsh-market 中安装。从源码目录安装时，在插件页的 **添加插件** 中选择本目录即可。
+也可以在 DSH 的 **插件 → 添加插件** 中搜索 `dsh-vis-env-strip`，或在 dsh-market 中安装。从源码目录安装时，在插件页的 **添加插件** 中选择本目录即可。
 
 > **运行前提**：插件读取固定的本地路径 `D:\股票\学习\盘中环境.json 与 D:/股票/学习/vis/环境分快照/对比_最新.json`（定义在 `index.js` 顶部常量）。没有这些数据文件时会按界面设计显示为空/离线状态；换机器使用时，请保证路径和数据文件一致，或按需修改常量后重新打包。

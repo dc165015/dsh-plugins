@@ -5,7 +5,7 @@
 | 包名 | 作用 |
 | --- | --- |
 | `dsh-session-queue-badge` | 侧栏排队角标；下一轮把排队消息按优先级批量交给模型；每条消息操作栏「引用整条消息」 |
-| `dsh-rev-env-strip` | 会话顶部 A 股盘中环境指标条（读取本地盘中环境快照） |
+| `dsh-vis-env-strip` | 宏观环境巡查条：会话顶部 A 股盘中环境快照（读取本地盘中环境数据） |
 | `dsh-rev-patrol-strip` | 会话顶部个股盘中巡查状态条（读取本地巡查产物） |
 | `dsh-ind-patrol-strip` | 会话顶部中观板块巡查状态条（读取本地板块巡检数据） |
 
@@ -15,7 +15,7 @@
 
 ```bash
 dsh plugin --profile <profile> add dsh-session-queue-badge
-dsh plugin --profile <profile> add dsh-rev-env-strip
+dsh plugin --profile <profile> add dsh-vis-env-strip
 dsh plugin --profile <profile> add dsh-rev-patrol-strip
 dsh plugin --profile <profile> add dsh-ind-patrol-strip
 ```
@@ -28,9 +28,9 @@ dsh plugin --profile <profile> add dsh-ind-patrol-strip
 
 ## 数据依赖（三个股票条）
 
-`dsh-rev-env-strip`、`dsh-rev-patrol-strip`、`dsh-ind-patrol-strip` 不联网，只读取本机固定路径下的 JSON/JSONL 数据：
+`dsh-vis-env-strip`、`dsh-rev-patrol-strip`、`dsh-ind-patrol-strip` 不联网，只读取本机固定路径下的 JSON/JSONL 数据：
 
-- `dsh-rev-env-strip`：`D:\股票\学习\盘中环境.json` 与 `D:/股票/学习/vis/环境分快照/对比_最新.json`
+- `dsh-vis-env-strip`：`D:\股票\学习\盘中环境.json` 与 `D:/股票/学习/vis/环境分快照/对比_最新.json`
 - `dsh-rev-patrol-strip`：`D:\股票\股评\盘中巡查\<日期>\`
 - `dsh-ind-patrol-strip`：`D:\股票\学习\ind\数据\`
 

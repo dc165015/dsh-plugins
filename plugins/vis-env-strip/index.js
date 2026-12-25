@@ -4,12 +4,12 @@
  */
 import { readFile } from 'node:fs/promises'
 
-export const name = 'rev-env-strip'
+export const name = 'vis-env-strip'
 export const inject = ['connection']
 
 export const ENV_PATH = 'D:\\股票\\学习\\盘中环境.json'
 export const MAX_AGE_S = 900
-export const ROUTE = '/api/rev-env'
+export const ROUTE = '/api/vis-env'
 // 环境分快照（vis 的 env_score_snap.py 每 5 分钟写）的「较昨日同刻」对比产物（只读）
 export const CMP_PATH = 'D:/股票/学习/vis/环境分快照/对比_最新.json'
 
@@ -130,6 +130,6 @@ export function apply(ctx) {
         requestBody: 'buffered',
         fetch: handler,
       }),
-    'rev-env-strip: /api/rev-env',
+    'vis-env-strip: /api/vis-env',
   )
 }

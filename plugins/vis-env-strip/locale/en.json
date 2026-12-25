@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Macro environment patrol strip",
+    "description": "Shows a macro environment patrol strip with the intraday market-breadth snapshot (state, limit up/down, up ratio, volume ratio, turnover, promotion rate, height, index) at the top of each session, refreshed every 15 seconds from the local intraday env file."
+  }
+}

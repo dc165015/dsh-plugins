@@ -6,7 +6,7 @@ DSH Web 客户端插件：在**会话内容区顶部**（标题/标签页之下�
 ## 位置（槽位）
 
 - 挂 `conversation.hero.frame`（kind=hoc、scope=root，`id: ind-patrol-strip`、`order: 20`），层内返回 `[ind 条, children]`，即条在会话滚动体（`data-conversation-scroll`）之前、`.body` 纵向流里占一行。
-- 三条顶条按 order 嵌套：vis 环境条（rev-env-strip，order 5）→ **本板块巡查条（order 20）** → rev 个股巡查条（rev-patrol-strip，order 30）→ 消息滚动体；都在标签页下方。
+- 三条顶条按 order 嵌套：vis 环境条（vis-env-strip，order 5）→ **本板块巡查条（order 20）** → rev 个股巡查条（rev-patrol-strip，order 30）→ 消息滚动体；都在标签页下方。
 - 全实例所有会话可见（含 hero 空白首页）；不占 `conversation.header.leading`。
 
 ## 显示
@@ -34,7 +34,7 @@ DSH Web 客户端插件：在**会话内容区顶部**（标题/标签页之下�
 
 - 只读 `D:\股票\学习\ind\数据\` 三个文件，不写盘、不连 8898、不外连。
 - 心跳新鲜阈值与巡检脚本 `HB_FRESH = 90` 一致；扫描节拍 420s，停更阈值 720s；jsonl 最多读尾部 4MB / 最近 4000 行。
-- 不改 `ind_watch_loop.py` / `交易面板服务.py`；`ind_watch.py` 仅由本线 2026-12-23 增了 `layer: "reverse"` 反向异动块（阈值 `REVERSE_SPEED_MIN = -0.30`、冷却 `REVERSE_COOLDOWN_MIN = 60`，基准 `state["all"]` 为上一拍全板块中位涨幅）；不动 `rev_env_strip/*`、`rev_patrol_strip/*`。
+- 不改 `ind_watch_loop.py` / `交易面板服务.py`；`ind_watch.py` 仅由本线 2026-12-23 增了 `layer: "reverse"` 反向异动块（阈值 `REVERSE_SPEED_MIN = -0.30`、冷却 `REVERSE_COOLDOWN_MIN = 60`，基准 `state["all"]` 为上一拍全板块中位涨幅）；不动 `vis_env_strip/*`、`rev_patrol_strip/*`。
 
 ## 安装
 

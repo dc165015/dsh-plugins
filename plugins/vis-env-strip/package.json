@@ -1,5 +1,5 @@
 {
-  "name": "dsh-rev-env-strip",
+  "name": "dsh-vis-env-strip",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -30,7 +30,7 @@
       ]
     }
   },
-  "description": "Adds a live A-share intraday environment strip to the top of DSH sessions, reading market snapshots from local files.",
+  "description": "Adds a live A-share macro environment patrol strip to the top of DSH sessions, reading market snapshots from local files.",
   "license": "MIT",
   "author": "dc165015",
   "keywords": [
@@ -44,9 +44,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/dc165015/dsh-plugins.git",
-    "directory": "plugins/rev-env-strip"
+    "directory": "plugins/vis-env-strip"
   },
-  "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/rev-env-strip",
+  "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/vis-env-strip",
   "bugs": {
     "url": "https://github.com/dc165015/dsh-plugins/issues"
   }
