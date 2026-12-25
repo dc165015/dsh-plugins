@@ -1,4 +1,4 @@
-# 股评巡查条 (dsh-rev-patrol-strip)
+# 个股巡查条 (dsh-rev-patrol-strip)
 
 DSH Web 客户端插件：在会话内容区顶部（标签页之下、消息滚动体之上）常驻显示 rev 盘中巡检的状态（一行）。
 挂载位置：`conversation.hero.frame`（hoc 层、scope=root，`id: rev-patrol-strip`、`order: 30`），排在 vis 环境条（order 5）与 ind 板块巡查条（order 20）之下、消息滚动体之前；不再依赖 vis-env-strip 的子槽。
