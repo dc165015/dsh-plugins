@@ -180,6 +180,19 @@ test('group sprawl is capped per member and per Host', async () => {
   )
 })
 
+test('zero ceilings mean unlimited: many rooms and a full-room broadcast pass (2.7.0)', async () => {
+  const { service, calls } = await harness({
+    maxGroupsPerSession: 0, maxGroupsTotal: 0, maxRecipientsPerSend: 0, maxBroadcastRecipients: 0, burstWindowMs: 0,
+  })
+  for (let index = 0; index < 8; index += 1) {
+    await service.create('session-a', { name: `Room ${index}`, members: members(1) })
+  }
+  const group = await service.create('session-a', { name: 'Everyone', members: members(8) })
+  const sent = await service.send('session-a', { group: group.id, target: '*', message: 'all hands' })
+  assert.equal(sent.deliveries.length, 8, 'every member receives the broadcast')
+  assert.equal(calls.length, 8)
+})
+
 test('policy has a hard character ceiling even with many large transcripts', () => {
   const groups = Array.from({ length: 5 }, (_, index) => ({
     id: `grp_${index}`,

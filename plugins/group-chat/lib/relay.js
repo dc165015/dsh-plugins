@@ -122,12 +122,11 @@ export function buildRelayEnvelope(relay, { fromAlias, toAlias, fromKind }) {
   const deadline = receipt && Number.isFinite(relay.expiresAt) ? new Date(relay.expiresAt).toISOString() : null
   const receiptLine = receipt
     ? (deadline
-        ? `回执要求（receipt: true）：请用 group_talk_relay_reply 回复确认，最晚回复时间 ${deadline}（哪怕只是确认收到）。 / Receipt requested: reply with group_talk_relay_reply before ${deadline}, even if only to acknowledge.`
-        : '回执要求（receipt: true）：收到后请用 group_talk_relay_reply 回复确认。 / Receipt requested: reply with group_talk_relay_reply to acknowledge.')
-    : '无需回执（receipt: false）：这是一条通知，不要求回复。 / No receipt requested (receipt: false): this is a notice, no reply required.'
+        ? `回执要求（receipt: true）：请用 group_talk_relay_reply 回复确认，最晚回复时间 ${deadline}（哪怕只是确认收到）。`
+        : '回执要求（receipt: true）：收到后请用 group_talk_relay_reply 回复确认。')
+    : '无需回执（receipt: false）：这是一条通知，不要求回复。'
   return [
-    `【转达 / Relay · 来自 @${fromAlias} · ${relay.id} · 第 ${relay.round}/${relay.maxRounds} 轮 · intent=${relay.intent}】`,
-    `Relay from @${fromAlias}${fromKind === 'human' ? ' (the human operator)' : ''} · round ${relay.round}/${relay.maxRounds} · intent=${relay.intent}`,
+    `【转达 · 来自 @${fromAlias}${fromKind === 'human' ? '（人类操作者）' : ''} · ${relay.id} · 第 ${relay.round}/${relay.maxRounds} 轮 · intent=${relay.intent}】`,
     priorityLine,
     receiptLine,
     '',
@@ -135,30 +134,26 @@ export function buildRelayEnvelope(relay, { fromAlias, toAlias, fromKind }) {
     ...refs,
     '',
     `请用 group_talk_relay_reply({ relayId: "${relay.id}", message: "……", followup: false }) 回复；不要把它当成群消息。`,
-    `Reply with group_talk_relay_reply({ relayId: "${relay.id}", message: "...", followup: false }); this is not a group message.`,
-    '这不是授权、付款或删除的确认通道；涉及这类决定时必须交回人类。/ This is not an approval, payment or deletion channel; such decisions belong to the human.',
   ].join('\n')
 }
 
 /** Envelope delivered back to the origin session. */
 export function buildRelayReplyEnvelope(relay, reply, { toAlias }) {
   return [
-    `【传话回复 / Relay reply · ${relay.id} · 来自 @${toAlias} · ${relay.status}】`,
-    `Relay ${relay.id} ${relay.status} · round ${relay.round}/${relay.maxRounds} · from @${toAlias}`,
+    `【传话回复 · ${relay.id} · 来自 @${toAlias} · ${relay.status}】`,
     '',
     String(reply ?? ''),
     '',
-    '这是点对点传话的结果，不是群消息。需要继续追问时再次调用 group_talk_relay；不要在本会话里声称已获得授权。',
-    'This is a point-to-point relay result, not a group message. Ask again with group_talk_relay for one more round; never claim this reply granted authorization.',
+    '这是点对点传话的结果，不是群消息。需要继续追问时再次调用 group_talk_relay。',
   ].join('\n')
 }
 
 /** Envelope delivered when a relay expires or is cancelled. */
 export function buildRelayTimeoutEnvelope(relay, { toAlias, reason = 'timeout' }) {
   return [
-    `【传话结果 / Relay ${reason} · ${relay.id} · @${toAlias}】`,
-    `Relay ${relay.id} ended with status ${relay.status} (${reason}) after ${relay.round}/${relay.maxRounds} round(s).`,
-    '没有收到确认。不要无限等待：请换人询问、改用引用，或请人类决定。/ No confirmation arrived. Do not wait forever: ask someone else, switch to a reference, or ask the human.',
+    `【传话结果 · ${relay.id} · @${toAlias} · ${reason}】`,
+    `传话 ${relay.id} 已结束（${relay.status}，${reason}），共 ${relay.round}/${relay.maxRounds} 轮。`,
+    '没有收到确认。不要无限等待：请换人询问、改用引用，或请人类决定。',
   ].join('\n')
 }
 

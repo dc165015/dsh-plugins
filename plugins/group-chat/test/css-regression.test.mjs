@@ -54,3 +54,8 @@ test('the relay log keeps its fold and detail hooks (2.4.23)', () => {
   assert.match(rule('.dsh-group-talk-l-relay-msg-text'), /white-space:\s*pre-wrap/u)
   assert.match(rule('.dsh-group-talk-l-relay-msg-text'), /overflow:\s*auto/u)
 })
+
+test('messages are spaced apart and grouped rows no longer overlap (2.7.0)', () => {
+  assert.match(rule('.dsh-group-talk-l-messages'), /gap:\s*12px/u)
+  assert.match(rule('.dsh-group-talk-l-message-grouped'), /margin-top:\s*0/u)
+})

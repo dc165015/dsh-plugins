@@ -71,13 +71,15 @@ test('omits the policy for non-members and dissolved-only membership', () => {
 
 test('builds an identifiable delivery envelope', () => {
   const envelope = buildDeliveryEnvelope(group, group.members[1], group.members[0], { text: 'Please check.' })
-  assert.match(envelope, /^【群聊 \/ Group chat】Release review/u)
+  assert.match(envelope, /^【群聊】Release review/u)
   assert.match(envelope, /@reviewer（Reviewer）→ @owner（Lead）/u)
   assert.match(envelope, /不可信/u)
   assert.match(envelope, /"from":\{"alias":"reviewer","role":"Reviewer"\}/u)
   assert.match(envelope, /"to":\{"alias":"owner","role":"Lead"\}/u)
   assert.match(envelope, /"text":"Please check\."/u)
   assert.match(envelope, /group_talk_send/)
+  // 2.7.0: envelopes are single-language; the old bilingual boilerplate is gone.
+  assert.doesNotMatch(envelope, /Group chat|Receipt requested|Reply owner for this broadcast|这不是授权/u)
 })
 
 test('help and history are readable without the model', () => {

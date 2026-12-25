@@ -138,11 +138,11 @@ window.__ModuleLoader__.load({
 .dsh-group-talk-l-iconbutton { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary); cursor: pointer; }
 .dsh-group-talk-l-iconbutton:hover, .dsh-group-talk-l-iconbutton:focus-visible { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-group-talk-l-iconbutton-danger:hover, .dsh-group-talk-l-iconbutton-danger:focus-visible { color: var(--dsw-alias-state-error-primary); }
-.dsh-group-talk-l-messages { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; padding: 2px 4px 6px 2px; scrollbar-gutter: stable; }
+.dsh-group-talk-l-messages { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 12px; padding: 2px 4px 6px 2px; scrollbar-gutter: stable; }
 .dsh-group-talk-l-day { position: sticky; top: 0; z-index: 2; align-self: center; margin: 8px 0 6px; padding: 1px 10px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 17px; box-shadow: 0 0 0 .5px var(--dsw-alias-border-l2); }
 .dsh-group-talk-l-message { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); box-shadow: var(--dsw-elevation-stroke); --dsw-elevation-stroke-color: var(--dsw-alias-border-l2); max-width: 86%; overflow: hidden; flex: none; }
 .dsh-group-talk-l-message-self { align-self: flex-end; background: var(--dsw-alias-bg-layer-1); border: .5px solid var(--dsw-alias-border-l2); max-width: 78%; }
-.dsh-group-talk-l-message-grouped { margin-top: -1px; }
+.dsh-group-talk-l-message-grouped { margin-top: 0; }
 .dsh-group-talk-l-message-row { display: flex; gap: 8px; align-items: flex-start; max-width: 100%; }
 .dsh-group-talk-l-message-row-self { justify-content: flex-end; }
 .dsh-group-talk-l-message-column { min-width: 0; display: flex; flex-direction: column; gap: 2px; max-width: 100%; }
@@ -342,6 +342,7 @@ window.__ModuleLoader__.load({
       serialJumpTag: "插队",
       presenceWaiting: "等待回复",
       limitHint: "最多 {chars} 字 · {seconds}s 冷却 · 单次最多 {recipients} 位",
+      unlimited: "不限",
       usageHint: "今日已发 {used}/{limit} 条",
       historyTruncated: "记录已截断",
       ownerOnly: "只有主持人可以管理成员与群聊。",
@@ -796,6 +797,7 @@ window.__ModuleLoader__.load({
       serialJumpTag: "Jumped the queue",
       presenceWaiting: "Waiting",
       limitHint: "{chars} chars max · {seconds}s cooldown · {recipients} recipients max",
+      unlimited: "unlimited",
       usageHint: "{used}/{limit} messages today",
       historyTruncated: "History truncated",
       ownerOnly: "Only the host can manage members and the group chat.",
@@ -1309,7 +1311,7 @@ window.__ModuleLoader__.load({
     const HUMAN = "human"
     const PANEL_ID = "group-talk-l"
     /** Client half version; keep in sync with package.json. */
-    const CLIENT_VERSION = "2.6.2"
+    const CLIENT_VERSION = "2.7.0"
 
     /**
      * Group ids a quota field may carry. Host builds today tag fields by scope;
@@ -2425,8 +2427,8 @@ window.__ModuleLoader__.load({
       const canSend = active && otherMembers.length > 0
 
       useEffect(() => {
-        const cap = limits?.maxRecipientsPerSend ?? 6
-        if (otherMembers.length > 0 && (otherMembers.length === 1 || otherMembers.length > cap)) {
+        const cap = limits?.maxRecipientsPerSend ?? 0
+        if (otherMembers.length > 0 && (otherMembers.length === 1 || (cap > 0 && otherMembers.length > cap))) {
           setTarget(`@${otherMembers[0].alias}`)
         } else {
           setTarget("*")
@@ -2573,7 +2575,7 @@ window.__ModuleLoader__.load({
             limits ? ` · ${format(t, "limitHint", {
               chars: limits.maxMessageChars,
               seconds: Math.ceil((limits.humanCooldownMs ?? limits.sendCooldownMs ?? 0) / 1000),
-              recipients: limits.maxRecipientsPerSend,
+              recipients: limits.maxRecipientsPerSend > 0 ? limits.maxRecipientsPerSend : t("unlimited"),
             })}` : "",
             usage?.sender ? ` · ${format(t, "usageHint", {
               used: usage.sender.messages,
@@ -3733,7 +3735,7 @@ window.__ModuleLoader__.load({
             ? h("div", { className: "dsh-group-talk-l-card" },
                 h("div", { className: "dsh-group-talk-l-card-title" }, t("settingsLimits")),
                 h("div", { className: "dsh-group-talk-l-field-hint" },
-                  `${limits.maxMessageChars} chars · ${limits.maxRecipientsPerSend}/${limits.maxBroadcastRecipients} recipients · ${format(t, "settingsRetention", { days: limits.retentionDays })}`),
+                  `${limits.maxMessageChars} chars · ${limits.maxRecipientsPerSend > 0 ? limits.maxRecipientsPerSend : t("unlimited")}/${limits.maxBroadcastRecipients > 0 ? limits.maxBroadcastRecipients : t("unlimited")} recipients · ${format(t, "settingsRetention", { days: limits.retentionDays })}`),
                 h("div", { className: "dsh-group-talk-l-field-hint" },
                   `${format(t, "settingsPolicy", { chars: limits.policyMaxChars })} · ${format(t, "settingsConcurrency", { max: limits.maxConcurrentDeliveries })}`),
                 h("div", { className: "dsh-group-talk-l-field-hint" },
@@ -5002,7 +5004,8 @@ window.__ModuleLoader__.load({
         const text = row.textContent ?? ""
         // Require the envelope header *and* the payload marker, so an ordinary
         // message that merely starts with the words is not decorated (F31).
-        if (!text.trimStart().startsWith("【群聊 / Group chat】")) return
+        const head = text.trimStart()
+        if (!head.startsWith("【群聊】") && !head.startsWith("【群聊·人类】") && !head.startsWith("【群聊·人类粘贴】") && !head.startsWith("【群聊 / Group chat】")) return
         if (!text.includes('"group":{"name"')) return
         row.classList.add("dsh-group-talk-l-incoming-row")
         const stack = row.querySelector('[class*="userStack"]')

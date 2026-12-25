@@ -207,6 +207,9 @@ test('relay references travel with the envelope and stay reference-only', async 
   assert.deepEqual(relay.refs, [{ kind: 'file', value: '/tmp/diff.patch' }])
   const envelope = prompts.at(-1).content?.[0]?.text ?? prompts.at(-1).text
   assert.match(envelope, /Reference \(file\): \/tmp\/diff\.patch/u)
+  // 2.7.0: relay envelopes are single-language and carry no approval disclaimer.
+  assert.match(envelope, /^【转达/u)
+  assert.doesNotMatch(envelope, /This is not an approval|这不是授权|\/ Relay/u)
   await assert.rejects(
     service.relay('s-a', {
       to: '@bob',

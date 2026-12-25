@@ -27,8 +27,10 @@ export const DEFAULTS = {
   // 0 = unlimited: keep the whole transcript and audit trail, trim nothing,
   // archive nothing (the state file then grows without bound).
   historyLimit: 5000,
-  maxGroupsPerSession: 5,
-  maxGroupsTotal: 32,
+  // 0 = no ceiling: a session may hold any number of active groups.
+  maxGroupsPerSession: 0,
+  // 0 = no Host-wide ceiling on active groups.
+  maxGroupsTotal: 0,
   maxMembersPerGroup: 16,
   policyRecentMessages: 1,
   policyMaxChars: 1200,
@@ -116,7 +118,7 @@ export const DEFAULTS = {
   lockFile: true,
   // /group output language; the Web panel follows the host locale.
   commandLang: 'zh',
-  uiMessageLimit: 20,
+  uiMessageLimit: 100,
   // Append-only archive of evicted rows: what makes "older than the live window"
   // searchable at all. Rotated at archiveMaxBytes; reads bounded by archiveScanLines.
   archiveEnabled: true,
@@ -157,8 +159,8 @@ export function resolveConfig(raw = {}, log = () => {}) {
     archiveEnabled: config.archiveEnabled !== false,
     archiveMaxBytes: integerOption(config.archiveMaxBytes, DEFAULTS.archiveMaxBytes, 1024 * 1024, 256 * 1024 * 1024, 'archiveMaxBytes', log),
     archiveScanLines: integerOption(config.archiveScanLines, DEFAULTS.archiveScanLines, 1000, 200000, 'archiveScanLines', log),
-    maxGroupsPerSession: integerOption(config.maxGroupsPerSession, DEFAULTS.maxGroupsPerSession, 1, 50, 'maxGroupsPerSession', log),
-    maxGroupsTotal: integerOption(config.maxGroupsTotal, DEFAULTS.maxGroupsTotal, 1, 500, 'maxGroupsTotal', log),
+    maxGroupsPerSession: integerOption(config.maxGroupsPerSession, DEFAULTS.maxGroupsPerSession, 0, 50, 'maxGroupsPerSession', log),
+    maxGroupsTotal: integerOption(config.maxGroupsTotal, DEFAULTS.maxGroupsTotal, 0, 500, 'maxGroupsTotal', log),
     maxMembersPerGroup: integerOption(config.maxMembersPerGroup, DEFAULTS.maxMembersPerGroup, 1, 64, 'maxMembersPerGroup', log),
     policyRecentMessages: integerOption(config.policyRecentMessages, DEFAULTS.policyRecentMessages, 0, 10, 'policyRecentMessages', log),
     policyMaxChars: integerOption(config.policyMaxChars, DEFAULTS.policyMaxChars, 800, 20000, 'policyMaxChars', log),

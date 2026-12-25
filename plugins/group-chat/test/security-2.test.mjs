@@ -189,7 +189,8 @@ test('a human envelope carries human priority, an agent envelope stays untrusted
     ],
   }
   const human = buildDeliveryEnvelope(group, group.members[0], group.members[1], { text: 'please' })
-  assert.match(human, /human operator/)
+  assert.match(human, /人类操作者/)
+  assert.doesNotMatch(human, /human operator|Group chat/u)
   assert.match(human, /"priority":"low"/)
   assert.doesNotMatch(human, /"receipt":true/, 'a plain envelope asks for no receipt')
   assert.match(human, /"kind":"human"/)
@@ -368,7 +369,8 @@ test('priority defaults to low, and low/medium/high plus the receipt request rea
   assert.match(buildDeliveryEnvelope(group, group.members[0], group.members[1], { text: 'x', priority: 'weird' }), /"priority":"low"/)
   const receipt = buildDeliveryEnvelope(group, group.members[0], group.members[1], { text: 'ack', receipt: true })
   assert.match(receipt, /"receipt":true/)
-  assert.match(receipt, /回执要求|Receipt requested/)
+  assert.match(receipt, /回执要求/)
+  assert.doesNotMatch(receipt, /Receipt requested/u)
 })
 
 

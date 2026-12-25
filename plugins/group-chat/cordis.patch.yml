@@ -37,10 +37,10 @@
         # Bounded transcript: oldest entries are trimmed after each send.
         # 0 = unlimited (no trimming, nothing archived; the state file grows).
         historyLimit: 5000
-        # Per-session active-group ceiling (prompt/tool overhead).
-        maxGroupsPerSession: 5
-        # Host-wide ACTIVE-room ceiling; dissolved history does not consume it.
-        maxGroupsTotal: 32
+        # Per-session active-group ceiling (prompt/tool overhead); 0 = no ceiling.
+        maxGroupsPerSession: 0
+        # Host-wide ACTIVE-room ceiling; dissolved history does not consume it; 0 = no ceiling.
+        maxGroupsTotal: 0
         # Owner (the person) included.
         maxMembersPerGroup: 16
         # Recent transcript lines injected into each member's prompt section.
@@ -55,10 +55,10 @@
         deliveryMode: queue
         # Per-message body cap (stored legacy rows may be up to 8000).
         maxMessageChars: 2000
-        # One send may resolve to at most this many recipients.
-        maxRecipientsPerSend: 6
-        # A human-confirmed broadcast may go wider than maxRecipientsPerSend.
-        maxBroadcastRecipients: 16
+        # One send may resolve to at most this many recipients; 0 = no ceiling.
+        maxRecipientsPerSend: 0
+        # A human-confirmed broadcast may go wider than maxRecipientsPerSend; 0 = no ceiling.
+        maxBroadcastRecipients: 0
         # Per-sender cooldown across all groups (agents).
         sendCooldownMs: 3000
         # The person is exempt by default; raise this to throttle a stuck panel.
@@ -122,7 +122,7 @@
         # Model-facing history and Web panel bounds.
         maxHistoryToolChars: 12000
         maxReadsPerAgentPerMinute: 20
-        uiMessageLimit: 20
+        uiMessageLimit: 100
         # /group output language: en | zh. The Web panel follows the host locale
         # and has its own three-state switch.
         # en | zh; Chinese is the default for the Chinese-first product.

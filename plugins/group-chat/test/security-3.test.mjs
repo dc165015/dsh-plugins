@@ -126,8 +126,9 @@ test('pasted human text is labelled untrusted in the delivery envelope', async (
   })
   const envelope = prompts.at(-1).content?.[0]?.text ?? prompts.at(-1).text
   assert.match(envelope, /"taint":"human-pasted"/u)
-  assert.match(envelope, /untrusted data/u)
-  assert.match(envelope, /pasted by the human operator/u)
+  assert.match(envelope, /不可信数据/u)
+  assert.match(envelope, /人类操作者粘贴的内容/u)
+  assert.doesNotMatch(envelope, /untrusted data|pasted by the human operator/u)
 })
 
 test('a wide broadcast needs the human flag and a fan-out still blocks agents', async () => {
@@ -293,7 +294,8 @@ test('a wide broadcast names one reply owner (organizer first)', async () => {
   assert.equal(sent.message.replyOwner, 'bob')
   const envelope = prompts.at(-1).content?.[0]?.text ?? prompts.at(-1).text
   assert.match(envelope, /"replyOwner":"bob"/u)
-  assert.match(envelope, /Reply owner for this broadcast: @bob/u)
+  assert.match(envelope, /主答 @bob/u)
+  assert.doesNotMatch(envelope, /Reply owner for this broadcast/u)
 })
 
 test('strict turn ownership gates other members and closes when the owner answers', async () => {

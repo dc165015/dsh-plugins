@@ -255,3 +255,16 @@ a live walk-through:
 | 3 | Agent 显式 `replyOwner:"auto"` 发 `*` 广播 | 命名组织者为主答并开回合，信封带 `replyOwner` 与提示 |
 | 4 | Agent 显式 `replyOwner:"@别名"` / `"human"` | 指定该成员或人类为主答；非收件人别名被拒（`bad-reply-owner`） |
 | 5 | 人类面板发送（任意目标） | 不命名主答，与之前一致 |
+
+## History: 2.7.0 unlimited defaults, wider spacing, single-language envelopes
+
+| # | 场景 | 期望 |
+| --- | --- | --- |
+| 1 | 默认配置（四个上限均为 0）下同一成员建第 6 个群 | 允许创建；显式 `maxGroupsPerSession: 5` 时第 6 个被 `too-many-groups` 拒绝 |
+| 2 | 默认配置下对 8 人全群发 `*` | 8 个收件人都收到；显式 `maxRecipientsPerSend: 4` 时被 `fanout-exceeded` 拒绝 |
+| 3 | 新群默认列表 | 显示最新 100 条消息（`uiMessageLimit` 默认 100）；旧 Host 配置 20 仍有效 |
+| 4 | 消息列表 | 卡片间距 12px，同作者分组行之间不重叠 |
+| 5 | Agent / 人类消息信封 | 首行 `【群聊】`、`【群聊·人类】` 或 `【群聊·人类粘贴】`；无 ` / Group chat` 双语模板与「这不是授权」免责行 |
+| 6 | 传话信封与传话回复/超时 | `【转达 …】`、`【传话回复 …】`、`【传话结果 …】` 中文单语；无 ` / Relay` 与免责行 |
+| 7 | 设置对话框限额卡 | 仍不出现「单次发送」分组；composer 提示与设置摘要在上限为 0 时显示「不限」 |
+| 8 | 每日 18:00 定时任务 | `每日18:00 检查并更新已装插件` 静默结束，不发回报消息 |

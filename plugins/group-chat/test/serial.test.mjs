@@ -197,7 +197,8 @@ test('the default send asks for a receipt; receipt:false opts out and a receipt 
   const asked = await h.send('session-a', { target: '@b', message: 'please confirm' })
   assert.equal(asked.message.receipt, true)
   assert.ok(h.calls.some((call) => call.text.includes('please confirm') && call.text.includes('"receipt":true')))
-  assert.ok(h.calls.some((call) => call.text.includes('回执要求') || call.text.includes('Receipt requested')))
+  assert.ok(h.calls.some((call) => call.text.includes('回执要求')))
+  assert.ok(h.calls.every((call) => !call.text.includes('Receipt requested') && !call.text.includes('Group chat ')))
 
   const plain = await h.send('session-a', { target: '@b', message: 'plain notice', receipt: false })
   assert.equal(plain.message.receipt, undefined)

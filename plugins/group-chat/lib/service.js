@@ -185,14 +185,14 @@ function activeGroupCount(draft, sessionId) {
  */
 function assertGroupCapacity(draft, memberIds, config) {
   const activeTotal = Object.values(draft.groups).filter((group) => group.status === 'active').length
-  if (activeTotal >= config.maxGroupsTotal) {
+  if (config.maxGroupsTotal > 0 && activeTotal >= config.maxGroupsTotal) {
     throw new GroupError('too-many-groups', `This Host has reached the total group limit (${config.maxGroupsTotal}). Delete a group before creating another.`, {
       params: { max: config.maxGroupsTotal },
     })
   }
   for (const sessionId of new Set(memberIds)) {
     if (sessionId === HUMAN_SESSION) continue
-    if (activeGroupCount(draft, sessionId) >= config.maxGroupsPerSession) {
+    if (config.maxGroupsPerSession > 0 && activeGroupCount(draft, sessionId) >= config.maxGroupsPerSession) {
       throw new GroupError('too-many-groups', `Session "${sessionId}" already belongs to ${config.maxGroupsPerSession} active groups.`, {
         params: { max: config.maxGroupsPerSession },
       })
@@ -1295,7 +1295,7 @@ export class GroupService {
       if (current.members.length >= this.config.maxMembersPerGroup) {
         throw new GroupError('too-many-members', `A group can have at most ${this.config.maxMembersPerGroup} members.`)
       }
-      if (activeGroupCount(draft, sessionId) >= this.config.maxGroupsPerSession) {
+      if (this.config.maxGroupsPerSession > 0 && activeGroupCount(draft, sessionId) >= this.config.maxGroupsPerSession) {
         throw new GroupError('too-many-groups', `Session "${sessionId}" already belongs to ${this.config.maxGroupsPerSession} active groups.`)
       }
       current.members.push(member)

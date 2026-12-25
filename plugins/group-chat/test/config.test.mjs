@@ -90,3 +90,25 @@ test('historyLimit accepts 0 as unlimited, and rejects anything outside 0..50000
   assert.equal(resolveConfig({ historyLimit: 50001 }, (message) => warningsHigh.push(message)).historyLimit, DEFAULTS.historyLimit)
   assert.equal(warningsHigh.length, 1)
 })
+
+test('group and fan-out ceilings default to unlimited while explicit caps still work (2.7.0)', () => {
+  assert.equal(DEFAULTS.maxGroupsPerSession, 0, 'no per-member room ceiling by default')
+  assert.equal(DEFAULTS.maxGroupsTotal, 0, 'no Host-wide room ceiling by default')
+  assert.equal(DEFAULTS.maxRecipientsPerSend, 0, 'no per-send fan-out ceiling by default')
+  assert.equal(DEFAULTS.maxBroadcastRecipients, 0, 'no broadcast recipient ceiling by default')
+  assert.equal(DEFAULTS.uiMessageLimit, 100, 'rooms show the latest 100 messages by default')
+
+  const defaults = resolveConfig({})
+  assert.equal(defaults.maxGroupsPerSession, 0)
+  assert.equal(defaults.maxGroupsTotal, 0)
+  assert.equal(defaults.maxRecipientsPerSend, 0)
+  assert.equal(defaults.maxBroadcastRecipients, 0)
+  assert.equal(defaults.uiMessageLimit, 100)
+
+  const explicit = resolveConfig({ maxGroupsPerSession: 3, maxGroupsTotal: 40, maxRecipientsPerSend: 5, maxBroadcastRecipients: 8, uiMessageLimit: 20 })
+  assert.equal(explicit.maxGroupsPerSession, 3)
+  assert.equal(explicit.maxGroupsTotal, 40)
+  assert.equal(explicit.maxRecipientsPerSend, 5)
+  assert.equal(explicit.maxBroadcastRecipients, 8)
+  assert.equal(explicit.uiMessageLimit, 20)
+})

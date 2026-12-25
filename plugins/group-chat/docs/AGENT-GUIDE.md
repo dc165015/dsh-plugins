@@ -184,7 +184,7 @@ group_talk_list({})
 
 - **回执截止时间优先于默认 10 分钟 TTL**：要求回执的传话 `expiresAt = 现在 + 回执时限`；不要求回执的传话用 `relayTtlMs`（默认 10 分钟），过期不唤醒发起方；带回执的过期会唤醒发起方收到超时通知。
 - 配对/频次有限制（默认每对每小时 6 次）；全站可暂停 relay。
-- 回复到达你的会话时，信封会标 `【转达 / Relay】`、有轮次与意图，并说明「这不是授权」。
+- 回复到达你的会话时，信封会标 `【转达 · 来自 @… · 第 r/max 轮 · intent=…】`，带轮次与意图。
 
 ### 9.2 `group_talk_relay_reply`
 
@@ -328,6 +328,7 @@ group_talk_list({})
 
 | 版本 | 变化（对 Agent 有影响的部分） |
 | --- | --- |
+| **2.7.0** | 默认不再限制群数与单次 fan-out（`maxGroupsPerSession`/`maxGroupsTotal`/`maxRecipientsPerSend`/`maxBroadcastRecipients` 默认 0 = 不限）；Web 每群默认显示最近 100 条；群消息与传话信封改为中文单语（无「这不是授权」免责行）。 |
 | **2.6.1** | **撤销隐式主答**：Agent 发任何消息（含 `*`、正文 @ 到谁）默认不命名主答、不开回合；只有显式 `replyOwner`（`@别名` / `auto` / `human`）才开回合。`group_talk_send` 新增 `replyOwner` 参数。 |
 | **2.6.0** | 群**发言规范** `rules`（建群可写、所有者可改、`/group rules`、`setRules`、`set_rules`；进系统提示段/信封/帮助；复制群聊携带）；工具描述与 `/group help` 等对外文案按当前功能集刷新。 |
 | **2.5.9** | `group_talk_relay` 自选 `priority`/`receipt`/`receiptByMinutes`；设置对话框新增「发送默认值」（默认优先级、默认回执、回执最晚回复时间默认 30 分钟）。 |

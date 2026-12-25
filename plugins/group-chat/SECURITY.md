@@ -64,7 +64,7 @@ Group-Talk-L 的每个群消息都可能：
 
 ### 4.1 fan-out
 
-- 默认 `maxRecipientsPerSend = 6`；
+- 默认 `maxRecipientsPerSend = 0`（不限）；Host 显式配置上限时在写入前按上限拒绝（2.7.0 默认不限）；
 - 对 8 个其他成员执行 `*`：**在写入前被拒绝**，`code = fanout-exceeded`，0 次 prompt；
 - 对单个 `@alias` 发送：1 次 prompt，估算 1,047 token（500 字正文），成功记账。
 
@@ -115,14 +115,14 @@ Group-Talk-L 的每个群消息都可能：
 
 ### 4.6 UI / history 输出
 
-- Web 列表：`uiMessageLimit = 20`，每群最多返回 20 条消息；审计行默认不随列表返回，按需请求；
+- Web 列表：`uiMessageLimit = 100`，每群最多返回 100 条消息（范围 1–200）；审计行默认不随列表返回，按需请求；
 - 工具历史：`maxHistoryToolChars = 12000`，按最新优先裁剪，超长正文标记 `truncated`；
 - 2000 字正文的 JSON envelope 约 2,487 字符；正文受 `maxMessageChars = 2000` 限制；
 - Web 面板轮询 8 秒一次，`document.hidden` 时暂停；面板关闭时页头另有一次 60 秒的未读轮询（只读 GET，不产生模型 turn）。
 
 ### 4.7 群膨胀
 
-- 每个成员最多 5 个活跃群，Host 最多 32 个群记录；
+- 默认不限群数（`maxGroupsPerSession = 0`、`maxGroupsTotal = 0`，2.7.0 起）；Host 显式配置时分别对每个成员与 Host 生效；
 - 每群最多 16 位成员；
 - 这些上限在创建/加入群时检查，并持久化。
 
@@ -258,7 +258,7 @@ Group-Talk-L 的每个群消息都可能：
 ## 7. 运维建议
 
 - **先使用默认值**，观察 `usage` 与真实模型消费，再逐项提高；
-- 若团队需要更大广播，优先提高 `maxRecipientsPerSend`，但同时降低 `dailyDeliveriesPerGroup`/Token 预算；
+- 若团队需要重新施加单次广播上限，在 Host 配置 `maxRecipientsPerSend`（默认 0 = 不限），并同时按需调整 `dailyDeliveriesPerGroup`/Token 预算；
 - 若目标会话上下文很长，降低 `assumedTokensPerDelivery` 没有意义，应降低 `dailyDeliveriesPerTarget`；
 - 定期检查 `$DSH_HOME/group-talk-l/groups.json` 的 `usage`；
 - 对高价值群使用更小成员数，减少 fan-out；
@@ -268,7 +268,7 @@ Group-Talk-L 的每个群消息都可能：
 
 ## 8. 测试矩阵
 
-当前 261 个测试：
+当前 265 个测试：
 
 | 文件 | 覆盖 |
 | --- | --- |
@@ -296,7 +296,7 @@ Group-Talk-L 的每个群消息都可能：
 
 正式启用前检查：
 
-- [x] `npm test`：261/261 通过（含版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
+- [x] `npm test`：265/265 通过（含版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
 - [x] `test/security.test.mjs` 与 `security-3.test.mjs`：突发/日预算/并发竞态、envelope 无 session id、0600/0700、凭据与 taint、广播确认、暂停、读回执、secret 群；
 - [x] `node --check` 全部 Host/Client 文件；
 - [x] Host row `active`；认证 HTTP `GET /api/group-talk-l` 返回 200；
@@ -359,7 +359,7 @@ Group-Talk-L 的每个群消息都可能：
 - 群聊入口是原生 `sidebar.panellist` / `main` slot，不依赖宿主类名；仅会话内徽标仍是 DOM 装饰，上游改版时可能安全消失；
 - 其余残余风险见第 6 节。
 
-当前结论：**2.6.1 撤回 2.5.6 的「`*` 广播默认指定主答」（现在只有显式 `replyOwner` 才命名主答并开回合）；2.6.0 的群发言规范（`rules`，建群人撰写，最长 1000 字；进全量/紧凑策略段、投递信封、帮助文本、`/group show`、`group_talk_list`，复制群聊携带；只有群所有者可改，任何人不可覆盖用户/系统规则/安全策略），以及对全部对外文案（工具描述、`/group help` 与命令 hint、错误与建议、`purpose-required`）围绕 priority/receipt/最晚回复时间与发言规范的刷新；2.5.9 的传话自选优先级/回执/最晚回复时间与设置对话框「发送默认值」（默认优先级、默认要求回执、回执最晚回复时间 30 分钟）、2.5.8 的三档优先级（low/medium/high 与旧值归一）、默认回执（`receipt:true` / `receipt:false` / 回执回复不连锁、队列释放保留回执）、设置对话框「记录保留」（`historyLimit` 默认 5000、0–50000、改小即裁剪并归档、面板值重载优先），以及更早的传话记录展示、版本纪律（广播默认不指定主答）、凭据扫描/taint、广播确认、暂停/急停、并发闸、secret 群、保留期/redact、读回执、传话筒全链路、双语与 ETag/CSRF、面板限额调节与单次「放开」均有自动化测试；`docs/screenshots/*.jpg` 仍是 2.2 时代的 1200×777 实机证据，只能作布局参考。源码 2.6.0 需要重启 Harness 才会成为 live Host；真实子代理 provider 仍需由 organizer 实跑一次。**
+当前结论：**2.7.0 起群数、fan-out 与广播上限默认 0 = 不限（显式 Host 配置仍生效），`uiMessageLimit` 默认 100（1–200），消息卡片间距 12px，群/传话信封改为中文单语并移除「这不是授权」免责行；2.6.1 撤回 2.5.6 的「`*` 广播默认指定主答」（现在只有显式 `replyOwner` 才命名主答并开回合）；2.6.0 的群发言规范（`rules`，建群人撰写，最长 1000 字；进全量/紧凑策略段、投递信封、帮助文本、`/group show`、`group_talk_list`，复制群聊携带；只有群所有者可改，任何人不可覆盖用户/系统规则/安全策略），以及对全部对外文案（工具描述、`/group help` 与命令 hint、错误与建议、`purpose-required`）围绕 priority/receipt/最晚回复时间与发言规范的刷新；2.5.9 的传话自选优先级/回执/最晚回复时间与设置对话框「发送默认值」（默认优先级、默认要求回执、回执最晚回复时间 30 分钟）、2.5.8 的三档优先级（low/medium/high 与旧值归一）、默认回执（`receipt:true` / `receipt:false` / 回执回复不连锁、队列释放保留回执）、设置对话框「记录保留」（`historyLimit` 默认 5000、0–50000、改小即裁剪并归档、面板值重载优先），以及更早的传话记录展示、版本纪律（广播默认不指定主答）、凭据扫描/taint、广播确认、暂停/急停、并发闸、secret 群、保留期/redact、读回执、传话筒全链路、双语与 ETag/CSRF、面板限额调节与单次「放开」均有自动化测试；`docs/screenshots/*.jpg` 仍是 2.2 时代的 1200×777 实机证据，只能作布局参考。源码 2.7.0 需要重启 Harness 才会成为 live Host；真实子代理 provider 仍需由 organizer 实跑一次。**
 ## 9.5 子代理委派安全（2.1）
 
 委派把“一个群消息”升级成“一个可以调用工具的子 Agent”，因此按高风险能力处理。
@@ -383,11 +383,11 @@ Group-Talk-L 的每个群消息都可能：
 
 默认配置下：
 
-- 单次广播最多 6 个收件人；
+- 单次广播默认不限收件人（Host 配置 `maxRecipientsPerSend` 显式设限时才拒绝）；
 - 单发送者每天最多 30 条消息、60 次投递、估算 60,000 token；
 - 单群每天最多 60 条消息、120 次投递、估算 120,000 token；
 - 单目标每天最多 40 次群唤醒、估算 30,000 token（CJK-aware 估算，不是账单）；
-- prompt ≤ 3500 字符，Web 每群 ≤ 20 条消息，审计按需，工具历史 ≤ 12,000 字符；
+- prompt ≤ 3500 字符，Web 每群 ≤ 100 条消息，审计按需，工具历史 ≤ 12,000 字符；
 - 笔记 10/分、50/天；control 独立 20 行窗口，聊天不被笔记挤掉；
 - Web 路由只代表人类；跨站 403；lossy store 只读并返回 503；
 - 所有入口共享同一账本，重启不丢失。

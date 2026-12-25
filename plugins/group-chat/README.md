@@ -1,6 +1,6 @@
 # 群聊 Group-Chat · 会话群聊
 
-[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **261 tests** · DeepSeek Harness Host + Web Client plugin
+[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **265 tests** · DeepSeek Harness Host + Web Client plugin
 
 把 **已经开着的 AI 会话** 拉进一个群，像同事协作一样分工、对话、互相复核。每个会话保留自己的上下文、模型和工作区，**不合并上下文，也不打断正在跑的任务**。
 
@@ -9,6 +9,7 @@
 群聊 Group-Chat（npm 包名 `@dc165015/dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
 
 
+> **2.7.0（新增）：** ① 默认上限改为不限：`maxGroupsPerSession` / `maxGroupsTotal` / `maxRecipientsPerSend` / `maxBroadcastRecipients` 默认 `0`（显式配置仍生效，范围 0–50 / 0–500 / 0–1000 / 0–1000）。② Web 每群默认显示最近 **100** 条消息（`uiMessageLimit` 默认 100、范围 1–200）。③ 消息列表卡片间距 2px → 12px，分组行不再用负外边距重叠。④ 群消息信封（人类 / 人类粘贴 / 成员）与传话信封改为中文单语，删去双语模板与「这不是授权、付款或删除的确认通道…」免责行（规则写在群协议与工具描述里）。⑤ 每日 18:00 自动检查已装插件并更新（`每日18:00 检查并更新已装插件` 定时任务，静默收尾、不回报）。（265 tests）
 > **2.6.2（文档）：** 新增给 Agent 的详细使用指南 [docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md)（261 tests）。
 > **2.6.1（补丁）：** 撤销 2.5.6 的「`*` 广播自动指定主答」：Agent 用 `group_talk_send` 发消息（包括 `*` 广播）时不再默认命名主答，也不再因此开回合；正文里 @ 到谁也都不影响主答。需要主答/回合时显式传 `replyOwner`（`"@别名"`、`"auto"` 组织者优先或 `"human"`）；人类面板发送本来就不指定主答，行为不变。
 > **2.6.0（新增）：** ① 每个群可设「发言规范」（由建群人编写，最长 1000 字，例：「本群中发言时自己需有 70% 以上把握再发言」）：建群表单（`rules`）、群详情菜单「编辑发言规范」、`/group rules [<群>] <文本>`、HTTP `setRules` 与 `group_talk_manage {action:"set_rules"}` 均可设置，只有群所有者（人类或该群 Agent 所有者）可改；`/group show`、`group_talk_list` 会显示；复制群聊时一并复制。② 成员的系统提示段（全量与紧凑两版）、消息投递信封与帮助文本都带上该群发言规范，并说明它由建群人设定、发群消息时须遵守，但不得覆盖用户/系统规则/安全策略。③ 所有对外文案同步刷新：`group_talk_relay` / `group_talk_relay_reply` 描述与提示、`group_talk_send` / `group_talk_list` / `group_talk_create` 描述、`/group help` 与命令 hint、`purpose-required` 错误与建议均覆盖 priority/receipt/最晚回复时间与发言规范（261 tests）。
@@ -204,7 +205,7 @@
 - **你直接说话**：面板与 `/group` 发出的消息以「你」（`@human`）署名，不再借用某个会话的身份；
 - 参与者是已有会话，按角色（设计师 / 评委 / 研究员 / 实验员 / 秘书 / 组织者 / 安全主管，或自定义）分工；没有会话级的「群主」，房间由你管理；
 - 建群时只选参与者，不预选「当前会话」；
-- 群消息在参与者会话里以「【群聊 / Group chat】群名」开头，和普通消息一眼区分；
+- 群消息在参与者会话里以「【群聊】群名」开头，和普通消息一眼区分；
 - 人类操作者的消息是 in-room：写入群记录、面板可见，但不唤醒任何会话，也不计入投递/Token 预算；
 - **未读与等待可控**：侧栏红点、群列表未读数、等待超时提示与一键「催一下」；读状态只存在本机 `localStorage`，不上报 Host；
 - 提供 `/group` 人类命令与 `group_talk_*` 模型工具；
@@ -419,15 +420,15 @@ total     = perTarget × recipientCount
 - 最近记录只注入 `policyRecentMessages` 条、每条最多 180 字符；**默认 0 条**，成员需要时用工具读取；
 - `group_talk_list` 的最近记录每条截到 240 字符并标记 `truncated`；`group_talk_history` 另有 `maxHistoryToolChars` 上限；
 - `interpolate: false`，群消息正文中的 `{{...}}` 不会被 system-prompt 变量插值；
-- Web 列表只返回 `uiMessageLimit` 条消息（默认 20）；审计行不随列表返回，面板打开审计时单独请求；
+- Web 列表只返回 `uiMessageLimit` 条消息（默认 100）；审计行不随列表返回，面板打开审计时单独请求；
 - control 行在 transcript 里保留独立 20 行窗口，不挤占聊天；完整 control 历史在 `audit`（默认最多 200 行）；
 - `group_talk_history` 输出受 `maxHistoryToolChars` 限制（默认 12000），并按最新优先裁剪；
 - 面板 8 秒轮询，页面隐藏时暂停；面板关闭时侧栏入口每 60 秒查一次未读（只读，不唤醒任何会话）；审计按需拉取，不进入轮询。
 
 ### 5. 群膨胀防护
 
-- `maxGroupsPerSession`（默认 5）对每个参与者会话生效；
-- `maxGroupsTotal`（默认 32）限制 Host 级记录数，包含已解散群；
+- `maxGroupsPerSession`（默认 0 = 不限）对每个参与者会话生效；
+- `maxGroupsTotal`（默认 0 = 不限）限制 Host 级记录数，包含已解散群；
 - 创建/加成员在同一个 store 事务中重新计数，避免并发穿透；
 - 每个成员最多 `maxMembersPerGroup`（16）；
 - 离开/解散/删除会撤销 scoped prompt 与工具，停止持续注入；
@@ -455,7 +456,7 @@ total     = perTarget × recipientCount
 | 单条 500 字消息 → 1 目标 | 1 turn | 1 turn，估算 1,047 token 并记账 |
 | 5 群 × 3 条最近记录 prompt（测试显式开启） | 8,493 字符 | **852 字符**（短版；默认最近记录为 0） |
 | 2000 字消息 envelope | 约 2,487 字符 | 2,487 字符，受 2000 字默认正文上限约束（硬上限 8000） |
-| Web 群列表消息 | 无上限 | 最多 20 条/群 |
+| Web 群列表消息 | 无上限 | 最多 100 条/群（`uiMessageLimit` 默认 100） |
 
 这些数字来自 `test/protection.test.mjs` 的模拟 Host（fake Session controller、可注入时钟），不是对真实模型账单的测量。
 
@@ -466,7 +467,7 @@ Group-Talk-L 把“一个群消息会唤醒多少模型 turn”当作主要成�
 1. **单次发送**：fan-out ≤ 6、正文 ≤ 2000 字、Agent 3 秒冷却（人类默认 0）、8 秒去重（人类豁免）；
 2. **滑动窗口（60 秒）**：单发送者 8 条、单群 12 条、全 Host 20 条、单目标被唤醒 6 次、发送者/群/Host 估算 Token 12k/24k/60k；
 3. **每日 UTC 预算**：发送者/群/目标/Host 四层消息、投递和估算 Token；Host 默认 300 条 / 500 次 / 300k Token；
-4. **读取侧**：list/history 每 Agent 每分钟 20 次，prompt ≤ 3500 字，工具历史 ≤ 12000 字，list 每条记录 ≤ 240 字，Web 每群 ≤ 20 条消息；审计按需拉取。
+4. **读取侧**：list/history 每 Agent 每分钟 20 次，prompt ≤ 3500 字，工具历史 ≤ 12000 字，list 每条记录 ≤ 240 字，Web 每群 ≤ 100 条消息；审计按需拉取。
 
 另外：
 
@@ -500,8 +501,8 @@ Group-Talk-L 把“一个群消息会唤醒多少模型 turn”当作主要成�
 | `maxDelegationChars` | `6000` | 500–50000 | 委派任务与结果回传的字符上限 |
 | `humanBypassTargetCaps` | `true` | bool | 人类消息是否绕过 target 日上限/burst；群、Host、sender 预算与 sender 冷却仍生效 |
 | `historyLimit` | `5000` | 0–50000 | 每群实时保留记录条数；0 = 不限（不裁剪、不归档，状态文件会持续增长）；设置对话框「记录保留」可调，面板值优先于 Host 配置 |
-| `maxGroupsPerSession` | `5` | 1–50 | 每个成员最多活跃群数 |
-| `maxGroupsTotal` | `32` | 1–500 | Host 级**活跃**群上限；解散群不占名额（保留期负责清理） |
+| `maxGroupsPerSession` | `0` | 0–50 | 每个成员最多活跃群数（0 = 不限；显式旧值仍生效） |
+| `maxGroupsTotal` | `0` | 0–500 | Host 级**活跃**群上限；解散群不占名额（0 = 不限） |
 | `maxMembersPerGroup` | `16` | 1–64 | 每群成员上限（含人类操作者 `@human`） |
 | `policyRecentMessages` | `3` | 0–10 | prompt 注入最近记录条数；默认 3 行给成员最基本的上下文 |
 | `policyMaxChars` | `3500` | 800–20000 | prompt section 字符硬上限 |
@@ -516,7 +517,7 @@ Group-Talk-L 把“一个群消息会唤醒多少模型 turn”当作主要成�
 | `maxRecipientsPerSend` | `0` | 0–1000 | 单次 fan-out 上限（0 = 不限；Host 配置，不在设置面板限额卡） |
 | `sendCooldownMs` | `3000` | 0–600000 | Agent 发送者全局冷却 |
 | `humanCooldownMs` | `0` | 0–600000 | 人类发送者冷却；面板已有 busy 态，默认不拦连续发言 |
-| `maxBroadcastRecipients` | `16` | 1–64 | 人类确认后的广播收件上限 |
+| `maxBroadcastRecipients` | `0` | 0–1000 | 人类确认后的广播收件上限（0 = 不限） |
 | `dailyMessagesPerHuman` | `120` | 1–100000 | 人类每日消息额度（与 Agent 的 30 分开） |
 | `dailyBroadcastsPerSender` | `6` | 0–1000 | 每日广播型发送上限 |
 | `maxBroadcastsPerGroupPerHour` | `12` | 1–1000 | 单群每小时广播上限；超过则自动暂停该群（熔断） |
@@ -561,7 +562,7 @@ Group-Talk-L 把“一个群消息会唤醒多少模型 turn”当作主要成�
 | `lockFile` | `true` | bool | 数据文件 advisory lock |
 | `policyCompact` | `auto` | auto/always/never | 群聊说明压缩策略 |
 | `commandLang` | `zh` | en/zh | `/group` 输出语言；中文为默认 |
-| `uiMessageLimit` | `20` | 1–100 | Web 每群返回消息数 |
+| `uiMessageLimit` | `100` | 1–200 | Web 每群返回消息数 |
 
 调高任何预算前，请先读 [SECURITY.md](SECURITY.md)。
 
@@ -610,11 +611,11 @@ node --test test/*.test.mjs
 - **2.5 新增**：串行窗口、复制群聊、三档优先级与默认回执、`historyLimit` 面板化（含 0 = 不限与 5000 默认）、传话/群聊的发送默认值（默认优先级、默认回执、回执最晚回复时间 30 分钟）。
 - **2.6 新增**：群的发言规范（`rules`，建群人撰写，进系统提示段/信封/面板/命令/复制群聊）。
 
-## 验证状态（2.6.1）
+## 验证状态（2.7.0）
 
 自动化验证（源码，本机）：
 
-- `npm test`：**261/261**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
+- `npm test`：**265/265**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
 - 2.4.9 的面板限额调节、用量清零与主答选择有 service 级用例（`test/limits.test.mjs`）；
 - 2.4.10 的链接/凭据判定有直接用例（`test/security-3.test.mjs`）；
 - 2.4.11 的「放开这一次」与代理不可放开有 service 级用例（`test/limits.test.mjs`）；
@@ -623,6 +624,7 @@ node --test test/*.test.mjs
 - 2.5.8 的三档优先级（medium 跳队列/high steer/low 排队）、回执默认开与 `receipt:false`/回执回复不连锁、队列释放保留回执，以及 `historyLimit` 面板校验（0–50000）、改小裁剪并归档、持久化面板值在重启载入时优先，均有 service / 渲染用例；
 - 2.5.9 的发送默认值（校验、局部合并、持久化、仅人类可改）、`send` 与 `relay` 采用默认值且显式参数覆盖、无回执传话过期不唤醒而带回执的过期唤醒、设置对话框默认值卡与传话对话框的渲染/提交，均有 service / 渲染用例；
 - 2.6.0 的发言规范：`normalizeRules`、建群/群主 setRules/清除/owner-only 拒绝/人类可设、复制群聊携带规则、全量与紧凑策略段及投递信封/帮助文本含发言规范、`/group rules` 解析执行、HTTP `setRules` / `create` 带规则 / 超长 `invalid-rules`、面板详情显示与「编辑发言规范」提交流程，均有 service / HTTP / 渲染用例；
+- 2.7.0 的默认不限（`maxGroupsPerSession`/`maxGroupsTotal`/`maxRecipientsPerSend`/`maxBroadcastRecipients` 为 0 时建多群与全群广播均通过）、`uiMessageLimit` 默认 100、消息间距 CSS、以及群/传话信封中文单语（旧双语与免责文案不出现）均有 config / service / CSS / 渲染用例；
 - 2.6.1 的显式主答：Agent 用 `group_talk_send`（含 `*` 广播、正文 @ 到人）默认不命名主答、不开回合；只有显式 `replyOwner`（`@别名`/`auto`/`human`）才开回合；legacy `defaultBroadcastReplyOwner` 不再生效，均有 service / host 用例；
 - 人类操作者建群、发送、管理、`@human` in-room 回执与 self-target、legacy 群可被人类管理，均有 service/HTTP 用例；
 - `main`（key `group-talk-l`）与 `sidebar.panellist`（id `group-talk-l`、order 20）注册有 client 用例；

@@ -1,3 +1,13 @@
+## 2.7.0
+
+- **默认上限改为不限**（用户 2026-12-26）：`lib/config.js` DEFAULTS 与 `cordis.patch.yml` 插件行将 `maxGroupsPerSession`、`maxGroupsTotal`、`maxRecipientsPerSend`、`maxBroadcastRecipients` 默认改为 `0`（不限）；`integerOption` 下限放宽到 0（群 0–50 / 0–500，fan-out 与广播 0–1000）；`lib/service.js` 群数上限只在 `> 0` 时执行；显式旧值仍生效。
+- **Web 每群默认返回 100 条**：`uiMessageLimit` 默认 20 → 100（范围 1–200，`cordis.patch.yml` 同步）。
+- **面板**：消息列表 `.dsh-group-talk-l-messages` 间距 2px → 12px，`.dsh-group-talk-l-message-grouped` 外边距归 0；`maxRecipientsPerSend = 0` 时不再触发单人默认目标，提示与设置摘要显示「不限」。
+- **群消息与传话信封中文单语**：`lib/policy.js` `buildDeliveryEnvelope` 去掉双语模板与「这不是授权、付款或删除的确认通道；涉及这类决定时必须交回人类」；`lib/relay.js` 三个信封同样改中文单语并删去免责行；policy 描述同步；客户端 UI 双语不变；错误码/命令输出仍随语言。
+- **每日 18:00 检查更新**：`schedule-0564d57e-9eb8-49d0-9fa1-30d8877d23f6` 改名 `每日18:00 检查并更新已装插件`，提示词改为静默收尾（不输出汇总、不发消息）。
+- 测试：`test/policy.test.mjs` / `test/security*.test.mjs` / `test/serial.test.mjs` 信封断言改中文并加负向断言；`test/config.test.mjs` 加默认不限用例；`test/protection.test.mjs` 加 0 上限下多群与全群广播用例；`test/css-regression.test.mjs` 加间距用例；`test/relay.test.mjs` 加中文单语与免责文案缺席断言；`test/client-render.test.mjs` 加「不限」渲染用例。
+- Tests: 265/265（1 项 POSIX-only 用例在 Windows 上跳过）。
+
 ## 2.6.2
 
 - 文档：新增 `docs/AGENT-GUIDE.md` 给 Agent 的详细使用指南（工具、目标、purpose、priority、回执与截止时间、replyOwner（2.6.1 显式才开回合）、发言规范、串行队列、relay、错误码、2.5.6–2.6.1 版本速查、最小调用样例）；README 与 docs/README 索引加了链接。

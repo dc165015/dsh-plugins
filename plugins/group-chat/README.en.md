@@ -1,11 +1,12 @@
 # Group-Chat · Cross-session group chat for DeepSeek Harness
 
-[中文](README.md) · [GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · MIT · **261 tests** · DeepSeek Harness Host + Web Client plugin
+[中文](README.md) · [GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · MIT · **265 tests** · DeepSeek Harness Host + Web Client plugin
 
 Group-Chat (package `@dc165015/dsh-group-chat`, plugin id `group-talk-l`) lets a person talk to **existing agent sessions** as a group without merging their contexts. Each participant keeps its own conversation, model and workspace; the group is a membership + shared transcript + routing layer, not a new Session.
 
 Route with `@alias`, `#role` or `*`. The person is `@human` and is in the room, not impersonated by a session. The product goal is not "one more chat UI": it is cross-session coordination that stays bounded when messages fan out, models loop, credentials leak or a room becomes noisy.
 
+> **2.7.0 (feature):** (1) the default ceilings are gone: `maxGroupsPerSession`, `maxGroupsTotal`, `maxRecipientsPerSend` and `maxBroadcastRecipients` now default to `0` (unlimited; explicit values still apply). (2) The Web panel returns the latest **100** messages per room by default (`uiMessageLimit` default 100, range 1–200). (3) Message cards are spaced 12px apart instead of 2px, and grouped rows no longer overlap through a negative margin. (4) Group and relay delivery envelopes are Chinese-only: the bilingual templates and the "not an approval, payment or deletion channel" disclaimer are gone. (5) The daily 18:00 plugin update check keeps its silent finish (no report). (265 tests)
 > **2.6.2 (docs):** added a detailed usage guide for Agents: [docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md) (261 tests).
 > **2.6.1 (patch):** the 2.5.6 rule that a `*` broadcast names a default reply owner is withdrawn: an agent `group_talk_send` (including `*`) no longer names a reply owner by default and no longer opens a turn because of it; @-mentions in the text do not pick an owner either. Pass `replyOwner` explicitly (`"@alias"`, `"auto"` for organizer-first, or `"human"`) when a reply owner/turn is wanted. Human panel sends never named one and are unchanged.
 > **2.6.0 (feature):** (1) Each group can carry 发言规范 (speaking rules, written by its creator, max 1000 chars, e.g. "only speak in this group with 70%+ confidence"): set from the create form (`rules`), the group-detail menu "Edit speaking rules", `/group rules [<group>] <text>`, HTTP `setRules`, or `group_talk_manage {action:"set_rules"}`; only the group owner (the human or the group's agent owner) can change them; `/group show` and `group_talk_list` show them; copying a group copies them too. (2) The member policy section (both full and compact), every delivery envelope and the help text include the room's speaking rules, marked as creator-written instructions that apply when sending there but never override the user, system rules or safety policy. (3) All outward text was refreshed for the current feature set: `group_talk_relay` / `group_talk_relay_reply` descriptions and hints, `group_talk_send` / `group_talk_list` / `group_talk_create` descriptions, `/group help` and the command hint, and the `purpose-required` error and suggestion now cover priority/receipt/deadline and speaking rules (261 tests).
@@ -222,14 +223,14 @@ A group message is untrusted peer content (or explicitly labelled human-pasted c
 
 ```bash
 npm test
-# version check, then 261 tests, 0 failures
+# version check, then 265 tests, 0 failures
 ```
 
 Coverage includes persistence and corruption recovery, routing and roles, the human in-room principal, notes/decisions, delegation bounds, relay (timeout, rounds, red lines, rate limits), credential scanning and taint, broadcast confirmation, pause/resume, read receipts, retention/redaction, concurrency, ETag/pagination/CSRF, file locking, bilingual dictionaries and role routing, group speaking rules (normalize, owner-only set/clear, copied with the room, carried in the full/compact policy, envelope and help, `/group rules`, HTTP `setRules`, panel edit flow), plus the 2.3 regressions.
 
 ## Status
 
-Source is **2.6.2**. The live Host needs one restart to load the current Host half. The screenshots in `docs/screenshots/` are **2.2 evidence (1200×777)**: they are a layout reference, not a 2.4 acceptance record. Re-run `docs/UI-ACCEPTANCE.md` after restarting. Real-provider delegation still needs one post-restart run by an organizer session; it stays opt-in and is not marketed as stable.
+Source is **2.7.0**. The live Host needs one restart to load the current Host half. The screenshots in `docs/screenshots/` are **2.2 evidence (1200×777)**: they are a layout reference, not a 2.4 acceptance record. Re-run `docs/UI-ACCEPTANCE.md` after restarting. Real-provider delegation still needs one post-restart run by an organizer session; it stays opt-in and is not marketed as stable.
 
 ## Docs
 

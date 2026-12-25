@@ -1777,3 +1777,16 @@ test('editing the speaking rules from the panel posts setRules and reports compl
   assert.equal(call.body.rules, 'Only verified facts.')
   assert.ok(stringsIn(tree).includes('发言规范已保存'), 'the completion notice is shown')
 })
+
+test('zero Host caps read as unlimited in the composer hint and the settings summary (2.7.0)', () => {
+  const React = fakeReact()
+  const { internals } = loadClientModule(React, markerPrimitives())
+  const translate = internals.makeTranslator(null, 'zh')
+  const limits = {
+    replyNudgeAfterMs: 120000, maxMessageChars: 2000, sendCooldownMs: 3, humanCooldownMs: 3,
+    maxRecipientsPerSend: 0, maxBroadcastRecipients: 0, policyMaxChars: 1200, maxConcurrentDeliveries: 4, retentionDays: 7,
+  }
+  const strings = renderDetail({ extra: { limits, t: translate } })
+  assert.ok(strings.some((value) => value.includes('不限')), 'the composer hint and settings summary show 不限')
+  assert.ok(strings.some((value) => value.includes('单次最多 不限')), 'the composer hint renders the unlimited fan-out')
+})
