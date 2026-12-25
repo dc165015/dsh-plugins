@@ -1,6 +1,6 @@
 # 发布清单（GitHub + npm + 插件市场）
 
-目标：把这五个插件发布到 npm 并提交到 awesome-dsh-plugin 列表，使其它机器可以在 dsh-market 中搜索安装。
+目标：把这六个插件发布到 npm 并提交到 awesome-dsh-plugin 列表，使其它机器可以在 dsh-market 中搜索安装。
 
 ## 当前状态
 
@@ -34,8 +34,9 @@ npm view dsh-vis-env-strip dist-tags.latest
 npm view dsh-rev-patrol-strip dist-tags.latest
 npm view dsh-ind-patrol-strip dist-tags.latest
 npm view dsh-topic-card dist-tags.latest
+npm view dsh-ui-session-groups dist-tags.latest
 ```
 
 ## 提交 awesome-dsh-plugin
 
-每个入口文件在 `release/awesome-dsh-plugin/`。fork `awesome-dsh-plugin/awesome-dsh-plugin`，在 `data/plugins/` 下加入这 5 个 YAML 后提 PR（单 PR 超过 3 条时拆成两组：3+2）。
+每个入口文件在 `release/awesome-dsh-plugin/`。fork `awesome-dsh-plugin/awesome-dsh-plugin`，在 `data/plugins/` 下加入这 6 个 YAML 后提 PR（单 PR 超过 3 条时分两组）。

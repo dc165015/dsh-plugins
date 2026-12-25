@@ -1,0 +1,57 @@
+{
+  "name": "dsh-ui-session-groups",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "UI-only task groups for DSH sessions: group sessions under a leader from the session menu, view collapsible groups, and let the leader inspect members or send them messages.",
+  "license": "MIT",
+  "author": "dc165015",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "session",
+    "group",
+    "ui"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dc165015/dsh-plugins.git",
+    "directory": "plugins/session-groups"
+  },
+  "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-groups",
+  "bugs": {
+    "url": "https://github.com/dc165015/dsh-plugins/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "docs",
+    "LICENSE",
+    "selftest.mjs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

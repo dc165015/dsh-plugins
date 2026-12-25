@@ -10,6 +10,7 @@ const plugins = [
   ['rev-patrol-strip', 'dsh-rev-patrol-strip', 'ui'],
   ['ind-patrol-strip', 'dsh-ind-patrol-strip', 'ui'],
   ['topic-card', 'dsh-topic-card', 'ui'],
+  ['session-groups', 'dsh-ui-session-groups', 'session'],
 ];
 let failed = 0;
 function check(ok, message) {
@@ -51,5 +52,7 @@ const selftest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'ses
 check(selftest.status === 0 && selftest.stdout.includes('PASS session_queue_badge_selftest'), 'session-queue-badge selftest');
 const topicTest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'topic-card', 'selftest.mjs')], { encoding: 'utf8' });
 check(topicTest.status === 0 && topicTest.stdout.includes('PASS topic_card_selftest'), 'topic-card selftest');
+const sgTest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'session-groups', 'selftest.mjs')], { encoding: 'utf8' });
+check(sgTest.status === 0 && sgTest.stdout.includes('PASS session_groups_selftest'), 'session-groups selftest');
 if (failed) { console.error(failed + ' check(s) failed'); process.exit(1); }
 console.log('ALL RELEASE CHECKS PASSED');

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session task groups",
+    "description": "Group sessions under a leader in a UI-only task-group view (not subagents), with a session-menu merge action, collapsible group views, and leader tools to inspect members and send them messages."
+  }
+}
