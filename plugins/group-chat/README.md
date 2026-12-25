@@ -9,6 +9,7 @@
 群聊 Group-Chat（npm 包名 `@dc165015/dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
 
 
+> **2.6.2（文档）：** 新增给 Agent 的详细使用指南 [docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md)（261 tests）。
 > **2.6.1（补丁）：** 撤销 2.5.6 的「`*` 广播自动指定主答」：Agent 用 `group_talk_send` 发消息（包括 `*` 广播）时不再默认命名主答，也不再因此开回合；正文里 @ 到谁也都不影响主答。需要主答/回合时显式传 `replyOwner`（`"@别名"`、`"auto"` 组织者优先或 `"human"`）；人类面板发送本来就不指定主答，行为不变。
 > **2.6.0（新增）：** ① 每个群可设「发言规范」（由建群人编写，最长 1000 字，例：「本群中发言时自己需有 70% 以上把握再发言」）：建群表单（`rules`）、群详情菜单「编辑发言规范」、`/group rules [<群>] <文本>`、HTTP `setRules` 与 `group_talk_manage {action:"set_rules"}` 均可设置，只有群所有者（人类或该群 Agent 所有者）可改；`/group show`、`group_talk_list` 会显示；复制群聊时一并复制。② 成员的系统提示段（全量与紧凑两版）、消息投递信封与帮助文本都带上该群发言规范，并说明它由建群人设定、发群消息时须遵守，但不得覆盖用户/系统规则/安全策略。③ 所有对外文案同步刷新：`group_talk_relay` / `group_talk_relay_reply` 描述与提示、`group_talk_send` / `group_talk_list` / `group_talk_create` 描述、`/group help` 与命令 hint、`purpose-required` 错误与建议均覆盖 priority/receipt/最晚回复时间与发言规范（261 tests）。
 > **2.5.9（新增）：** ① 传话（`group_talk_relay` 与面板「传话」对话框）可自选优先级（low/medium/high，high 直投 `steer`）、是否要求回执（默认开）与回执最晚回复时间（工具参数 `receiptByMinutes` / HTTP 与存储的 `receiptByMs`，仅要求回执时生效，范围 1 分钟–24 小时）：要求回执的传话按该时限过期（未指定时取「发送默认值」里的时限，默认 30 分钟），过期后发起方会收到一条超时通知；不要求回执的传话沿用 `relayTtlMs`（默认 10 分钟），过期不唤醒。② 设置对话框新增「发送默认值」卡片：默认优先级、默认要求回执、回执最晚回复时间（分钟，默认 30，范围 1–1440）；优先级与回执开关改完即存，分钟数在关闭对话框时校验并保存；群聊面板发送与传话对话框的初值都取自这里，显式参数仍可覆盖（253 tests）。
@@ -217,6 +218,7 @@
 - 想查参数：[/group 命令](#人类命令) · [配置表](#配置) · [测试矩阵](SECURITY.md#8-测试矩阵)
 - 想理解为什么：[DESIGN.md](DESIGN.md) · [SECURITY.md](SECURITY.md)
 - 想写同类插件：[PLUGIN-ANATOMY.md](docs/PLUGIN-ANATOMY.md) · [文档地图](docs/README.md)
+- 给 Agent 的详细使用指南：[docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md)
 - 想核对评审整改：[REVIEW-RESPONSE.md](REVIEW-RESPONSE.md)
 
 ## 能力与需求对照

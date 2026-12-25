@@ -1,3 +1,8 @@
+## 2.6.2
+
+- 文档：新增 `docs/AGENT-GUIDE.md` 给 Agent 的详细使用指南（工具、目标、purpose、priority、回执与截止时间、replyOwner（2.6.1 显式才开回合）、发言规范、串行队列、relay、错误码、2.5.6–2.6.1 版本速查、最小调用样例）；README 与 docs/README 索引加了链接。
+- Tests: 261/261（1 项 POSIX-only 用例在 Windows 上跳过）。
+
 ## 2.6.1
 
 - **撤销 2.5.6 的 `*` 广播默认主答**（用户 2026-12-25）：Agent 用 `group_talk_send` 发消息（包括 `*` 广播）不再默认命名主答、不再因此开回合；正文 @ 到人也不影响主答。仅显式 `replyOwner`（`"@别名"`、`"auto"`、`"human"`）才命名主答并开回合；`lib/service.js` 删除 `mentionedAliases` 与 `defaultBroadcastReplyOwner`。`group_talk_send` 工具新增 `replyOwner` 参数（`"@alias" | "auto" | "none"`），描述/usage 更新为「默认无主答」。

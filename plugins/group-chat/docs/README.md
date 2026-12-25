@@ -14,6 +14,7 @@ one file.
 When a behavior changes, update the matching quadrant instead of appending to
 an unrelated section.
 
+- [AGENT-GUIDE.md](AGENT-GUIDE.md) — detailed usage guide for Agents (tools, purpose, priority, receipt, replyOwner, rules, serial queue, relay, error codes, version changes).
 - [UI-ACCEPTANCE.md](UI-ACCEPTANCE.md) — post-restart 2.4 acceptance matrix (layout, truthfulness, interaction, security, evidence).
 - [MARKET-PR.md](MARKET-PR.md) — the exact title/body for the awesome-dsh-plugin PR (the repository cannot update the PR without a token).
 - [RELEASE-2.4.0.md](RELEASE-2.4.0.md) / [RELEASE-2.4.1.md](RELEASE-2.4.1.md) / [RELEASE-2.4.2.md](RELEASE-2.4.2.md) / [RELEASE-2.4.3.md](RELEASE-2.4.3.md) / [RELEASE-2.4.4.md](RELEASE-2.4.4.md) — release notes, tag commands and the GitHub Release body.
