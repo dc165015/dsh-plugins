@@ -1,6 +1,6 @@
 {
   "name": "dsh-ui-session-groups",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "type": "module",
   "description": "UI-only task groups for DSH sessions: group sessions under a leader from the session menu, view collapsible groups, and let the leader inspect members or send them messages.",

@@ -140,7 +140,7 @@ async function readBody(request) {
 }
 
 function sessionTitle(item) {
-  return item?.title || item?.displayTitle || item?.projections?.title || item?.projections?.title?.title || item?.sessionId || item?.id || ''
+  return item?.title || item?.displayTitle || item?.projections?.values?.title || item?.projections?.title || item?.projections?.title?.title || item?.sessionId || item?.id || ''
 }
 
 export function apply(ctx, config = {}) {

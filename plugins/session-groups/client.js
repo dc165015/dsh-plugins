@@ -47,6 +47,8 @@ window.__ModuleLoader__.load({
         'picker.cancel': '取消',
         'picker.inGroup': '已在：{name}',
         'picker.empty': '没有匹配的会话',
+        'picker.loading': '正在读取会话列表…',
+        'picker.sessionsError': '读取会话列表失败：{message}',
         'picker.error': '操作失败：{message}',
         'picker.hint': 'B 会归到 A 的任务组下显示；B 仍是独立会话，不会被强制停止或自动回传结果。',
       },
@@ -86,6 +88,8 @@ window.__ModuleLoader__.load({
         'picker.cancel': 'Cancel',
         'picker.inGroup': 'In: {name}',
         'picker.empty': 'No matching sessions',
+        'picker.loading': 'Loading sessions…',
+        'picker.sessionsError': 'Could not load sessions: {message}',
         'picker.error': 'Failed: {message}',
         'picker.hint': 'B is grouped under A in the UI; B stays an independent session (no forced stop or auto result return).',
       },
@@ -169,26 +173,34 @@ window.__ModuleLoader__.load({
     }
 
     function createClientStore() {
-      let state = { groups: [], sessions: [], error: '' };
+      let state = { groups: [], sessions: [], error: '', sessionsError: '', sessionsLoaded: false };
       const listeners = new Set();
       let timer = null;
       let inflight = null;
       const publish = () => { for (const listener of [...listeners]) listener(); };
       async function refresh(all = true) {
-        if (inflight) { await inflight; if (!all) return; }
-        inflight = (async () => {
-          try {
-            const g = await api('/api/session-groups');
-            let sessions = state.sessions;
-            if (all) { try { const s = await api('/api/session-groups/sessions'); sessions = Array.isArray(s.sessions) ? s.sessions : []; } catch {} }
-            state = { groups: Array.isArray(g.groups) ? g.groups : [], sessions, error: '' };
-            publish();
-          } catch (error) {
-            state = { ...state, error: String((error && error.message) || error) };
-            publish();
-          } finally { inflight = null; }
-        })();
-        await inflight;
+        try {
+          const g = await api('/api/session-groups');
+          let sessions = state.sessions;
+          let sessionsLoaded = state.sessionsLoaded;
+          let sessionsError = state.sessionsError;
+          if (all) {
+            try {
+              const s = await api('/api/session-groups/sessions');
+              sessions = Array.isArray(s.sessions) ? s.sessions : [];
+              sessionsLoaded = true;
+              sessionsError = '';
+            } catch (sessionError) {
+              sessionsError = String((sessionError && sessionError.message) || sessionError);
+              sessionsLoaded = true;
+            }
+          }
+          state = { groups: Array.isArray(g.groups) ? g.groups : [], sessions, sessionsLoaded, sessionsError, error: '' };
+          publish();
+        } catch (groupError) {
+          state = { ...state, error: String((groupError && groupError.message) || groupError) };
+          publish();
+        }
       }
       async function mutate(path, body) {
         const result = await api(path, body);
@@ -381,7 +393,7 @@ window.__ModuleLoader__.load({
             h('input', { className: 'sg-input', value: query, placeholder: props.t('picker.search'), onChange: (event) => setQuery(event.target.value), autoFocus: true }),
           ),
           h('div', { className: 'sg-candidates', role: 'listbox' },
-            filtered.length === 0 ? h('div', { className: 'sg-hint' }, props.t('picker.empty')) : filtered.map((s) => {
+            state.sessionsError ? h('div', { className: 'sg-error', role: 'alert' }, props.t('picker.sessionsError', { message: state.sessionsError })) : !state.sessionsLoaded ? h('div', { className: 'sg-hint' }, props.t('picker.loading')) : filtered.length === 0 ? h('div', { className: 'sg-hint' }, props.t('picker.empty')) : filtered.map((s) => {
               const existing = groupOf(s.sessionId);
               return h('button', {
                 key: s.sessionId, type: 'button', role: 'option', 'aria-selected': selected === s.sessionId ? 'true' : 'false',
