@@ -1,6 +1,6 @@
 # DSH plugins by dc165015
 
-四个自用的 DeepSeek Harness（DSH）Web / Desktop 插件：
+六个自用的 DeepSeek Harness（DSH）Web / Desktop 插件：
 
 | 包名 | 作用 |
 | --- | --- |
@@ -9,6 +9,7 @@
 | `dsh-rev-patrol-strip` | 会话顶部个股盘中巡查状态条（读取本地巡查产物） |
 | `dsh-ind-patrol-strip` | 会话顶部中观板块巡查状态条（读取本地板块巡检数据） |
 | `dsh-topic-card` | 页内选题卡签批对话框：出题者/事项/来龙去脉/选项（默认推荐）、10 分钟计时，超时请 sec 转告 |
+| `dsh-group-chat` | 跨会话群聊：@别名 / #角色 / * 路由、群发言规范、三档优先级与回执、一对一传话、敏感度与限额；Host + Web Client，详见 [plugins/group-chat/README.md](plugins/group-chat/README.md) |
 
 ## 安装
 
@@ -19,6 +20,7 @@ dsh plugin --profile <profile> add dsh-session-queue-badge
 dsh plugin --profile <profile> add dsh-vis-env-strip
 dsh plugin --profile <profile> add dsh-rev-patrol-strip
 dsh plugin --profile <profile> add dsh-ind-patrol-strip
+dsh plugin --profile <profile> add dsh-group-chat  # 刚发布 24 小时内写版本号，如 dsh-group-chat@2.6.0
 ```
 
 从源码安装也可在 DSH 插件页的 **添加插件** 中选择 `plugins/<name>` 目录。
@@ -41,7 +43,7 @@ dsh plugin --profile <profile> add dsh-ind-patrol-strip
 
 ## 目录
 
-- `plugins/`：四个可独立安装的包，各有 `package.json`、`cordis.patch.yml`、`README.md` 和 `LICENSE`。
+- `plugins/`：六个可独立安装的包，各有 `package.json`、`cordis.patch.yml`、`README.md` 和 `LICENSE`（`group-chat` 的代码在 `lib/`，其余在根目录）。
 - `release/awesome-dsh-plugin/`：提交到 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 列表用的 YAML 条目（每个子包一条）。
 - `scripts/check-release.mjs`：发布前静态检查。
 

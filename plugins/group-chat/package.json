@@ -1,0 +1,106 @@
+{
+  "name": "dsh-group-chat",
+  "version": "2.6.0",
+  "type": "module",
+  "description": "群聊 Group-Chat (Group-Talk-L): a full-area cross-session group chat for DeepSeek Harness. The person talks to existing sessions through @alias, #role or * routing, with role grants, human priority, group speaking rules (发言规范), three-level priority (low/medium/high) and default receipt with a deadline, send defaults, audited notes and decisions, bounded subagent delegation, one-to-one relay with priority/receipt/deadline, credential scanning, pause/emergency-stop, per-group sensitivity, dedupe, fan-out caps, retention and daily token budgets. Each session keeps its own context, model and workspace.",
+  "icon": "./icon.svg",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "bin",
+    "cordis.patch.yml",
+    "icon.svg",
+    "assets/icon-180.png",
+    "README.md",
+    "README.en.md",
+    "DESIGN.md",
+    "SECURITY.md",
+    "COMPATIBILITY.md",
+    "ADAPTERS.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "docs",
+    "!docs/screenshots",
+    "screenshots.json"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-bundle",
+    "dsh-plugin",
+    "group-talk-l",
+    "group-chat",
+    "群聊",
+    "cross-session",
+    "multi-agent",
+    "collaboration"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "license": "MIT",
+  "author": "Group-Talk-L contributors",
+  "scripts": {
+    "test": "node scripts/sync-version.mjs --check && node --test test/*.test.mjs",
+    "check": "for f in lib/*.js; do node --check \"$f\"; done",
+    "sync:version": "node scripts/sync-version.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
+    "mcp": "node bin/mcp-server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dc165015/dsh-plugins.git",
+    "directory": "plugins/group-chat"
+  },
+  "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat#readme",
+  "bugs": {
+    "url": "https://github.com/dc165015/dsh-plugins/issues"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-api-session-controller": "*",
+    "@deepseek-ai/dsh-client-locale": "*",
+    "@deepseek-ai/dsh-client-ui-conversation": "*",
+    "@deepseek-ai/dsh-client-ui-primitives": "*",
+    "@deepseek-ai/dsh-client-ui-workspace": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-api-session-controller": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-locale": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-conversation": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-primitives": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-workspace": {
+      "optional": true
+    }
+  },
+  "bin": {
+    "group-chat-mcp": "bin/mcp-server.mjs"
+  }
+}

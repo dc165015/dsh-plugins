@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+*.tgz
+*.log
+coverage/
+.env
+.env.*
+.DS_Store?
+._*
+.restart.ps1
+archive/
+cordis.patch.yml.bak_*
