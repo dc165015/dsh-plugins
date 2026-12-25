@@ -1,0 +1,6 @@
+url: https://github.com/dc165015/dsh-plugins/tree/main/plugins/rev-env-strip
+name: dc165015/dsh-plugins#rev-env-strip
+category: ui
+description:
+  en: Adds a live A-share intraday environment strip to the top of DSH sessions, reading local market snapshot files.
+  zh: 在 DSH 会话顶部显示 A 股盘中环境指标条，从本地文件读取市场快照并自动刷新。

@@ -1,0 +1,20 @@
+{
+  "name": "dc165015-dsh-plugins",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "DSH UI plugins: session queue badge, message quote, and A-share intraday HUD strips.",
+  "license": "MIT",
+  "author": "dc165015",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dc165015/dsh-plugins.git"
+  },
+  "workspaces": [
+    "plugins/*"
+  ],
+  "scripts": {
+    "check": "node scripts/check-release.mjs",
+    "test:session-queue": "node plugins/session-queue-badge/selftest.mjs"
+  }
+}

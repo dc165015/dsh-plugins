@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session queue badge and message quotes",
+    "description": "Shows how many messages are queued on each sidebar session row, batches the queue in priority order at the next turn, and adds a Quote entire message action to each chat message."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Ind patrol strip",
+    "description": "Shows the ind intraday sector-patrol state at the top of the conversation content: patrol status, last scan time, strongest latest trigger with readings, today's hottest concept/segment and trigger count; refreshed every 15 seconds from local patrol files."
+  }
+}

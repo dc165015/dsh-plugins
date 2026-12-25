@@ -1,0 +1,49 @@
+# DSH plugins by dc165015
+
+四个自用的 DeepSeek Harness（DSH）Web / Desktop 插件：
+
+| 包名 | 作用 |
+| --- | --- |
+| `dsh-session-queue-badge` | 侧栏排队角标；下一轮把排队消息按优先级批量交给模型；每条消息操作栏「引用整条消息」 |
+| `dsh-rev-env-strip` | 会话顶部 A 股盘中环境指标条（读取本地盘中环境快照） |
+| `dsh-rev-patrol-strip` | 会话顶部个股盘中巡查状态条（读取本地巡查产物） |
+| `dsh-ind-patrol-strip` | 会话顶部中观板块巡查状态条（读取本地板块巡检数据） |
+
+## 安装
+
+在 DSH 里用 `dshmarket` 插件市场搜索对应包名安装，或命令行：
+
+```bash
+dsh plugin --profile <profile> add dsh-session-queue-badge
+dsh plugin --profile <profile> add dsh-rev-env-strip
+dsh plugin --profile <profile> add dsh-rev-patrol-strip
+dsh plugin --profile <profile> add dsh-ind-patrol-strip
+```
+
+从源码安装也可在 DSH 插件页的 **添加插件** 中选择 `plugins/<name>` 目录。
+
+## 测试版本
+
+在 DeepSeek Harness Desktop / Web `0.3.0-rc.5` 上开发和自测。每个插件都在 `package.json` 中声明 `dsh.bundle`，并带 `cordis.patch.yml`。
+
+## 数据依赖（三个股票条）
+
+`dsh-rev-env-strip`、`dsh-rev-patrol-strip`、`dsh-ind-patrol-strip` 不联网，只读取本机固定路径下的 JSON/JSONL 数据：
+
+- `dsh-rev-env-strip`：`D:\股票\学习\盘中环境.json` 与 `D:/股票/学习/vis/环境分快照/对比_最新.json`
+- `dsh-rev-patrol-strip`：`D:\股票\股评\盘中巡查\<日期>\`
+- `dsh-ind-patrol-strip`：`D:\股票\学习\ind\数据\`
+
+换机器使用时需保证这些路径存在相同格式的数据文件，或者在 `plugins/<name>/index.js` 顶部修改常量。没有数据时会按插件设计显示为空/离线状态。
+
+`dsh-session-queue-badge` 不依赖本地数据文件。
+
+## 目录
+
+- `plugins/`：四个可独立安装的包，各有 `package.json`、`cordis.patch.yml`、`README.md` 和 `LICENSE`。
+- `release/awesome-dsh-plugin/`：提交到 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 列表用的 YAML 条目（每个子包一条）。
+- `scripts/check-release.mjs`：发布前静态检查。
+
+## 许可
+
+MIT © dc165015。

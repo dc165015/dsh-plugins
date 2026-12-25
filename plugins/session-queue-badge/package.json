@@ -1,0 +1,55 @@
+{
+  "name": "dsh-session-queue-badge",
+  "version": "1.2.0",
+  "type": "module",
+  "description": "Shows queued message counts on sidebar session rows, batches queued messages at the next turn, and adds a Quote entire message action to chat messages.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "docs",
+    "LICENSE",
+    "selftest.mjs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "license": "MIT",
+  "author": "dc165015",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "session",
+    "queue",
+    "quotes",
+    "ui"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dc165015/dsh-plugins.git",
+    "directory": "plugins/session-queue-badge"
+  },
+  "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-queue-badge",
+  "bugs": {
+    "url": "https://github.com/dc165015/dsh-plugins/issues"
+  }
+}

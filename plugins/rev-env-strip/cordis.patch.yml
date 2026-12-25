@@ -1,0 +1,3 @@
+- insert:
+    - id: rev-env-strip
+      name: 'dsh-rev-env-strip'

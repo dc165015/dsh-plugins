@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rev patrol strip",
+    "description": "Shows rev intraday patrol status in the session header (hit/no-lead/closed/offline, last round time, hit stocks, limit up/down, big movers, candidates/fetched, unmapped/pending), refreshed every 15 seconds from the local patrol outputs."
+  }
+}
