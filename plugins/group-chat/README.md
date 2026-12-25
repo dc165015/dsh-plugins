@@ -6,7 +6,7 @@
 
 通过 `@别名`、`#角色` 或 `*` 发消息：`@设计师` 找具体成员，`#研究员` 按角色群发，`*` 通知全群。你以「你」（`@human`）的身份直接说话，不需要借某个会话的名义。
 
-群聊 Group-Chat（npm 包名 `dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
+群聊 Group-Chat（npm 包名 `@dc165015/dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
 
 
 > **2.6.0（新增）：** ① 每个群可设「发言规范」（由建群人编写，最长 1000 字，例：「本群中发言时自己需有 70% 以上把握再发言」）：建群表单（`rules`）、群详情菜单「编辑发言规范」、`/group rules [<群>] <文本>`、HTTP `setRules` 与 `group_talk_manage {action:"set_rules"}` 均可设置，只有群所有者（人类或该群 Agent 所有者）可改；`/group show`、`group_talk_list` 会显示；复制群聊时一并复制。② 成员的系统提示段（全量与紧凑两版）、消息投递信封与帮助文本都带上该群发言规范，并说明它由建群人设定、发群消息时须遵守，但不得覆盖用户/系统规则/安全策略。③ 所有对外文案同步刷新：`group_talk_relay` / `group_talk_relay_reply` 描述与提示、`group_talk_send` / `group_talk_list` / `group_talk_create` 描述、`/group help` 与命令 hint、`purpose-required` 错误与建议均覆盖 priority/receipt/最晚回复时间与发言规范（261 tests）。
@@ -87,7 +87,7 @@
 ### 发布与工程
 
 - **单一版本源**：`package.json` → `lib/version.js` + `client.js` 的 `CLIENT_VERSION`，由 `node scripts/sync-version.mjs` 生成；`npm test` 先跑 `--check`，漂移即失败（P1-a / S20）。面板只在 Host 与面板版本**不一致**时显示 `Host x.y.z`，一致时只显示一个版本号。
-- **包身份与会话**：包名 2.4.0–2.5.x 为 `@leica-shen/dsh-group-chat`，2.6.0 起改为无 scope 的 `dsh-group-chat`；补 `peerDependencies`（5 个官方包，全部 optional，避免 profile 内重复运行时）；`files` 收窄，不再把 `.github` 与 `REVIEW-RESPONSE.md` 打进发布包。
+- **包身份与会话**：包名 2.4.0–2.5.x 为 `@leica-shen/dsh-group-chat`，2.6.0 起为 `@dc165015/dsh-group-chat`；补 `peerDependencies`（5 个官方包，全部 optional，避免 profile 内重复运行时）；`files` 收窄，不再把 `.github` 与 `REVIEW-RESPONSE.md` 打进发布包。
 - **README/文档口径**：测试数、版本、截图宽度、验证状态全部对齐；新增 `scripts/check-docs.mjs` 在 CI 比对 README 的数字与真实测试数/版本。
 - **UI 契约测试**：`test/css-regression` + `test/client-2.4` 把“消息区不可压缩、成员区可滚动、单版本、双语键一一对应”写成断言（S21 的可执行部分）。
 
@@ -255,11 +255,11 @@
 ### 方式一：从 GitHub 直接安装（插件市场同款）
 
 ```bash
-dsh plugin --profile desktop add dsh-group-chat
-# 刚发布的版本 24 小时内需要写明确版本号：dsh plugin --profile desktop add dsh-group-chat@2.6.0
+dsh plugin --profile desktop add @dc165015/dsh-group-chat
+# 刚发布的版本 24 小时内需要写明确版本号：dsh plugin --profile desktop add @dc165015/dsh-group-chat@2.6.0
 ```
 
-装好后在 profile 的 `dsh.profile.bundles` 中确认出现 `dsh-group-chat`，然后重启一次 Harness。
+装好后在 profile 的 `dsh.profile.bundles` 中确认出现 `@dc165015/dsh-group-chat`，然后重启一次 Harness。
 
 ### 方式二：克隆后用 link 安装
 
@@ -274,14 +274,14 @@ dsh plugin --profile desktop add link:"$PWD"
 ```json
 {
   "dependencies": {
-    "dsh-group-chat": "link:/absolute/path/to/dsh-plugins/plugins/group-chat"
+    "@dc165015/dsh-group-chat": "link:/absolute/path/to/dsh-plugins/plugins/group-chat"
   },
   "dsh": {
     "profile": {
       "bundles": [
         "@deepseek-ai/dsh-base",
         "@deepseek-ai/dsh-web-app",
-        "dsh-group-chat"
+        "@dc165015/dsh-group-chat"
       ]
     }
   }
@@ -290,7 +290,7 @@ dsh plugin --profile desktop add link:"$PWD"
 
 刷新 Web 页面。Client 半通过 `/client` export 进入 boot graph。
 
-> **从旧包名升级：** 2.6.0 起包名从 `@leica-shen/dsh-group-chat` 改为无 scope 的 `dsh-group-chat`（更早是 `@local/group-talk-l`）。插件 id、数据目录（`$DSH_HOME/group-talk-l/`）和面板入口都不变；把 profile 的依赖键与 `dsh.profile.bundles` 换成 `dsh-group-chat`，重建一次 link，再重启即可。
+> **从旧包名升级：** 2.6.0 起包名从 `@leica-shen/dsh-group-chat` 改为 `@dc165015/dsh-group-chat`（更早是 `@local/group-talk-l`；`dsh-group-chat` 未加 scope 时与 npm 上已有包名过于相近，发布被拒）。插件 id、数据目录（`$DSH_HOME/group-talk-l/`）和面板入口都不变；把 profile 的依赖键与 `dsh.profile.bundles` 换成 `@dc165015/dsh-group-chat`，重建一次 link，再重启即可。
 
 > **安装后必须重启一次 Harness。** Host 插件模块在进程内缓存，`plugin_manager` 对本地 link 更新的应用阶段会显示 `restart-required`；仅刷新页面不会替换 Host 模块。
 
@@ -302,7 +302,7 @@ cd ~/.dsh/profiles/desktop
 pnpm add link:"$PLUGIN_DIR"
 ```
 
-把 `dsh-group-chat` 加入 `dsh.profile.bundles`，重启 Harness 或刷新页面。
+把 `@dc165015/dsh-group-chat` 加入 `dsh.profile.bundles`，重启 Harness 或刷新页面。
 
 ## 使用
 

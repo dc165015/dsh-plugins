@@ -5,7 +5,7 @@
 # conservative because one message can wake several model turns.
 - insert:
     - id: group-talk-l
-      name: 'dsh-group-chat'
+      name: '@dc165015/dsh-group-chat'
       config:
         enabled: true
         # Human-in-the-loop management: model tools cannot create/add/remove by default.

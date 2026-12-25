@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: "dsh-group-chat",
+  id: "@dc165015/dsh-group-chat",
   factory: (require) => {
     var module = { exports: {} }
     var exports = module.exports
@@ -5039,8 +5039,8 @@ window.__ModuleLoader__.load({
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), "group-talk-l: locale dictionaries")
       ctx.effect(() => {
         const tag = document.createElement("style")
-        tag.dataset.plugin = "dsh-group-chat"
-        tag.dataset.pluginCss = "dsh-group-chat/panel.css"
+        tag.dataset.plugin = "@dc165015/dsh-group-chat"
+        tag.dataset.pluginCss = "@dc165015/dsh-group-chat/panel.css"
         tag.textContent = CSS
         document.head.appendChild(tag)
         return () => { tag.remove() }

@@ -9,7 +9,7 @@
 | `dsh-rev-patrol-strip` | 会话顶部个股盘中巡查状态条（读取本地巡查产物） |
 | `dsh-ind-patrol-strip` | 会话顶部中观板块巡查状态条（读取本地板块巡检数据） |
 | `dsh-topic-card` | 页内选题卡签批对话框：出题者/事项/来龙去脉/选项（默认推荐）、10 分钟计时，超时请 sec 转告 |
-| `dsh-group-chat` | 跨会话群聊：@别名 / #角色 / * 路由、群发言规范、三档优先级与回执、一对一传话、敏感度与限额；Host + Web Client，详见 [plugins/group-chat/README.md](plugins/group-chat/README.md) |
+| `@dc165015/dsh-group-chat` | 跨会话群聊：@别名 / #角色 / * 路由、群发言规范、三档优先级与回执、一对一传话、敏感度与限额；Host + Web Client，详见 [plugins/group-chat/README.md](plugins/group-chat/README.md) |
 
 ## 安装
 
@@ -20,7 +20,7 @@ dsh plugin --profile <profile> add dsh-session-queue-badge
 dsh plugin --profile <profile> add dsh-vis-env-strip
 dsh plugin --profile <profile> add dsh-rev-patrol-strip
 dsh plugin --profile <profile> add dsh-ind-patrol-strip
-dsh plugin --profile <profile> add dsh-group-chat  # 刚发布 24 小时内写版本号，如 dsh-group-chat@2.6.0
+dsh plugin --profile <profile> add @dc165015/dsh-group-chat  # 刚发布 24 小时内写版本号，如 @dc165015/dsh-group-chat@2.6.0
 ```
 
 从源码安装也可在 DSH 插件页的 **添加插件** 中选择 `plugins/<name>` 目录。
