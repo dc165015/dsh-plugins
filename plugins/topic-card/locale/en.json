@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Approval card",
+    "description": "Pops an in-page approval dialog with the proposer, matter, background, and options (recommended preselected), plus a 10-minute countdown; on timeout the requester is told to ask sec to relay."
+  }
+}

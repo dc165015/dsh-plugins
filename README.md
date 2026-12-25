@@ -8,6 +8,7 @@
 | `dsh-vis-env-strip` | 宏观环境巡查条：会话顶部 A 股盘中环境快照（读取本地盘中环境数据） |
 | `dsh-rev-patrol-strip` | 会话顶部个股盘中巡查状态条（读取本地巡查产物） |
 | `dsh-ind-patrol-strip` | 会话顶部中观板块巡查状态条（读取本地板块巡检数据） |
+| `dsh-topic-card` | 页内选题卡签批对话框：出题者/事项/来龙去脉/选项（默认推荐）、10 分钟计时，超时请 sec 转告 |
 
 ## 安装
 
@@ -36,7 +37,7 @@ dsh plugin --profile <profile> add dsh-ind-patrol-strip
 
 换机器使用时需保证这些路径存在相同格式的数据文件，或者在 `plugins/<name>/index.js` 顶部修改常量。没有数据时会按插件设计显示为空/离线状态。
 
-`dsh-session-queue-badge` 不依赖本地数据文件。
+`dsh-session-queue-badge` 与 `dsh-topic-card` 不依赖本地数据文件。
 
 ## 目录
 

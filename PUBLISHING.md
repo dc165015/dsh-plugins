@@ -1,10 +1,10 @@
 # 发布清单（GitHub + npm + 插件市场）
 
-目标：把这四个插件发布到 npm 并提交到 awesome-dsh-plugin 列表，使其它机器可以在 dsh-market 中搜索安装。
+目标：把这五个插件发布到 npm 并提交到 awesome-dsh-plugin 列表，使其它机器可以在 dsh-market 中搜索安装。
 
 ## 当前状态
 
-- 四个包的发布副本、`package.json` 元数据、`LICENSE`、README、release 条目 YAML 已准备好。
+- 五个包的发布副本、`package.json` 元数据、`LICENSE`、README、release 条目 YAML 已准备好。
 - 当前机器没有 GitHub 登录态（`gh` 未安装、SSH 公钥未注册），npm 登录态也无效（`npm whoami` 返回 401）。因此还未执行 GitHub 建仓/推送、`npm publish` 和列表 PR。
 
 ## 前置登录（只需你做一次）
@@ -32,8 +32,9 @@ npm view dsh-session-queue-badge dist-tags.latest
 npm view dsh-vis-env-strip dist-tags.latest
 npm view dsh-rev-patrol-strip dist-tags.latest
 npm view dsh-ind-patrol-strip dist-tags.latest
+npm view dsh-topic-card dist-tags.latest
 ```
 
 ## 提交 awesome-dsh-plugin
 
-每个入口文件在 `release/awesome-dsh-plugin/`。fork `awesome-dsh-plugin/awesome-dsh-plugin`，在 `data/plugins/` 下加入这 4 个 YAML 后提 PR（单 PR 超过 3 条时拆成两个 PR）。
+每个入口文件在 `release/awesome-dsh-plugin/`。fork `awesome-dsh-plugin/awesome-dsh-plugin`，在 `data/plugins/` 下加入这 5 个 YAML 后提 PR（单 PR 超过 3 条时拆成两组：3+2）。
