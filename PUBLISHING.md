@@ -4,9 +4,10 @@
 
 ## 当前状态
 
-- 五个包的发布副本、`package.json` 元数据、`LICENSE`、README、release 条目 YAML 已准备好。
-- 当前机器没有 GitHub 登录态（`gh` 未安装、SSH 公钥未注册），npm 登录态也无效（`npm whoami` 返回 401）。因此还未执行 GitHub 建仓/推送、`npm publish` 和列表 PR。
-
+- 五个插件的发布副本、`package.json`、`LICENSE`、README、release 条目 YAML 已就绪，并通过 `scripts/check-release.mjs`。
+- GitHub 公开仓库已推送：`https://github.com/dc165015/dsh-plugins`（包含 5 个包）。
+- npm 登录账号是 `dc165015`，但 `npm publish` 返回 403：账号的发布策略要求 2FA（或启用 bypass 2FA 的 granular access token），所以 npm 包尚未发布。
+- 市场 PR 尚未提交；等 npm 包发布并确认 `npm view` 可见后再 submit（或先作为 GitHub-only 条目提交）。
 ## 前置登录（只需你做一次）
 
 1. 登录 npm：`npm login`（用你自己的账号；不要把自己的 token 发到对话里）。
