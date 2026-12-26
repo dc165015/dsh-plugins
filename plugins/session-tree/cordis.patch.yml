@@ -1,0 +1,3 @@
+- insert:
+    - id: ui-session-tree
+      name: '@dc165015/dsh-session-groups'

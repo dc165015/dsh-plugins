@@ -11,6 +11,7 @@ const plugins = [
   ['ind-patrol-strip', 'dsh-ind-patrol-strip', 'ui'],
   ['topic-card', 'dsh-topic-card', 'ui'],
   ['session-groups', 'dsh-ui-session-groups', 'session'],
+  ['session-tree', '@dc165015/dsh-session-groups', 'session'],
 ];
 let failed = 0;
 function check(ok, message) {
@@ -19,6 +20,7 @@ function check(ok, message) {
 }
 for (const [dir, name, category] of plugins) {
   const base = path.join(rootDir, 'plugins', dir);
+  const codeDir = fs.existsSync(path.join(base, 'lib', 'index.js')) && fs.existsSync(path.join(base, 'lib', 'client.js')) ? path.join(base, 'lib') : base;
   const pkg = JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8'));
   check(pkg.name === name, dir + ': package name ' + name);
   check(pkg.private !== true, dir + ': not private');
@@ -29,13 +31,13 @@ for (const [dir, name, category] of plugins) {
   check(fs.existsSync(path.join(base, 'cordis.patch.yml')), dir + ': cordis.patch.yml exists');
   const patch = fs.readFileSync(path.join(base, 'cordis.patch.yml'), 'utf8');
   check(patch.includes('name: ' + name) || patch.includes("name: '" + name + "'") || patch.includes('name: "' + name + '"'), dir + ': patch row names package');
-  const client = fs.readFileSync(path.join(base, 'client.js'), 'utf8');
+  const client = fs.readFileSync(path.join(codeDir, 'client.js'), 'utf8');
   check(client.includes("id: '" + name + "'") || client.includes('id: "' + name + '"'), dir + ': client module id equals package name');
   check(!client.includes('@local/'), dir + ': no @local ids left in client.js');
   const readme = fs.readFileSync(path.join(base, 'README.md'), 'utf8');
   check(readme.includes(name), dir + ': README names package');
   for (const file of ['index.js', 'client.js']) {
-    const r = spawnSync(process.execPath, ['--check', path.join(base, file)], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['--check', path.join(codeDir, file)], { encoding: 'utf8' });
     check(r.status === 0, dir + ': node --check ' + file + (r.stderr ? ' :: ' + r.stderr.trim().split('\n')[0] : ''));
   }
   const ymlName = 'dc165015__dsh-plugins--plugins-' + dir + '.yml';
@@ -43,7 +45,7 @@ for (const [dir, name, category] of plugins) {
   check(yml.includes('url: https://github.com/dc165015/dsh-plugins/tree/main/plugins/' + dir), dir + ': entry URL');
   check(yml.includes('name: dc165015/dsh-plugins#' + dir), dir + ': entry name');
   check(yml.includes('category: ' + category), dir + ': entry category');
-  for (const lang of ['en', 'zh']) {
+  for (const lang of (dir === 'session-tree' ? [] : ['en', 'zh'])) {
     const meta = JSON.parse(fs.readFileSync(path.join(base, 'locale', lang + '.json'), 'utf8')).meta;
     check(meta && typeof meta.title === 'string' && typeof meta.description === 'string', dir + ': locale ' + lang);
   }

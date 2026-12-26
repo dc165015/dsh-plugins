@@ -1,0 +1,58 @@
+{
+  "name": "@dc165015/dsh-session-groups",
+  "version": "0.3.0-compat.1",
+  "description": "DSH Web GUI sidebar session tree: group sessions inside each workspace into folders, persisted to disk with import/export.",
+  "author": "westformula1",
+  "contributors": [
+    "dc165015"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dc165015/dsh-plugins.git",
+    "directory": "plugins/session-tree"
+  },
+  "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree#readme",
+  "bugs": {
+    "url": "https://github.com/dc165015/dsh-plugins/issues"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "README.md",
+    "LOCAL_ADAPTATION.md",
+    "LICENSE",
+    "PUBLISHING.md",
+    "CHANGELOG.md",
+    "assets",
+    "cordis.patch.yml"
+  ],
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "deepseek-harness",
+    "session-groups",
+    "sidebar",
+    "workspace"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.2.2-rc.1 <0.3.0 || >=0.3.0-0 <0.4.0"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}

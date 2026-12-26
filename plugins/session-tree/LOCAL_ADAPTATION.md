@@ -1,0 +1,46 @@
+# LOCAL_ADAPTATION — @dc165015/dsh-session-groups 0.3.0-compat.1
+
+## 上游来源与校验
+- 上游包：`dsh-session-groups@0.3.0`，作者 westformula1。
+- 仓库：https://github.com/westformula1/dsh-session-groups.git
+- 下载地址：https://registry.npmjs.org/dsh-session-groups/-/dsh-session-groups-0.3.0.tgz
+- 下载日期：2026-12-26
+- Tarball SHA-256：`404a810498f21e0a836883e7b49f9ae9ce473c45d47d8d452e529ad7d6e97125`
+- Registry integrity（已用 tarball 重新计算比对，match=true）：`sha512-lQHrrsE5Uwxuw/E6ae2CLDRsKecTrVYzClm2mXLSHppadoOzoWVcI/pyCMpbewDuOz/p1kRQzYeoNycjKZlakg==`
+- 原始文件 SHA-256（解压后、本地修改前）：
+  - `package.json`: `2921dabadf309de9debcb879997e2000f3ae44ae83c24e688544bee53b3ac73d`
+  - `cordis.patch.yml`: `a1576b87680fb26845c5e7089d3c76c396bfa99403ea25537490331d13e15872`
+  - `lib/index.js`: `faa887b2a43c82e547a1c9100b561ba7a4446fd79d30d936305ad2af74bb982f`
+  - `lib/client.js`: `14f85280c83ebde1faaa1c40ab33783ef99202d56e638ab44c717bf98e52c8e4`
+  - `README.md`: `aed8a072c71aa4901305732e34eb2b748a53f01709e92fffa6eb4622a38c838b`
+  - `CHANGELOG.md`: `86fc6a30aa980cdd371e24a9e882fd223e720badc33353d2a49f2f25b7dd1604`
+- 备份目录：`D:/股票/股评/_session_tree_backup_20261226_1735`（profile 的 package.json、pnpm-lock.yaml、cordis.patch.yml 与 npm 元数据/tarball）。
+
+## 运行时目标
+- DSH Desktop `0.3.0-rc.5`，profile：`C:/Users/PC/.dsh/profiles/desktop`。
+- 上游 manifest 声明 `dsh.engines.dsh = >=0.2.2-rc.1 <0.3.0`，README 目标为 0.2.2 系列；本机为 0.3.0 预发布，因此进行最小本地适配。
+
+## 本地改动
+1. `package.json`: `version` 由 `0.3.0` 改为 `0.3.0-local.1`，明确这是本地适配版本。
+2. `package.json`: `dsh.engines.dsh` 由 `>=0.2.2-rc.1 <0.3.0` 改为 `>=0.2.2-rc.1 <0.3.0 || >=0.3.0-0 <0.4.0`，显式覆盖当前 0.3 预发布及 0.3 系列。
+3. 其余 manifest、`cordis.patch.yml` 与上游源码暂不改动；先验证仅放宽引擎声明能否在当前 DSH 的侧栏 DOM 上工作。
+
+## 安装与回滚
+- 计划以 `link:D:/股票/股评/session_tree_plugin` 安装到 desktop profile，并在 profile 的 `dsh.profile.bundles` 中包含 `dsh-session-groups`。
+- 回滚：移除 `dsh-session-groups` bundle/依赖，或用备份目录中的 `package.json.bak`、`pnpm-lock.yaml.bak`、`cordis.patch.yml.bak` 恢复 profile，并在 profile 目录执行 `pnpm install`；保留 `~/.dsh/session-tree.json` 作为数据备份，除非用户确认删除。
+- 不改 npm registry 上的包，不改 profile `node_modules` 中的 registry 副本；仅本地 link 源生效。
+
+## 运行时验证结果（2026-12-26）
+- 安装已完成：desktop profile 的 `dependencies["dsh-session-groups"]` 为 `link:D:/股票/股评/session_tree_plugin`，`dsh.profile.bundles` 包含 `dsh-session-groups`；插件页显示该插件已启用（无需重启 Desktop）。
+- 静态检查：`node --check lib/index.js`、`node --check lib/client.js` 通过，manifest JSON 可解析；现有 `session_groups_plugin/selftest.mjs` 44 项 PASS。
+- 实测通过：新建顶层分组与嵌套子分组、折叠/展开、重命名；会话右键菜单“移动会话”把“DSH错误修复”移入分组；分组计数 0→1、状态文件 assignments 落盘；Ctrl+Z 撤销移动与 Ctrl+Y 重做均正确；删除分组时子分组提升为顶层、被移入的会话回到未分组，Ctrl+Z 可恢复父子嵌套与归属；F5 刷新后分组计数与组内会话仍恢复。
+- 清理：删除全部临时验收分组，最终 `state.workspaces` 为空；没有改动原有会话。实际持久化文件为 `C:/Users/PC/.dsh/storages/dsh-session-tree/state.json`（不是 README 所写的 `~/.dsh/session-tree.json`）。
+- 未覆盖：WinCU 合成拖拽未能触发 HTML5 dragstart，因此移动会话改用右键菜单验证；浅/深色主题与 Console 错误未做自动化验证。
+
+## 公开发行版（2026-12-26）
+- 本 fork 以 scoped 包公开分发：`@dc165015/dsh-session-groups@0.3.0-compat.1`，保留上游作者 westformula1，fork 维护者 dc165015，MIT。
+- 公开源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
+- npm：https://www.npmjs.com/package/@dc165015/dsh-session-groups
+- 安装命令：`dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.1`
+- 为公开发行新增的改动：`package.json` 的 name/version/repository/homepage/bugs 与 contributors；`cordis.patch.yml` 的 bundle name；`lib/client.js` 的模块 id。engines 保持 `>=0.2.2-rc.1 <0.3.0 || >=0.3.0-0 <0.4.0`；功能代码、内部 host 插件名 `session-tree`、`MARK`、localStorage 键 `dsh-session-tree.state.v1` 与落盘路径 `$DSH_HOME/storages/dsh-session-tree/state.json` 未改，已有分组数据保留。
+- 本地 `link:` 安装仅为开发期验证；desktop profile 应改用上述 npm 公开发行包。
