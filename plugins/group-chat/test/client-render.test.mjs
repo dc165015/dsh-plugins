@@ -364,6 +364,73 @@ test('the create screen renders its session picker and owner fields', () => {
   assert.ok(!strings.includes('currentSession'))
 })
 
+test('picking a member fills its name with the session title, deduped (2.7.2)', () => {
+  const React = fakeReact({ stateful: true, runEffects: true })
+  const { internals } = loadClientModule(React, {
+    ...markerPrimitives(),
+    Checkbox: (props) => ({ type: 'CheckboxMarker', props: { ...props }, children: [] }),
+  })
+  const useSessions = (selector) => selector({
+    ids: ['session-b', 'session-c'],
+    byId: {
+      'session-b': { sessionId: 'session-b', id: 'session-b', title: 'Release review', updatedAt: 2 },
+      'session-c': { sessionId: 'session-c', id: 'session-c', title: 'Release review', updatedAt: 1 },
+    },
+    phase: 'ready',
+  })
+  const node = React.createElement(internals.CreateForm, {
+    sessionId: 'session-a',
+    useSessions,
+    onCreate: () => {},
+    onCancel: () => {},
+    busy: '',
+    error: null,
+    t: (key) => key,
+  })
+  const first = rerender(React, node)
+  const boxes = []
+  walk(first, (item) => { if (item.type === 'CheckboxMarker') boxes.push(item) })
+  assert.equal(boxes.length, 2)
+  boxes[0].props.onChange()
+  const second = rerender(React, node)
+  const aliasInputs = (tree) => {
+    const found = []
+    walk(tree, (item) => { if (item.type === 'InputMarker' && item.props['aria-label'] === 'alias') found.push(item) })
+    return found
+  }
+  assert.equal(aliasInputs(second)[0]?.props.value, 'Release-review', 'the session title is the default name')
+  const boxesSecond = []
+  walk(second, (item) => { if (item.type === 'CheckboxMarker') boxesSecond.push(item) })
+  boxesSecond[1].props.onChange()
+  const third = rerender(React, node)
+  assert.deepEqual(aliasInputs(third).map((item) => item.props.value), ['Release-review', 'Release-review-2'], 'a duplicate title gets a suffix')
+})
+
+test('a preselected session takes the title as its default name (2.7.2)', () => {
+  const React = fakeReact({ stateful: true, runEffects: true })
+  const { internals } = loadClientModule(React, markerPrimitives())
+  const useSessions = (selector) => selector({
+    ids: ['session-b'],
+    byId: { 'session-b': { sessionId: 'session-b', id: 'session-b', title: '插件 加工', updatedAt: 1 } },
+    phase: 'ready',
+  })
+  const node = React.createElement(internals.CreateForm, {
+    sessionId: 'session-a',
+    useSessions,
+    preselectId: 'session-b',
+    onCreate: () => {},
+    onCancel: () => {},
+    busy: '',
+    error: null,
+    t: (key) => key,
+  })
+  rerender(React, node)
+  const second = rerender(React, node)
+  const found = []
+  walk(second, (item) => { if (item.type === 'InputMarker' && item.props['aria-label'] === 'alias') found.push(item) })
+  assert.equal(found[0]?.props?.value, '插件-加工', 'the preselected member is named after its session title')
+})
+
 test('waiting survives system rows, covers #role, and clears on a reply', () => {
   const { internals } = loadClientModule(fakeReact(), fakePrimitives())
   const base = {

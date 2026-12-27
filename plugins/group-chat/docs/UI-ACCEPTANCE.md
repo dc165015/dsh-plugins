@@ -279,3 +279,13 @@ a live walk-through:
 | 4 | 同上但 `receipt: false` 或未要求回执 | 忽略 `receiptByMinutes`，信封无 `receipt`/`receiptBy` |
 | 5 | `receiptByMinutes` 传 0 / 1441 / 小数 | `bad-request`（receiptByMs 需整数且在 60000..86400000） |
 | 6 | 设置对话框「发送默认值」 | 仍提供默认优先级、默认回执与回执最晚回复时间；无需改动 |
+
+## History: 2.7.2 member alias defaults to the session title
+
+| # | 场景 | 期望 |
+| --- | --- | --- |
+| 1 | 新建群聊勾选标题为「Release review」的会话 | 该成员别名输入框默认显示 `Release-review` |
+| 2 | 再勾选一个同名会话 | 第二个自动为 `Release-review-2` |
+| 3 | 手工改过别名后再勾选其他会话 | 手改过的别名不被标题覆盖 |
+| 4 | 从会话输入区入口进入建群（预选当前会话） | 预选成员别名取该会话标题（如「插件 加工」→ `插件-加工`） |
+| 5 | 会话标题为空 | 回退 `agent-N` 默认编号，不阻断创建 |

@@ -1311,7 +1311,7 @@ window.__ModuleLoader__.load({
     const HUMAN = "human"
     const PANEL_ID = "group-talk-l"
     /** Client half version; keep in sync with package.json. */
-    const CLIENT_VERSION = "2.7.1"
+    const CLIENT_VERSION = "2.7.2"
 
     /**
      * Group ids a quota field may carry. Host builds today tag fields by scope;
@@ -1902,6 +1902,26 @@ window.__ModuleLoader__.load({
           .filter((summary) => !excluded.has(sessionIdOf(summary)))
           .sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0))
       }, [ids, byId, excluded])
+    }
+
+    /** Default member alias from a session title: the title itself when it fits the alias grammar. */
+    function defaultAliasOf(summary, taken) {
+      const title = typeof summary?.title === "string" ? summary.title.trim() : ""
+      if (!title) return ""
+      const base = title
+        .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+        .replace(/^[^\p{L}\p{N}]+/u, "")
+        .replace(/-+$/u, "")
+      if (!base) return ""
+      let index = 1
+      while (index <= 999) {
+        const suffix = index === 1 ? "" : `-${index}`
+        const candidate = `${base.slice(0, 32 - suffix.length).replace(/-+$/u, "")}${suffix}`
+        const folded = candidate.toLocaleLowerCase("en-US")
+        if (candidate !== "" && folded !== "all" && !taken.has(folded)) return candidate
+        index += 1
+      }
+      return ""
     }
 
     function ErrorNotice({ text, t, onDismiss, onResetUsage, resetDisabled = false }) {
@@ -2805,11 +2825,37 @@ window.__ModuleLoader__.load({
       const [topic, setTopic] = useState("")
       const [rules, setRules] = useState("")
       const [selected, setSelected] = useState(() => (preselectId
-        ? { [preselectId]: { alias: "agent-1", role: t("roleDefault"), roleId: "participant", duties: "" } }
+        ? { [preselectId]: { alias: "agent-1", defaultAlias: true, role: t("roleDefault"), roleId: "participant", duties: "" } }
         : {}))
       const [query, setQuery] = useState("")
       const [localError, setLocalError] = useState(null)
       const sessions = useSessionDirectory(useSessions, new Set())
+
+      // Auto-filled aliases follow the session title until the user edits them.
+      useEffect(() => {
+        setSelected((current) => {
+          const entries = Object.entries(current)
+          if (!entries.some(([, value]) => value.defaultAlias === true)) return current
+          const byId = new Map(sessions.map((summary) => [sessionIdOf(summary), summary]))
+          const taken = new Set(
+            entries
+              .filter(([, value]) => value.defaultAlias !== true)
+              .map(([, value]) => String(value.alias ?? "").trim().toLocaleLowerCase("en-US")),
+          )
+          const next = { ...current }
+          let changed = false
+          for (const [id, value] of entries) {
+            if (value.defaultAlias !== true) continue
+            const alias = defaultAliasOf(byId.get(id), taken) || value.alias
+            taken.add(alias.toLocaleLowerCase("en-US"))
+            if (alias !== value.alias) {
+              next[id] = { ...value, alias }
+              changed = true
+            }
+          }
+          return changed ? next : current
+        })
+      }, [sessions])
 
       const filtered = useMemo(() => {
         const needle = query.trim().toLowerCase()
@@ -2827,10 +2873,20 @@ window.__ModuleLoader__.load({
             delete next[id]
             return next
           }
+          const taken = new Set(
+            Object.values(current).map((value) => String(value.alias ?? "").trim().toLocaleLowerCase("en-US")),
+          )
+          let alias = defaultAliasOf(summary, taken)
+          if (!alias) {
+            let n = Object.keys(current).length + 1
+            while (taken.has(`agent-${n}`)) n += 1
+            alias = `agent-${n}`
+          }
           return {
             ...current,
             [id]: {
-              alias: `agent-${Object.keys(current).length + 1}`,
+              alias,
+              defaultAlias: true,
               role: t("roleDefault"),
               roleId: "participant",
               duties: "",
@@ -2840,7 +2896,10 @@ window.__ModuleLoader__.load({
       }
 
       const patch = (id, values) => {
-        setSelected((current) => ({ ...current, [id]: { ...current[id], ...values } }))
+        setSelected((current) => ({
+          ...current,
+          [id]: { ...current[id], ...values, ...(Object.hasOwn(values, "alias") ? { defaultAlias: false } : {}) },
+        }))
       }
 
       const submit = async () => {
