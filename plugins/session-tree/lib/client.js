@@ -28,6 +28,9 @@ window.__ModuleLoader__.load({
     const STORAGE_KEY = "dsh-session-tree.state.v1";
     const HOST_CHANNEL = "/session-tree";
     const BROADCAST_NAME = "dsh-session-tree";
+    const COPY_SHORTCUT_ID = "session-tree.copySessionId";
+    const COPY_HINT_ATTR = "data-dsh-st-menu-shortcut";
+    const COPY_BOUND_ATTR = "data-dsh-st-shortcut-bound";
     const HOST_SAVE_DELAY = 250;
     const GROUP_MIME = "application/x-dsh-session-tree-group";
     const UNGROUPED = "__ungrouped__";
@@ -174,6 +177,9 @@ window.__ModuleLoader__.load({
         saveFailed: "分组数据保存失败，已保留在浏览器本地存储",
         externalUpdate: "已同步另一个窗口的分组更新",
         hostUnavailable: "宿主持久化不可用，分组仅保存在浏览器 localStorage",
+        copySessionIdLabel: "复制 Session ID",
+        sessionIdCopied: "Session ID 已复制",
+        sessionIdCopyFailed: "复制失败，请重试",
         groupRenamed: "分组已重命名",
         orderChanged: "排序已更新",
         sessionMoved: "会话已移动",
@@ -297,6 +303,9 @@ window.__ModuleLoader__.load({
         saveFailed: "Could not save group data; it is still kept in browser storage",
         externalUpdate: "Synced group changes from another window",
         hostUnavailable: "Host storage is unavailable; groups are kept in browser storage only",
+        copySessionIdLabel: "Copy Session ID",
+        sessionIdCopied: "Session ID copied",
+        sessionIdCopyFailed: "Copy failed. Try again.",
         groupRenamed: "Group renamed",
         orderChanged: "Order updated",
         sessionMoved: "Session moved",
@@ -584,6 +593,28 @@ body[data-ds-dark-theme] .dsh-st-insert-after { box-shadow: inset 0 -2px 0 0 var
   .dsh-st-chevron, .dsh-st-backdrop, .dsh-st-toast { transition: none; animation: none; }
 }
 
+/* Copy Session ID shortcut hint appended to the session header context-menu row. */
+.dsh-st-menu-shortcut {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: auto;
+  color: var(--dsw-alias-label-caption, var(--dsw-alias-label-tertiary, currentColor));
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.dsh-st-menu-key {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+}
+.dsh-st-menu-key-sep { font: inherit; }
+
 /* Dark theme.
    DSH 0.2.2-rc.5 resolves light/dark/system in its theme runtime and mirrors
    the result onto body[data-ds-dark-theme] (dsh-client-ui-theme
@@ -654,6 +685,7 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
     let txn = null;
     let replaying = false;
     let historyShortcutDisposer = null;
+    let copyShortcutFeature = null;
     let dragSessionState = null;
     let rovingFocus = null;
     let suppressClickUntil = 0;
@@ -4274,6 +4306,521 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       }, 2200);
     }
 
+    // ---------------------------------------------------------------------
+    // Copy Session ID shortcut (session header menu + page-level fallback)
+    // ---------------------------------------------------------------------
+
+    function copyWorkspaceText(key) {
+      try {
+        const locale = getService("locale");
+        if (locale && typeof locale.bind === "function") {
+          const translate = locale.bind("workspace");
+          const value = typeof translate === "function" ? translate(key) : "";
+          if (value) return String(value);
+        }
+      } catch {
+        /* fall back to the plugin dictionary */
+      }
+      return "";
+    }
+
+    function copyShortcutLabel() {
+      return copyWorkspaceText("menu.sessionId") || t("copySessionIdLabel");
+    }
+
+    function copyResultMessage(success) {
+      const key = success ? "toast.sessionIdCopied" : "toast.sessionIdCopyFailed";
+      return copyWorkspaceText(key) || t(success ? "sessionIdCopied" : "sessionIdCopyFailed");
+    }
+
+    async function writeClipboardText(text) {
+      try {
+        const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+        if (clipboard && typeof clipboard.writeText === "function") {
+          try {
+            await clipboard.writeText(text);
+            return true;
+          } catch {
+            /* fall through to execCommand */
+          }
+        }
+      } catch {
+        /* navigator is unavailable in this environment */
+      }
+      let exec;
+      try {
+        exec = typeof document.execCommand === "function" ? document.execCommand.bind(document) : undefined;
+      } catch {
+        exec = undefined;
+      }
+      if (!exec) return false;
+      const focused = document.activeElement;
+      const el = document.createElement("textarea");
+      el.value = text;
+      el.setAttribute("readonly", "");
+      el.style.position = "fixed";
+      el.style.left = "-9999px";
+      try {
+        document.body.appendChild(el);
+        if (typeof el.select === "function") el.select();
+        return !!exec("copy");
+      } catch {
+        return false;
+      } finally {
+        if (typeof el.remove === "function") el.remove();
+        else if (el.parentNode) el.parentNode.removeChild(el);
+        if (focused && typeof focused.focus === "function") {
+          try {
+            focused.focus({ preventScroll: true });
+          } catch {
+            try {
+              focused.focus();
+            } catch {
+              /* ignore */
+            }
+          }
+        }
+      }
+    }
+
+    function deliverCopyResult(success, menus) {
+      const message = copyResultMessage(success);
+      try {
+        if (menus && typeof menus.notify === "function") {
+          menus.notify(message, success);
+          return;
+        }
+      } catch {
+        /* fall back to the plugin toast */
+      }
+      toast(message);
+    }
+
+    function runCopySessionId(sessionId, menus) {
+      // Close the header menu first; ContextMenu's notice overlay stays mounted.
+      try {
+        if (menus && typeof menus.close === "function") menus.close();
+      } catch {
+        /* copy still works when the menu cannot be closed */
+      }
+      const value = sessionId == null ? "" : String(sessionId);
+      void Promise.resolve()
+        .then(() => writeClipboardText(value))
+        .then((ok) => deliverCopyResult(!!ok, menus))
+        .catch(() => deliverCopyResult(false, menus));
+    }
+
+    function activeSessionHeaderId(menus) {
+      try {
+        const active = menus && menus.active && typeof menus.active.getSnapshot === "function"
+          ? menus.active.getSnapshot()
+          : null;
+        if (active && active.kind === "sessionHeader" && active.value && active.value.sessionId) {
+          return active.value.sessionId;
+        }
+      } catch {
+        /* the menu service is optional */
+      }
+      return null;
+    }
+
+    function mainViewSessionId() {
+      try {
+        const sessions = getService("sessions");
+        const snapshot = sessions && sessions.list && typeof sessions.list.getSnapshot === "function"
+          ? sessions.list.getSnapshot()
+          : null;
+        const byId = snapshot && snapshot.byId;
+        if (!byId || typeof byId !== "object") return null;
+        const current = Object.values(byId).find((row) => row && row.id && (row.retainedBy?.mainView || 0) > 0);
+        return current ? current.id : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function resolveCopySessionId(context) {
+      const menus = getService("contextMenus");
+      const headerId = activeSessionHeaderId(menus);
+      if (headerId) {
+        // The visible session-header menu owns the target, whatever its row.
+        return { status: "handled", run: () => runCopySessionId(headerId, menus) };
+      }
+      // Desktop Windows/macOS bypasses the service's region/modal filters for
+      // keyboard bindings, so reject editable, terminal and modal contexts here.
+      if (!context || context.region !== "page" || context.modal !== null) return "pass";
+      const currentId = mainViewSessionId();
+      if (!currentId) return "pass";
+      return { status: "handled", run: () => runCopySessionId(currentId, menus) };
+    }
+
+    function copyMenuCatalogEntry() {
+      try {
+        const shortcuts = getService("shortcuts");
+        const catalog = shortcuts && shortcuts.catalog;
+        const snapshot = catalog && typeof catalog.getSnapshot === "function" ? catalog.getSnapshot() : catalog;
+        if (Array.isArray(snapshot)) {
+          return snapshot.find((row) => row && row.id === COPY_SHORTCUT_ID) || null;
+        }
+      } catch {
+        /* the shortcut service is optional */
+      }
+      return null;
+    }
+
+    function copyButtonLabel(button) {
+      try {
+        for (const child of Array.from(button.children || [])) {
+          if (!child || typeof child.getAttribute !== "function") continue;
+          if (child.getAttribute("aria-hidden") === "true") continue;
+          if (child.getAttribute(COPY_HINT_ATTR) !== null) continue;
+          const text = String(child.textContent || "").trim();
+          if (text) return text;
+        }
+        return String(button.textContent || "").trim();
+      } catch {
+        return "";
+      }
+    }
+
+    function clearCopyButtonHint(button) {
+      if (!button) return;
+      let children = [];
+      try {
+        children = Array.from(button.children || []);
+      } catch {
+        children = [];
+      }
+      for (const child of children) {
+        if (child && typeof child.getAttribute === "function" && child.getAttribute(COPY_HINT_ATTR) !== null) {
+          try {
+            child.remove();
+          } catch {
+            try {
+              button.removeChild(child);
+            } catch {
+              /* ignore */
+            }
+          }
+        }
+      }
+      try {
+        const bound = typeof button.getAttribute === "function" && button.getAttribute(COPY_BOUND_ATTR) !== null;
+        if (bound) {
+          button.removeAttribute("aria-keyshortcuts");
+          button.removeAttribute(COPY_BOUND_ATTR);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
+    function applyCopyButtonHint(button, entry) {
+      const keys = entry && Array.isArray(entry.keys) ? entry.keys : [];
+      if (keys.length === 0) {
+        clearCopyButtonHint(button);
+        return;
+      }
+      const aria = entry.aria ? String(entry.aria) : "";
+      const signature = keys.map(String).join("\u0001") + "|" + aria;
+      let children = [];
+      try {
+        children = Array.from(button.children || []);
+      } catch {
+        children = [];
+      }
+      const existing = children.filter((child) => child && typeof child.getAttribute === "function"
+        && child.getAttribute(COPY_HINT_ATTR) !== null);
+      let ariaMatches = true;
+      try {
+        if (aria) ariaMatches = button.getAttribute("aria-keyshortcuts") === aria && button.getAttribute(COPY_BOUND_ATTR) !== null;
+        else ariaMatches = button.getAttribute(COPY_BOUND_ATTR) === null;
+      } catch {
+        ariaMatches = false;
+      }
+      if (existing.length === 1 && existing[0].getAttribute(COPY_HINT_ATTR) === signature && ariaMatches) return;
+      clearCopyButtonHint(button);
+      const hint = document.createElement("span");
+      hint.className = "dsh-st-menu-shortcut";
+      hint.setAttribute(COPY_HINT_ATTR, signature);
+      hint.setAttribute("aria-hidden", "true");
+      for (const raw of keys) {
+        const key = String(raw);
+        const node = document.createElement(key === "+" ? "span" : "kbd");
+        node.className = key === "+" ? "dsh-st-menu-key-sep" : "dsh-st-menu-key";
+        node.textContent = key;
+        hint.append(node);
+      }
+      if (aria) {
+        try {
+          button.setAttribute("aria-keyshortcuts", aria);
+          button.setAttribute(COPY_BOUND_ATTR, "1");
+        } catch {
+          /* ignore */
+        }
+      }
+      button.append(hint);
+    }
+
+    function installCopySessionShortcut(ctx) {
+      if (disposed) return;
+      let shortcuts;
+      try {
+        shortcuts = ctx && (ctx.shortcuts || (typeof ctx.get === "function" ? ctx.get("shortcuts") : undefined));
+      } catch {
+        shortcuts = undefined;
+      }
+      if (!shortcuts || typeof shortcuts.register !== "function") return;
+      if (copyShortcutFeature) {
+        try {
+          copyShortcutFeature.dispose();
+        } catch {
+          /* ignore a stale feature */
+        }
+        copyShortcutFeature = null;
+      }
+
+      let featureDisposed = false;
+      let scheduled = false;
+      let frameCancel = null;
+      let observer = null;
+      let commandDisposer = null;
+      const subscriptions = [];
+      const buttons = new Set();
+
+      function removeAllHints() {
+        for (const button of Array.from(buttons)) {
+          try {
+            clearCopyButtonHint(button);
+          } catch {
+            /* ignore */
+          }
+        }
+        buttons.clear();
+        try {
+          for (const hint of Array.from(document.querySelectorAll("[" + COPY_HINT_ATTR + "]"))) {
+            let button = null;
+            try {
+              button = typeof hint.closest === "function" ? hint.closest("button") : hint.parentElement;
+            } catch {
+              button = hint.parentElement || null;
+            }
+            if (button) clearCopyButtonHint(button);
+            else if (typeof hint.remove === "function") hint.remove();
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+
+      function decorate() {
+        if (featureDisposed || disposed) return;
+        let active = null;
+        try {
+          const menus = getService("contextMenus");
+          const snapshot = menus && menus.active && typeof menus.active.getSnapshot === "function"
+            ? menus.active.getSnapshot()
+            : null;
+          if (snapshot && snapshot.kind === "sessionHeader" && snapshot.value && snapshot.value.sessionId) active = snapshot;
+        } catch {
+          active = null;
+        }
+        if (!active) {
+          removeAllHints();
+          return;
+        }
+        const expected = copyShortcutLabel();
+        const entry = copyMenuCatalogEntry();
+        const matching = new Set();
+        let menuNodes = [];
+        try {
+          menuNodes = Array.from(document.querySelectorAll('[role="menu"]'));
+        } catch {
+          menuNodes = [];
+        }
+        for (const menuNode of menuNodes) {
+          let rows = [];
+          try {
+            rows = Array.from(menuNode.querySelectorAll('button[role="menuitem"]'));
+          } catch {
+            rows = [];
+          }
+          for (const button of rows) {
+            if (!button || copyButtonLabel(button) !== expected) continue;
+            matching.add(button);
+          }
+        }
+        for (const button of Array.from(buttons)) {
+          if (!matching.has(button)) {
+            clearCopyButtonHint(button);
+            buttons.delete(button);
+          }
+        }
+        for (const button of matching) {
+          buttons.add(button);
+          try {
+            applyCopyButtonHint(button, entry);
+          } catch {
+            /* keep the tree usable even if decoration fails */
+          }
+        }
+      }
+
+      function runScheduled() {
+        frameCancel = null;
+        if (featureDisposed || disposed) return;
+        decorate();
+      }
+
+      function schedule() {
+        if (featureDisposed || disposed || scheduled) return;
+        scheduled = true;
+        try {
+          if (typeof requestAnimationFrame === "function") {
+            const id = requestAnimationFrame(() => {
+              scheduled = false;
+              runScheduled();
+            });
+            frameCancel = () => {
+              if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
+            };
+          } else {
+            const id = setTimeout(() => {
+              scheduled = false;
+              runScheduled();
+            }, 0);
+            frameCancel = () => clearTimeout(id);
+          }
+        } catch {
+          scheduled = false;
+        }
+      }
+
+      function subscribe(source) {
+        try {
+          if (!source || typeof source.subscribe !== "function") return;
+          const off = source.subscribe(schedule);
+          if (typeof off === "function") subscriptions.push(off);
+          else if (off && typeof off.dispose === "function") subscriptions.push(() => off.dispose());
+        } catch {
+          /* optional reactivity */
+        }
+      }
+
+      const feature = {
+        dispose() {
+          if (featureDisposed) return;
+          featureDisposed = true;
+          scheduled = false;
+          try {
+            if (frameCancel) frameCancel();
+          } catch {
+            /* ignore */
+          }
+          frameCancel = null;
+          try {
+            if (observer) observer.disconnect();
+          } catch {
+            /* ignore */
+          }
+          observer = null;
+          for (const off of subscriptions.splice(0)) {
+            try {
+              if (typeof off === "function") off();
+            } catch {
+              /* ignore */
+            }
+          }
+          removeAllHints();
+          if (typeof commandDisposer === "function") {
+            try {
+              commandDisposer();
+            } catch {
+              /* ignore */
+            }
+          }
+          commandDisposer = null;
+          if (copyShortcutFeature === feature) copyShortcutFeature = null;
+        },
+      };
+
+      try {
+        const root = document.body || document.documentElement;
+        if (root && typeof MutationObserver === "function") {
+          observer = new MutationObserver((records) => {
+            if (featureDisposed || disposed) return;
+            let onlyOwnNodes = records.length > 0;
+            for (const record of records) {
+              for (const node of Array.from(record.addedNodes || []).concat(Array.from(record.removedNodes || []))) {
+                const element = node && node.nodeType === 1 ? node : null;
+                if (!element || typeof element.getAttribute !== "function" || element.getAttribute(COPY_HINT_ATTR) === null) {
+                  onlyOwnNodes = false;
+                  break;
+                }
+              }
+              if (!onlyOwnNodes) break;
+            }
+            if (!onlyOwnNodes) schedule();
+          });
+          observer.observe(root, { childList: true, subtree: true });
+        }
+      } catch {
+        /* DOM observation is optional */
+      }
+
+      subscribe(shortcuts.catalog);
+      try {
+        const menus = getService("contextMenus");
+        if (menus) subscribe(menus.active);
+      } catch {
+        /* ignore */
+      }
+      try {
+        const locale = getService("locale");
+        if (locale) subscribe(locale);
+      } catch {
+        /* ignore */
+      }
+
+      try {
+        const off = shortcuts.register({
+          id: COPY_SHORTCUT_ID,
+          label: copyShortcutLabel,
+          aliases: ["copy session id", "copy session id shortcut", "复制 session id", "复制会话 id", "复制会话id"],
+          defaults: {
+            "desktop:windows": { code: "KeyC", modifiers: ["primary", "shift"] },
+            "desktop:macos": { code: "KeyC", modifiers: ["primary", "shift"] },
+            "web:windows": { code: "KeyC", modifiers: ["primary", "shift"] },
+            "web:macos": { code: "KeyC", modifiers: ["primary", "shift"] },
+          },
+          regions: ["page"],
+          modals: ["sidebar", "other"],
+          resolve: resolveCopySessionId,
+        });
+        if (typeof ctx.effect === "function") {
+          commandDisposer = ctx.effect(() => () => {
+            try {
+              if (typeof off === "function") off();
+            } catch {
+              /* ignore */
+            }
+          }, MARK + ": copy session id shortcut");
+        } else if (typeof off === "function") {
+          commandDisposer = off;
+        }
+      } catch (error) {
+        // A duplicate id / reserved conflict must never take down the sidebar tree.
+        try {
+          console.warn("[" + MARK + "] copy session ID shortcut registration failed", error);
+        } catch {
+          /* ignore */
+        }
+      }
+
+      copyShortcutFeature = feature;
+      schedule();
+    }
+
     // ---- dialog focus management (R11) ------------------------------------
 
     function dialogFocusables(dialog) {
@@ -4409,6 +4956,14 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
         }
         historyShortcutDisposer = null;
       }
+      if (copyShortcutFeature) {
+        try {
+          copyShortcutFeature.dispose();
+        } catch {
+          /* ignore */
+        }
+        copyShortcutFeature = null;
+      }
       clearHistory();
       replaying = false;
       if (storageHandler) {
@@ -4491,6 +5046,21 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
         });
       } catch (error) {
         console.warn("[" + MARK + "] context menu service unavailable", error);
+      }
+
+      // The copy-session-ID shortcut is optional as well: older DSH builds
+      // without the shortcut service keep the sidebar tree intact.
+      try {
+        ctx.inject(["shortcuts"], (scope) => {
+          try {
+            installCopySessionShortcut(scope);
+            debug("ST copy shortcut:on");
+          } catch (error) {
+            console.warn("[" + MARK + "] copy session ID shortcut failed", error);
+          }
+        });
+      } catch (error) {
+        console.warn("[" + MARK + "] shortcut service unavailable", error);
       }
 
       // Host persistence is optional: the tree keeps working from

@@ -1,4 +1,4 @@
-# LOCAL_ADAPTATION — @dc165015/dsh-session-groups 0.3.0-compat.1
+# LOCAL_ADAPTATION — @dc165015/dsh-session-groups 0.3.0-compat.2
 
 ## 上游来源与校验
 - 上游包：`dsh-session-groups@0.3.0`，作者 westformula1。
@@ -28,11 +28,11 @@
 ## 安装与回滚
 - 计划以 `link:D:/股票/股评/session_tree_plugin` 安装到 desktop profile，并在 profile 的 `dsh.profile.bundles` 中包含 `dsh-session-groups`。
 - 回滚：移除 `dsh-session-groups` bundle/依赖，或用备份目录中的 `package.json.bak`、`pnpm-lock.yaml.bak`、`cordis.patch.yml.bak` 恢复 profile，并在 profile 目录执行 `pnpm install`；保留 `~/.dsh/session-tree.json` 作为数据备份，除非用户确认删除。
-- 不改 npm registry 上的包，不改 profile `node_modules` 中的 registry 副本；仅本地 link 源生效。
+- （历史记录）0.3.0-local.1 阶段不改 npm registry 上的包，仅本地 link 源生效；自 2026-12-26 起本 fork 以公开 npm 包 `@dc165015/dsh-session-groups` 发行，profile 使用公开包而非本地 link。
 
 ## 运行时验证结果（2026-12-26）
 - 安装已完成：desktop profile 的 `dependencies["dsh-session-groups"]` 为 `link:D:/股票/股评/session_tree_plugin`，`dsh.profile.bundles` 包含 `dsh-session-groups`；插件页显示该插件已启用（无需重启 Desktop）。
-- 静态检查：`node --check lib/index.js`、`node --check lib/client.js` 通过，manifest JSON 可解析；现有 `session_groups_plugin/selftest.mjs` 44 项 PASS。
+- 静态检查：`node --check lib/index.js`、`node --check lib/client.js` 通过，manifest JSON 可解析；`session_tree_plugin/selftest.mjs` 170 项 PASS（0.3.0-compat.2 新增复制 Session ID 快捷键自测）。
 - 实测通过：新建顶层分组与嵌套子分组、折叠/展开、重命名；会话右键菜单“移动会话”把“DSH错误修复”移入分组；分组计数 0→1、状态文件 assignments 落盘；Ctrl+Z 撤销移动与 Ctrl+Y 重做均正确；删除分组时子分组提升为顶层、被移入的会话回到未分组，Ctrl+Z 可恢复父子嵌套与归属；F5 刷新后分组计数与组内会话仍恢复。
 - 清理：删除全部临时验收分组，最终 `state.workspaces` 为空；没有改动原有会话。实际持久化文件为 `C:/Users/PC/.dsh/storages/dsh-session-tree/state.json`（不是 README 所写的 `~/.dsh/session-tree.json`）。
 - 未覆盖：WinCU 合成拖拽未能触发 HTML5 dragstart，因此移动会话改用右键菜单验证；浅/深色主题与 Console 错误未做自动化验证。
@@ -41,6 +41,12 @@
 - 本 fork 以 scoped 包公开分发：`@dc165015/dsh-session-groups@0.3.0-compat.1`，保留上游作者 westformula1，fork 维护者 dc165015，MIT。
 - 公开源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
 - npm：https://www.npmjs.com/package/@dc165015/dsh-session-groups
-- 安装命令：`dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.1`
+- 安装命令：`dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.2`
 - 为公开发行新增的改动：`package.json` 的 name/version/repository/homepage/bugs 与 contributors；`cordis.patch.yml` 的 bundle name；`lib/client.js` 的模块 id。engines 保持 `>=0.2.2-rc.1 <0.3.0 || >=0.3.0-0 <0.4.0`；功能代码、内部 host 插件名 `session-tree`、`MARK`、localStorage 键 `dsh-session-tree.state.v1` 与落盘路径 `$DSH_HOME/storages/dsh-session-tree/state.json` 未改，已有分组数据保留。
-- 本地 `link:` 安装仅为开发期验证；desktop profile 应改用上述 npm 公开发行包。
+- 本地 `link:` 安装仅为开发期验证；desktop profile 已改用上述 npm 公开发行包。
+
+## 0.3.0-compat.2（2026-12-27）
+- 新增功能：会话标题右侧 `···` 菜单的「复制 Session ID」项显示 `Ctrl+Shift+C` 键帽（macOS `⌘⇧C`），并通过 DSH `shortcuts` 服务注册 `session-tree.copySessionId`；菜单打开时优先复制该标题的会话，菜单关闭时在页面正文复制当前主视图会话；输入框/终端/对话框放行，剪贴板失败回退，结果通过菜单通知或 toast 反馈。
+- 不改 host `lib/index.js`、存储键、host 插件名 `session-tree`、`MARK` 与已有分组数据格式。
+- 自测：`node --check lib/index.js`、`node --check lib/client.js`、`node --check selftest.mjs` 通过；`node selftest.mjs` 输出 `PASS session_tree_selftest (170 checks)`。
+- npm 公开版本：`@dc165015/dsh-session-groups@0.3.0-compat.2`；源码目录 https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree 。

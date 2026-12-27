@@ -1,6 +1,6 @@
 {
   "name": "@dc165015/dsh-session-groups",
-  "version": "0.3.0-compat.1",
+  "version": "0.3.0-compat.2",
   "description": "DSH Web GUI sidebar session tree: group sessions inside each workspace into folders, persisted to disk with import/export.",
   "author": "westformula1",
   "contributors": [
@@ -18,6 +18,9 @@
   },
   "type": "module",
   "main": "lib/index.js",
+  "scripts": {
+    "test": "node selftest.mjs"
+  },
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
@@ -25,6 +28,7 @@
   },
   "files": [
     "lib",
+    "selftest.mjs",
     "README.md",
     "LOCAL_ADAPTATION.md",
     "LICENSE",

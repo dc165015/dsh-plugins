@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0-compat.2 — 2026-12-27
+
+### Added
+
+- **会话标题菜单「复制 Session ID」快捷键**：通过 DSH `shortcuts` 服务注册命令 `session-tree.copySessionId`，在 Windows/macOS 的桌面端与 Web 默认绑定 `Ctrl+Shift+C`（macOS `⌘⇧C`），Linux 不设默认绑定。打开会话标题右侧 `···` 菜单时，`复制 Session ID` 一行右侧显示 DSH 快捷键目录中的实际键帽（`aria-hidden`，不干扰按钮文本与点击），`button[aria-keyshortcuts]` 同步可访问名称；改键、冲突、解绑或目录尚未就绪时提示自动刷新。
+- 快捷键判定：标题菜单打开时优先复制该标题对应会话（无论当前主视图是哪个会话），复制前关闭菜单；否则仅在 `page` 区域且无模态框时复制当前主视图会话；输入框、终端、普通对话框或无主视图会话时交还 DSH（`pass`）。
+- 复制结果：优先 `contextMenus.notify` 显示成功/失败通知，服务不可用或抛错时退回插件 toast；剪贴板写入失败时使用临时只读 textarea + `execCommand("copy")` 回退并恢复原焦点。
+- `selftest.mjs`：基于 Node VM 与最小 DOM mock 的 170 项自测，覆盖快捷键注册/默认键/可访问性、标题菜单优先、主视图回退、区域与模态门控、剪贴板成功/回退/失败、菜单项匹配与幂等装饰、改键/冲突/解绑、英文 locale、cleanup 与注册失败不影响侧栏树等。
+
+### Changed
+
+- `package.json` 版本升至 `0.3.0-compat.2`，`exports`、发布配置与内部存储键不变；`README.md`、`LOCAL_ADAPTATION.md` 同步快捷键说明与自测记录。
+
 ## 0.3.0 — 2026-11-28
 
 ### Added

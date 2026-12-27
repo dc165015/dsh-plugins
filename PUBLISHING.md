@@ -1,30 +1,32 @@
 # 发布清单（GitHub + npm + 插件市场）
 
-目标：把这六个插件发布到 npm 并提交到 awesome-dsh-plugin 列表，使其它机器可以在 dsh-market 中搜索安装。
+目标：把插件发布到 npm 并提交到 awesome-dsh-plugin 列表，使其它机器可以在 dsh-market 中搜索安装。
 
 ## 当前状态
 
-- 五个插件的发布副本、`package.json`、`LICENSE`、README、release 条目 YAML 已就绪，并通过 `scripts/check-release.mjs`。
-- GitHub 公开仓库已推送：`https://github.com/dc165015/dsh-plugins`（包含 5 个包）。
-- npm 登录账号是 `dc165015`，但 `npm publish` 返回 403：账号的发布策略要求 2FA（或启用 bypass 2FA 的 granular access token），所以 npm 包尚未发布。
-- 市场 PR 尚未提交；等 npm 包发布并确认 `npm view` 可见后再 submit（或先作为 GitHub-only 条目提交）。
-## 前置登录（只需你做一次）
+- 以下 7 个插件均已发布到公开 npm，并推送源码到 GitHub `https://github.com/dc165015/dsh-plugins`：
+  - `dsh-session-queue-badge@1.2.0`
+  - `dsh-vis-env-strip@0.1.0`
+  - `dsh-rev-patrol-strip@0.1.1`
+  - `dsh-ind-patrol-strip@0.1.0`
+  - `dsh-topic-card@0.1.0`
+  - `@dc165015/dsh-group-chat@2.7.0`
+  - `@dc165015/dsh-session-groups@0.3.0-compat.2`（westformula1 `dsh-session-groups@0.3.0` 的兼容 fork，MIT）
 
-1. 登录 npm：`npm login`（用你自己的账号；不要把自己的 token 发到对话里）。
-2. 登录 GitHub：安装 GitHub CLI 后运行 `gh auth login`，或给当前 Git 配置一个可推送凭证；也可以手动在 GitHub 新建 `dc165015/dsh-plugins` 公开仓库。
+发布副本、`package.json`、`LICENSE`、README 与 `release/awesome-dsh-plugin/` 条目 YAML 已就绪，`node scripts/check-release.mjs` 全部通过。
 
-## 发布步骤（登录后我可代跑）
+## 发布或更新流程
 
 ```bash
 cd D:/股票/股评/dsh_plugins_release
 node scripts/check-release.mjs
-git init -b main
 git add -A
-git commit -m "feat: publish DSH UI plugins"
-git remote add origin https://github.com/dc165015/dsh-plugins.git
-git push -u origin main
-for d in plugins/*; do (cd "$d" && npm publish --access public); done
+git commit -m "release: <变更说明>"
+git push origin main
+(cd plugins/<目录> && npm publish --access public --tag latest)
 ```
+
+npm 登录账号为 `dc165015`（需要 2FA 或具备发布权限的 access token，不要把 token 写入仓库）。
 
 发布后确认：
 
@@ -34,9 +36,10 @@ npm view dsh-vis-env-strip dist-tags.latest
 npm view dsh-rev-patrol-strip dist-tags.latest
 npm view dsh-ind-patrol-strip dist-tags.latest
 npm view dsh-topic-card dist-tags.latest
-npm view dsh-ui-session-groups dist-tags.latest
+npm view @dc165015/dsh-group-chat dist-tags.latest
+npm view @dc165015/dsh-session-groups dist-tags.latest
 ```
 
 ## 提交 awesome-dsh-plugin
 
-每个入口文件在 `release/awesome-dsh-plugin/`。fork `awesome-dsh-plugin/awesome-dsh-plugin`，在 `data/plugins/` 下加入这 6 个 YAML 后提 PR（单 PR 超过 3 条时分两组）。
+每个入口文件在 `release/awesome-dsh-plugin/`。fork `awesome-dsh-plugin/awesome-dsh-plugin`，在 `data/plugins/` 下加入对应 YAML 后提 PR（单 PR 超过 3 条时分两组）。

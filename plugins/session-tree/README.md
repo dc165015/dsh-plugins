@@ -1,6 +1,6 @@
 # @dc165015/dsh-session-groups
 
-> **兼容 fork 公开发行版**：本包基于 westformula1 的 MIT 项目 [dsh-session-groups](https://github.com/westformula1/dsh-session-groups)（0.3.0），以 `@dc165015/dsh-session-groups@0.3.0-compat.1` 公开发布，将 DSH engines 放宽到 0.3 系列（在 DeepSeek Harness Desktop 0.3.0-rc.5 验证）。功能、内部存储键与已有分组数据保持不变；改动与回滚见 [LOCAL_ADAPTATION.md](LOCAL_ADAPTATION.md)。源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
+> **兼容 fork 公开发行版**：本包基于 westformula1 的 MIT 项目 [dsh-session-groups](https://github.com/westformula1/dsh-session-groups)（0.3.0），以 `@dc165015/dsh-session-groups@0.3.0-compat.2` 公开发布，将 DSH engines 放宽到 0.3 系列（在 DeepSeek Harness Desktop 0.3.0-rc.5 验证）。0.3.0-compat.2 增加会话标题菜单「复制 Session ID」的 `Ctrl+Shift+C` 快捷键与键帽提示（macOS 为 `⌘⇧C`）。功能、内部存储键与已有分组数据保持不变；改动与回滚见 [LOCAL_ADAPTATION.md](LOCAL_ADAPTATION.md)。源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
 
 在 DSH 桌面端（Web GUI）的左侧会话列表里，为**每个工作区内部**增加一层可嵌套的“会话分组”树。
 
@@ -57,6 +57,7 @@ DSH 原生的层级是：
 - **自动展开策略可配置**：工作区右键 → 自动展开会话 → 总是 / 仅当分组会话被隐藏时 / 从不（“从不”时会一次性提示被隐藏的会话数量）
 - **深色主题适配**：所有颜色走 DSH `--dsw-*` token，另带 `body[data-ds-dark-theme]` 兜底；深浅主题下文字对比度均有自动化校验（`test-theme.mjs`）
 - **键盘与无障碍**：分组行支持 ↑ / ↓ / ← / → / Home / End（roving tabindex），Shift+F10 打开右键菜单；分组行带 `aria-level` / `aria-setsize` / `aria-posinset`；对话框有焦点陷阱与 `aria-labelledby`、关闭后焦点归还；toast 通过 `role="status"` / `aria-live="polite"` 播报且多条排队显示
+- **复制 Session ID 快捷键（0.3.0-compat.2）**：点击会话标题右侧 `···` 菜单，`复制 Session ID` 一项右侧显示当前生效的快捷键键帽（Windows/Web 默认 `Ctrl+Shift+C`，macOS `⌘⇧C`；Linux 不默认绑定）。菜单打开时按快捷键复制标题对应会话并关闭菜单；菜单关闭时仅在页面正文（非输入框、终端或对话框）复制当前主视图会话。改键或解绑后提示同步更新，复制结果以菜单通知或 toast 反馈
 - **触摸设备**：无 hover 设备上分组操作按钮常显，长按分组标题 500ms 打开同一个迷你菜单
 - **分组外观**：右键分组 → 外观 → 8 种颜色 + 6 种图标（默认文件夹），随导出/导入往返保留
 - **反馈一致性**：移动 / 排序 / 删除 / 改名 / 撤销 / 重做等变更各有一条轻量 toast；折叠展开保持静默；保存失败提示在恢复成功后重置
@@ -98,7 +99,7 @@ DSH 原生的层级是：
 ## 安装
 
 ```powershell
-dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.1
+dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.2
 ```
 
 或在 DSH 的插件市场 / 插件管理界面里安装。安装后刷新 Web GUI（Ctrl+R）即可加载。
@@ -198,7 +199,7 @@ window.__DSH_SESSION_TREE__.importJson(text)  // 打开导入对话框（替换 
 
 ## 兼容性
 
-- 目标版本：DSH `0.2.2-rc.1` 及以上的 0.2.2 系列（桌面端 Web GUI；本轮在 `0.2.2-rc.5` 上验证）。
+- 目标版本：DSH `0.2.2-rc.1` 及以上的 0.2.2 系列，或 `0.3.0` 系列（桌面端 Web GUI；上游在 `0.2.2-rc.5` 验证，本兼容 fork 在 `0.3.0-rc.5` 验证）。
 - 依赖官方行上的 `data-row-key` 约定和 `sidebar.workspaces` 区域的 DOM 结构。DSH 大版本升级后如果行结构变化，需要同步调整 `sectionForElement` / `wrapperOf`。
 - 宿主落盘依赖 Web combo 的 `webServer` 与 `connection` 服务；`connection` 缺失时只允许回环地址读写，不退回 localStorage。
 - 不使用构建步骤：直接编辑 `lib/client.js` 即可。DSH 的 Web 组合默认挂载 `dsh-client-hmr`，它每 500ms 轮询插件客户端包的 mtime/ctime/size，变化后通过 SSE 自动**热替换**该插件（通常半秒内生效，无需刷新）；热替换失败不会回滚，分组树可能暂时不出现，此时看 Console 或到“设置 → 插件”重试。
