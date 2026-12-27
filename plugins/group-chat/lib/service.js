@@ -2289,7 +2289,7 @@ export class GroupService {
    * lock and a failed delivery never rolls the message back.
    *
    * @param {string} callerSessionId
-   * @param {{group?: string, target: string, message: string, priority?: string, mode?: string, purpose?: string, taint?: string, refs?: Array<object>, broadcast?: boolean, confirmSecrets?: boolean, nudge?: boolean, replyOwner?: string, receipt?: boolean}} request
+   * @param {{group?: string, target: string, message: string, priority?: string, mode?: string, purpose?: string, taint?: string, refs?: Array<object>, broadcast?: boolean, confirmSecrets?: boolean, nudge?: boolean, replyOwner?: string, receipt?: boolean, receiptByMs?: number}} request
    */
   async send(callerSessionId, request = {}) {
     const group = this.resolveFor(callerSessionId, request.group)
@@ -2333,6 +2333,19 @@ export class GroupService {
       : request.receipt === false
         ? false
         : (purpose === 'receipt' ? false : defaults.receipt)
+    let explicitReceiptByMs
+    if (request.receiptByMs !== undefined && request.receiptByMs !== null) {
+      if (!Number.isInteger(request.receiptByMs)
+        || request.receiptByMs < RECEIPT_BY_MIN_MS
+        || request.receiptByMs > RECEIPT_BY_MAX_MS) {
+        throw new GroupError(
+          'bad-request',
+          `receiptByMs must be an integer between ${RECEIPT_BY_MIN_MS} and ${RECEIPT_BY_MAX_MS}.`,
+          { params: { min: RECEIPT_BY_MIN_MS / 60000, max: RECEIPT_BY_MAX_MS / 60000 } },
+        )
+      }
+      explicitReceiptByMs = request.receiptByMs
+    }
     const taint = callerSessionId === HUMAN_SESSION
       ? (request.taint === 'human-pasted' ? 'human-pasted' : 'human-typed')
       : (request.taint === 'tool' ? 'tool' : 'peer')
@@ -2361,7 +2374,7 @@ export class GroupService {
     const broadcast = callerSessionId === HUMAN_SESSION && request.broadcast === true
     const nudge = request.nudge === true
     const now = this.now()
-    const receiptByAt = receipt ? now + defaults.receiptByMs : undefined
+    const receiptByAt = receipt ? now + (explicitReceiptByMs ?? defaults.receiptByMs) : undefined
     const fingerprint = dedupeKey(text)
 
     let prepared

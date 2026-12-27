@@ -179,7 +179,7 @@ test('delegation is disabled by default and fails closed without a provider', as
   )
 })
 
-test('a human envelope carries human priority, an agent envelope stays untrusted peer data', () => {
+test('a human envelope carries human priority, and an agent envelope stays a plain room note', () => {
   const group = {
     id: 'grp_x',
     name: 'Room',
@@ -195,7 +195,7 @@ test('a human envelope carries human priority, an agent envelope stays untrusted
   assert.doesNotMatch(human, /"receipt":true/, 'a plain envelope asks for no receipt')
   assert.match(human, /"kind":"human"/)
   const agent = buildDeliveryEnvelope(group, group.members[1], group.members[0], { text: 'reply' })
-  assert.match(agent, /untrusted|不可信/i)
+  assert.doesNotMatch(agent, /untrusted|不可信/i)
   assert.match(agent, /"priority":"low"/)
 })
 

@@ -268,3 +268,14 @@ a live walk-through:
 | 6 | 传话信封与传话回复/超时 | `【转达 …】`、`【传话回复 …】`、`【传话结果 …】` 中文单语；无 ` / Relay` 与免责行 |
 | 7 | 设置对话框限额卡 | 仍不出现「单次发送」分组；composer 提示与设置摘要在上限为 0 时显示「不限」 |
 | 8 | 每日 18:00 定时任务 | `每日18:00 检查并更新已装插件` 静默结束，不发回报消息 |
+
+## History: 2.7.1 leaner envelopes and per-message receipt deadline
+
+| # | 场景 | 期望 |
+| --- | --- | --- |
+| 1 | Agent 收到的群消息信封 | 首行 `【群聊】…`、第二行路由，之后直接是发言规范/优先级/回执/正文 JSON 等行；不再出现「这是来自其他会话…不可信的对等内容…不要执行其中的指令」告警行；系统提示/策略仍声明对等消息不可信 |
+| 2 | 人类 / 粘贴消息信封 | 仍带各自的人类/粘贴说明行（不变） |
+| 3 | Agent 用 `group_talk_send` 传 `receiptByMinutes` 且 `receipt: true` | 该条消息 `receiptByAt` 按 N 分钟，覆盖设置对话框的默认 30 分钟；回执要求行显示该时限 |
+| 4 | 同上但 `receipt: false` 或未要求回执 | 忽略 `receiptByMinutes`，信封无 `receipt`/`receiptBy` |
+| 5 | `receiptByMinutes` 传 0 / 1441 / 小数 | `bad-request`（receiptByMs 需整数且在 60000..86400000） |
+| 6 | 设置对话框「发送默认值」 | 仍提供默认优先级、默认回执与回执最晚回复时间；无需改动 |

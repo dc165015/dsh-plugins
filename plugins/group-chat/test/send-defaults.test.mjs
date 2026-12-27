@@ -153,6 +153,32 @@ test('send() uses the saved defaults; explicit fields still win', async () => {
   assert.equal(h.prompts.at(-1).mode, 'steer')
 })
 
+test('group_talk_send receiptByMs overrides the saved receipt deadline for one message', async () => {
+  const h = await harness()
+  await h.service.setSendDefaults(HUMAN_SESSION, { receipt: true, receiptByMs: 30 * 60 * 1000 })
+
+  const sent = await h.service.send(HUMAN_SESSION, { group: h.groupId, target: '@bob', message: 'by the hour', receiptByMs: 60 * 60 * 1000 })
+  assert.equal(sent.message.receipt, true)
+  assert.equal(sent.message.receiptByAt, h.now() + 60 * 60 * 1000)
+  assert.ok(h.textOf(h.prompts.at(-1)).includes(new Date(h.now() + 60 * 60 * 1000).toISOString()))
+
+  const fallback = await h.service.send(HUMAN_SESSION, { group: h.groupId, target: '@bob', message: 'saved deadline' })
+  assert.equal(fallback.message.receiptByAt, h.now() + 30 * 60 * 1000)
+
+  const notice = await h.service.send(HUMAN_SESSION, { group: h.groupId, target: '@bob', message: 'no receipt', receipt: false, receiptByMs: 10 * 60 * 1000 })
+  assert.equal(notice.message.receipt, undefined)
+  assert.equal(notice.message.receiptByAt, undefined)
+
+  await assert.rejects(
+    () => h.service.send(HUMAN_SESSION, { group: h.groupId, target: '@bob', message: 'too long', receiptByMs: 25 * 60 * 60 * 1000 }),
+    /receiptByMs must be an integer between 60000 and 86400000/u,
+  )
+  await assert.rejects(
+    () => h.service.send(HUMAN_SESSION, { group: h.groupId, target: '@bob', message: 'not an integer', receiptByMs: 1.5 }),
+    /receiptByMs must be an integer/u,
+  )
+})
+
 test('a relay takes the saved defaults for priority, receipt and the receipt deadline', async () => {
   const h = await harness()
   await h.service.setSendDefaults(HUMAN_SESSION, { priority: 'high', receipt: true, receiptByMs: 45 * 60 * 1000 })

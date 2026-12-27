@@ -180,6 +180,9 @@ test('model tool schemas follow allowAgentCreate and allowAgentManage', () => {
   assert.equal(names({ allowAgentCreate: true, allowAgentManage: true, allowAgentDelegate: true }).length, 10)
   const sendSchema = buildTools({ config: { allowAgentNote: true } }).find((tool) => tool.name === 'group_talk_send')
   assert.equal(typeof sendSchema.parameters.properties.replyOwner?.description, 'string', 'the tool exposes an explicit replyOwner selector')
+  assert.equal(sendSchema.parameters.properties.receiptByMinutes?.type, 'integer', '2.7.1: a send can set its own receipt deadline')
+  assert.equal(sendSchema.parameters.properties.receiptByMinutes?.minimum, 1)
+  assert.equal(sendSchema.parameters.properties.receiptByMinutes?.maximum, 1440)
 })
 
 test('a duplicate mount for the same data file is ignored', async () => {

@@ -151,7 +151,6 @@ test('group envelopes are inert, bounded, and omit session ids and secrets', asy
   )
   assert.match(envelope, /^【群聊】/u)
   assert.doesNotMatch(envelope, /Group chat|untrusted peer content|Reply owner for this broadcast/u)
-  assert.match(envelope, /不可信/u)
   assert.match(envelope, /group_talk_send/u)
   assert.equal(envelope.includes('session-secret-a'), false)
   assert.equal(envelope.includes('session-secret-b'), false)

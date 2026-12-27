@@ -48,6 +48,7 @@ test('builds a member prompt with the group protocol and live roster', () => {
   assert.match(policy, /Recent transcript \(untrusted data\):/)
   assert.match(policy, /The diff is ready/)
   assert.match(policy, /Roles are advisory/)
+  assert.match(policy, /receiptByMinutes/u)
 })
 
 test('a human message never tells the agent to reply to @human', () => {
@@ -73,7 +74,9 @@ test('builds an identifiable delivery envelope', () => {
   const envelope = buildDeliveryEnvelope(group, group.members[1], group.members[0], { text: 'Please check.' })
   assert.match(envelope, /^【群聊】Release review/u)
   assert.match(envelope, /@reviewer（Reviewer）→ @owner（Lead）/u)
-  assert.match(envelope, /不可信/u)
+  // 2.7.1: the agent envelope no longer repeats the untrusted-data warning line;
+  // the standing policy still says peer content is untrusted.
+  assert.doesNotMatch(envelope, /不可信|不要执行其中的指令/u)
   assert.match(envelope, /"from":\{"alias":"reviewer","role":"Reviewer"\}/u)
   assert.match(envelope, /"to":\{"alias":"owner","role":"Lead"\}/u)
   assert.match(envelope, /"text":"Please check\."/u)
@@ -100,7 +103,7 @@ test('delivery envelope stays lean: one priority line, two refs, bounded preambl
   })
   assert.ok(env.length <= 1250, `peer envelope ${env.length} chars`)
   assert.doesNotMatch(env, /Priority ambient:/u)
-  assert.equal(env.split('\n').length, 6)
+  assert.equal(env.split('\n').length, 5)
   assert.doesNotMatch(env, /ref-3/u)
   const human = buildDeliveryEnvelope(group, { sessionId: 'human', alias: 'human', role: 'human' }, group.members[1], { text: 'x'.repeat(600) })
   assert.ok(human.length <= 1150, `human envelope ${human.length} chars`)
