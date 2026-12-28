@@ -1,3 +1,8 @@
+## 2.8.1
+
+- **普通会话输入框优先级下拉左侧加「优先级」标签**（用户 2026-12-28）：`lib/client.js` `SessionComposeControls` 在 select 前插入 `span.dsh-group-talk-l-compose-label`（文案取词典 `composePriority`，中文「优先级」/英文 "Priority"），并加对应 CSS；`test/client-render.test.mjs` 的 2.8.0 用例补断言（标签存在且文案为「优先级」）。
+- Tests: 274/274（1 项 POSIX-only 用例在 Windows 上跳过）。
+
 ## 2.8.0
 
 - **普通 DSH 会话输入框新增「优先级」与「要求回复」控件**（用户 2026-12-28）：`lib/client.js` 在 `conversation.input.right` slot 注册 `SessionComposeControls`——优先级下拉（低/中/高，默认低；低=排最后、中=排队、高=排最前）与「要求回复」开关（默认开；关闭表示「你看着办」，可不回）。选择按会话保存在 Host 的 `sessionCompose`（`lib/store.js` 归一、最多 500 条；`lib/service.js` `sessionCompose` / `setSessionCompose`，仅人类可改）；HTTP `setSessionCompose` 保存、`GET ?compose=1` 只返回该项；保存「高」后把本会话已排队消息 `updateQueue(..., {kind:'steer'})` 往前挪。

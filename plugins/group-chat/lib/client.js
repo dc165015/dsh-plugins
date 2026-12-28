@@ -277,6 +277,7 @@ window.__ModuleLoader__.load({
 .dsh-group-talk-l-compose-select { height: 26px; padding: 0 4px; font-size: 12px; border-radius: 6px; background: transparent; color: inherit; border: 1px solid rgba(127,127,127,.35); }
 .dsh-group-talk-l-compose-reply { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .dsh-group-talk-l-compose-reply input { margin: 0; }
+.dsh-group-talk-l-compose-label { color: var(--dsw-alias-label-tertiary, inherit); font-size: 12px; }
 .dsh-group-talk-l-compose-failed { color: var(--dsw-alias-red, #c0392b); }
 `
 
@@ -1333,7 +1334,7 @@ window.__ModuleLoader__.load({
     const HUMAN = "human"
     const PANEL_ID = "group-talk-l"
     /** Client half version; keep in sync with package.json. */
-    const CLIENT_VERSION = "2.8.0"
+    const CLIENT_VERSION = "2.8.1"
 
     /**
      * Group ids a quota field may carry. Host builds today tag fields by scope;
@@ -4998,6 +4999,7 @@ window.__ModuleLoader__.load({
       }
 
       return h("div", { className: "dsh-group-talk-l-compose", "data-group-talk-l": true },
+        h("span", { className: "dsh-group-talk-l-compose-label" }, tr("composePriority")),
         h("select", {
           className: "dsh-group-talk-l-compose-select",
           "aria-label": tr("composePriority"),

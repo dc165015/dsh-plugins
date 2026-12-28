@@ -1907,6 +1907,10 @@ test('the ordinary session composer offers priority and reply-required controls 
   assert.deepEqual(options, ['low', 'medium', 'high'])
   assert.ok(stringsIn(tree).includes(translate('composeReplyLabel')), 'the reply switch is labelled')
   assert.ok(stringsIn(tree).includes('中'), 'the select names the current level')
+  let labelNode = null
+  walk(tree, (item) => { if (item.type === 'span' && item.props?.className === 'dsh-group-talk-l-compose-label') labelNode = item })
+  assert.ok(labelNode !== null, 'the priority select has a text label')
+  assert.ok(stringsIn(labelNode).includes('优先级'), 'the label reads 优先级')
 
   select.props.onChange({ target: { value: 'high' } })
   tree = await draw()
