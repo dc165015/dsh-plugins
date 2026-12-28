@@ -1,3 +1,10 @@
+## 2.8.0
+
+- **普通 DSH 会话输入框新增「优先级」与「要求回复」控件**（用户 2026-12-28）：`lib/client.js` 在 `conversation.input.right` slot 注册 `SessionComposeControls`——优先级下拉（低/中/高，默认低；低=排最后、中=排队、高=排最前）与「要求回复」开关（默认开；关闭表示「你看着办」，可不回）。选择按会话保存在 Host 的 `sessionCompose`（`lib/store.js` 归一、最多 500 条；`lib/service.js` `sessionCompose` / `setSessionCompose`，仅人类可改）；HTTP `setSessionCompose` 保存、`GET ?compose=1` 只返回该项；保存「高」后把本会话已排队消息 `updateQueue(..., {kind:'steer'})` 往前挪。
+- **选择的生效链路**：新文件 `lib/compose.js` 追踪器——`agent/inbox/inserted` 记录选择、`agent/inbox/claimed` 记入回合、`session/event` 的 `turn/end` 清除；`lib/index.js` 用 `ctx.systemPrompt.context({ name:'group-talk-l:compose', order:900, required:true, interpolate:false, text: ({ agent }) => ... })` 在该回合的动态系统提示上下文注入中文说明（默认「低 + 要求回复」不注入，保持原行为），同回合多条逐条列出（最多 3 条）。
+- 测试：新增 `test/session-compose.test.mjs`（5 例）；`test/client-render.test.mjs` 新增 1 例；`test/http.test.mjs`、`test/host.test.mjs` 的假 ctx 补 `systemPrompt`。
+- Tests: 274/274（1 项 POSIX-only 用例在 Windows 上跳过）。
+
 ## 2.7.2
 
 - **新建群聊选择成员时，别名默认取自会话标题**（用户 2026-12-27）：`lib/client.js` 的 `CreateForm` 新增 `defaultAliasOf(summary, taken)`：取会话标题，把字母/数字/`_`/`-` 以外的连续字符归一为 `-` 并去首尾，截断到 32 字符，重名依次加 `-2`…`-999` 后缀，规避 `all`；`preselectId` 预选的成员同样按标题命名，无标题时回退 `agent-N` 默认编号。选成员时别名自动填入标题；手工改过别名（`defaultAlias:false`）后不再随标题变化。

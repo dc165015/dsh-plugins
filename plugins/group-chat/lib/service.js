@@ -27,6 +27,8 @@ import {
   normalizeSendDefaults,
   normalizeRole,
   normalizeRules,
+  normalizeSessionCompose,
+  normalizeSessionComposeEntry,
   normalizeSessionId,
   normalizeTopic,
   PRIORITY_LEVELS,
@@ -35,6 +37,8 @@ import {
   pruneRetention,
   redactMessage,
   resolveGroupReference,
+  SESSION_COMPOSE_DEFAULT_PRIORITY,
+  SESSION_COMPOSE_DEFAULT_REQUIRE_REPLY,
   SENSITIVITIES,
   trimTranscript,
   viewOfGroup,
@@ -533,6 +537,53 @@ export class GroupService {
     })
     this.log(`send defaults updated: ${Object.keys(next).join(', ')}`)
     return { sendDefaults: this.sendDefaults() }
+  }
+
+  /** Per-session composer choices for ordinary DSH sessions (2.8.0). */
+  sessionCompose() {
+    return normalizeSessionCompose(this.store.state?.sessionCompose)
+  }
+
+  /**
+   * Change one session's composer choices from its own composer controls
+   * (2.8.0; person only). A session gets a stored record only once it asks
+   * for a non-default choice; absence means low priority + reply required.
+   */
+  async setSessionCompose(callerSessionId, targetSessionId, patch = {}) {
+    if (callerSessionId !== HUMAN_SESSION) {
+      throw new GroupError('human-only', 'Only the human operator can change a session composer choice.')
+    }
+    const target = normalizeSessionId(targetSessionId)
+    const base = normalizeSessionComposeEntry(this.store.state?.sessionCompose?.[target]) ?? {
+      priority: SESSION_COMPOSE_DEFAULT_PRIORITY,
+      requireReply: SESSION_COMPOSE_DEFAULT_REQUIRE_REPLY,
+      updatedAt: 0,
+    }
+    const next = {}
+    if (patch?.priority !== undefined) {
+      if (!PRIORITY_LEVELS.includes(patch.priority)) {
+        throw new GroupError('bad-request', 'sessionCompose.priority must be low, medium or high.')
+      }
+      next.priority = patch.priority
+    }
+    if (patch?.requireReply !== undefined) {
+      if (typeof patch.requireReply !== 'boolean') {
+        throw new GroupError('bad-request', 'sessionCompose.requireReply must be a boolean.')
+      }
+      next.requireReply = patch.requireReply
+    }
+    if (Object.keys(next).length === 0) {
+      throw new GroupError('bad-request', 'No session compose choice was provided.')
+    }
+    const updatedAt = this.now()
+    await this.store.write((draft) => {
+      draft.sessionCompose = normalizeSessionCompose({
+        ...(draft.sessionCompose ?? {}),
+        [target]: { ...base, ...next, updatedAt },
+      })
+    })
+    this.log(`session composer updated for ${target}: ${Object.keys(next).join(', ')}`)
+    return { sessionCompose: this.sessionCompose() }
   }
 
   /** What the panel shows / what a member can see about "who is busy". */

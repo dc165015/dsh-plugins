@@ -1857,3 +1857,75 @@ test('zero Host caps read as unlimited in the composer hint and the settings sum
   assert.ok(strings.some((value) => value.includes('不限')), 'the composer hint and settings summary show 不限')
   assert.ok(strings.some((value) => value.includes('单次最多 不限')), 'the composer hint renders the unlimited fan-out')
 })
+
+test('the ordinary session composer offers priority and reply-required controls (2.8.0)', async () => {
+  const React = fakeReact({ stateful: true, runEffects: true })
+  const requests = []
+  let stored = { priority: 'medium', requireReply: false }
+  const reply = (body) => Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, json: async () => body })
+  const fetchMock = (url, init) => {
+    const method = init?.method ?? 'GET'
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null
+    requests.push({ url: String(url), method, body })
+    if (method === 'POST') {
+      if (body?.action === 'setSessionCompose') stored = { priority: body.priority, requireReply: body.requireReply }
+      return reply({ sessionCompose: { 'session-x': { ...stored, updatedAt: 1 } } })
+    }
+    return reply({ version: '2.8.0', sessionCompose: { 'session-x': { ...stored, updatedAt: 1 } } })
+  }
+  const steered = []
+  const { internals } = loadClientModule(React, markerPrimitives(), { fetch: fetchMock })
+  const translate = internals.makeTranslator(null, 'zh')
+  const node = React.createElement(internals.SessionComposeControls, {
+    sessionId: 'session-x',
+    useSession: (selector) => selector({ running: true }),
+    useProjection: (name) => (name === 'inbox' ? { 'next-turn': [{ id: 'm1', source: { kind: 'user', rpcId: 'r1' } }, { id: 'm2', source: { kind: 'user', rpcId: 'r2' } }] } : undefined),
+    updateQueue: (itemId, action) => { steered.push([itemId, action?.kind]); return Promise.resolve() },
+    t: translate,
+  })
+  const settle = () => new Promise((resolve) => setImmediate(resolve))
+  const draw = async () => {
+    let drawn = rerender(React, node)
+    for (let step = 0; step < 3; step += 1) {
+      await settle()
+      drawn = rerender(React, node)
+    }
+    return drawn
+  }
+  let tree = await draw()
+  let select = null
+  let checkbox = null
+  const options = []
+  walk(tree, (item) => {
+    if (item.type === 'select') select = item
+    if (item.type === 'option') options.push(item.props.value)
+    if (item.type === 'input' && item.props.type === 'checkbox') checkbox = item
+  })
+  assert.ok(select !== null && checkbox !== null, 'both controls render beside the composer submit action')
+  assert.equal(select.props.value, 'medium', 'the saved priority is shown')
+  assert.equal(checkbox.props.checked, false, 'the saved reply choice is shown')
+  assert.deepEqual(options, ['low', 'medium', 'high'])
+  assert.ok(stringsIn(tree).includes(translate('composeReplyLabel')), 'the reply switch is labelled')
+  assert.ok(stringsIn(tree).includes('中'), 'the select names the current level')
+
+  select.props.onChange({ target: { value: 'high' } })
+  tree = await draw()
+  const post = requests.find((item) => item.method === 'POST' && item.body?.action === 'setSessionCompose')
+  assert.ok(post, 'the choice is sent to the Host')
+  assert.equal(post.body.targetSessionId, 'session-x')
+  assert.equal(post.body.priority, 'high')
+  assert.equal(post.body.requireReply, false, 'the server always receives the whole choice')
+  assert.match(post.url, /sessionId=human/u)
+  assert.deepEqual(steered, [['m1', 'steer'], ['m2', 'steer']], 'high moves this session\'s queued prompts ahead')
+
+  checkbox = null
+  walk(tree, (item) => { if (item.type === 'input' && item.props.type === 'checkbox') checkbox = item })
+  checkbox.props.onChange({ target: { checked: true } })
+  tree = await draw()
+  const second = requests.filter((item) => item.method === 'POST' && item.body?.action === 'setSessionCompose').at(-1)
+  assert.equal(second.body.priority, 'high')
+  assert.equal(second.body.requireReply, true)
+  checkbox = null
+  walk(tree, (item) => { if (item.type === 'input' && item.props.type === 'checkbox') checkbox = item })
+  assert.equal(checkbox.props.checked, true, 'the toggle is saved and reflected')
+})

@@ -61,6 +61,7 @@ test('Host mount registers /group, installs member tools, and uninstalls on diss
       effects.push(dispose)
       return dispose
     },
+    systemPrompt: { context: () => () => {} },
     on: (event, listener) => {
       events.set(event, listener)
       return () => {}
@@ -195,6 +196,7 @@ test('a duplicate mount for the same data file is ignored', async () => {
     commands: { register: (definition) => { commands.push(definition); return () => {} } },
     effect: (factory) => factory(),
     on: () => () => {},
+    systemPrompt: { context: () => () => {} },
     get: () => undefined,
     inject: (_deps, callback) => callback({
       connection: { fetch: { register: (route) => { routes.push(route); return () => {} } } },

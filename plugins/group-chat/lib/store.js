@@ -63,6 +63,37 @@ export const SEND_DEFAULT_RECEIPT = true
 export const SEND_DEFAULT_RECEIPT_BY_MS = 30 * 60 * 1000
 export const RECEIPT_BY_MIN_MS = 60 * 1000
 export const RECEIPT_BY_MAX_MS = 24 * 60 * 60 * 1000
+/**
+ * Defaults for one ordinary DSH session's composer controls (2.8.0): a low
+ * priority message and a reply requirement. A session without a stored choice
+ * behaves exactly like this and injects no prompt text at all.
+ */
+export const SESSION_COMPOSE_DEFAULT_PRIORITY = 'low'
+export const SESSION_COMPOSE_DEFAULT_REQUIRE_REPLY = true
+/** How many per-session composer choices are kept (oldest dropped first). */
+export const SESSION_COMPOSE_LIMIT = 500
+/** One normalized per-session composer choice, or undefined for an unusable entry. */
+export function normalizeSessionComposeEntry(raw) {
+  if (!isRecord(raw)) return undefined
+  return {
+    priority: PRIORITY_LEVELS.includes(raw.priority) ? raw.priority : SESSION_COMPOSE_DEFAULT_PRIORITY,
+    requireReply: typeof raw.requireReply === 'boolean' ? raw.requireReply : SESSION_COMPOSE_DEFAULT_REQUIRE_REPLY,
+    updatedAt: timeOf(raw.updatedAt, 0),
+  }
+}
+/** Normalize the stored per-session composer map: valid session ids only, bounded by recency. */
+export function normalizeSessionCompose(raw) {
+  if (!isRecord(raw)) return {}
+  const entries = []
+  for (const [sessionId, value] of Object.entries(raw)) {
+    if (typeof sessionId !== 'string' || sessionId.length === 0 || sessionId.length > 200
+      || /[\s\u0000-\u001f\u007f]/u.test(sessionId)) continue
+    const entry = normalizeSessionComposeEntry(value)
+    if (entry) entries.push([sessionId, entry])
+  }
+  entries.sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+  return Object.fromEntries(entries.slice(0, SESSION_COMPOSE_LIMIT))
+}
 /** Effective send defaults from a stored or incoming settings object. */
 export function normalizeSendDefaults(raw) {
   const source = isRecord(raw) ? raw : {}
@@ -109,7 +140,15 @@ export function resolveDataFile(explicit = '') {
 
 /** One empty, valid state document. */
 export function emptyState() {
-  return { version: STATE_VERSION, groups: {}, usage: emptyUsage(), relays: {}, gate: emptyGate(), settings: emptySettings() }
+  return {
+    version: STATE_VERSION,
+    groups: {},
+    usage: emptyUsage(),
+    relays: {},
+    gate: emptyGate(),
+    settings: emptySettings(),
+    sessionCompose: {},
+  }
 }
 
 /** Panel-adjustable quota overrides plus their last-writer provenance. */
@@ -665,6 +704,7 @@ export function normalizeState(raw, { historyLimit = 100 } = {}) {
       relays,
       gate: normalizeGate(raw.gate),
       settings,
+      sessionCompose: normalizeSessionCompose(raw.sessionCompose),
     },
     issues,
     lossy,

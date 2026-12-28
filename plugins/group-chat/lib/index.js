@@ -21,6 +21,7 @@ import { buildGroupPolicy, buildHelp, oneLine } from './policy.js'
 import { createGroupCommand } from './command.js'
 import { errorPayload, normalizeLang } from './i18n.js'
 import { VERSION } from './version.js'
+import { createSessionComposeTracker, SESSION_COMPOSE_CONTEXT, SESSION_COMPOSE_CONTEXT_ORDER } from './compose.js'
 
 export const name = 'group-talk-l'
 export { VERSION }
@@ -799,6 +800,11 @@ function registerHttp(ctx, service, log) {
       void service.drainQueues().catch(() => {})
       if (request.method === 'GET') {
         const sessionId = callerFrom(url.searchParams.get('sessionId'))
+        // 2.8.0: the ordinary session composer needs only its saved choice.
+        // Answer that alone so the control mounts without loading every group.
+        if (url.searchParams.get('compose') === '1') {
+          return json({ version: VERSION, sessionCompose: service.sessionCompose() }, request, lang)
+        }
         const rawLimit = Number(url.searchParams.get('limit') ?? '')
         const messageLimit = Number.isFinite(rawLimit) && rawLimit > 0
           ? Math.min(200, Math.max(1, Math.trunc(rawLimit)))
@@ -815,6 +821,7 @@ function registerHttp(ctx, service, log) {
           serial: service.serialOptions(),
           secretScan: service.config.secretScan === true,
           sendDefaults: service.sendDefaults(),
+          sessionCompose: service.sessionCompose(),
           groups,
           limits: service.limitsForClient(),
           usage: service.usageFor(sessionId),
@@ -1017,6 +1024,13 @@ function registerHttp(ctx, service, log) {
           result = await service.setSendDefaults(sessionId, body.sendDefaults ?? {})
           break
         }
+        case 'setSessionCompose': {
+          result = await service.setSessionCompose(sessionId, body.targetSessionId, {
+            priority: body.priority,
+            requireReply: body.requireReply,
+          })
+          break
+        }
         case 'resetUsage': {
           result = await service.resetUsage(sessionId, { scope: body.scope, group: body.group })
           break
@@ -1214,6 +1228,22 @@ export function apply(ctx, rawConfig = {}) {
     onMembershipChanged: (sessionIds) => sync(sessionIds),
   })
 
+  // Ordinary DSH sessions (2.8.0): the composer controls live in the Web UI,
+  // while the priority / reply-required guidance is contributed here as one
+  // dynamic context, keyed to the exact prompts the person sent.
+  const composeTracker = createSessionComposeTracker({ service, log: (message, error) => warn(message, error) })
+  ctx.effect(() => ctx.systemPrompt.context({
+    name: SESSION_COMPOSE_CONTEXT,
+    order: SESSION_COMPOSE_CONTEXT_ORDER,
+    required: true,
+    interpolate: false,
+    text: ({ agent }) => (agent === undefined ? '' : composeTracker.guidanceFor(agent.id)),
+  }), 'group-talk-l: session composer context')
+  ctx.on('agent/inbox/inserted', (payload) => composeTracker.observeInserted(payload))
+  ctx.on('agent/inbox/claimed', (payload) => composeTracker.observeClaimed(payload))
+  ctx.on('agent/inbox/discarded', (payload) => composeTracker.observeDiscarded(payload))
+  ctx.on('session/event', (session, event) => composeTracker.observeSessionEvent(session, event))
+
   ctx.effect(() => ctx.commands.register({
     name: 'group',
     description: 'Create and talk in cross-session groups',
@@ -1245,6 +1275,7 @@ export function apply(ctx, rawConfig = {}) {
   ctx.on('agent/disposed', ({ agent }) => {
     // The Agent's own scope already unwound its registrations.
     installed.delete(agent.id)
+    composeTracker.forgetAgent(agent)
   })
 
   return () => {

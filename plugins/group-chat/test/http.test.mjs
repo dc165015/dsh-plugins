@@ -36,6 +36,7 @@ async function mount({ before, config = {} } = {}) {
       effect: (factory) => factory(),
     }),
     on: () => () => {},
+    systemPrompt: { context: () => () => {} },
     get: (name) => {
       if (name !== 'sessionController') return undefined
       return {

@@ -273,6 +273,11 @@ window.__ModuleLoader__.load({
 @media (prefers-reduced-motion: reduce) {
   .dsh-group-talk-l-message-tools { transition: none; }
 }
+.dsh-group-talk-l-compose { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary, inherit); white-space: nowrap; }
+.dsh-group-talk-l-compose-select { height: 26px; padding: 0 4px; font-size: 12px; border-radius: 6px; background: transparent; color: inherit; border: 1px solid rgba(127,127,127,.35); }
+.dsh-group-talk-l-compose-reply { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.dsh-group-talk-l-compose-reply input { margin: 0; }
+.dsh-group-talk-l-compose-failed { color: var(--dsw-alias-red, #c0392b); }
 `
 
     const zh = {
@@ -445,6 +450,14 @@ window.__ModuleLoader__.load({
       priorityHighShort: "高 · 下一步优先",
       composerReceipt: "要求回执",
       composerReceiptHint: "收件方先回一条回执确认；关闭则只作通知，不要求确认",
+      composePriority: "优先级",
+      composePriorityHint: "低：排最后；中：排队；高：排最前",
+      composePriorityLow: "低",
+      composePriorityMedium: "中",
+      composePriorityHigh: "高",
+      composeReplyLabel: "要求回复",
+      composeReplyHint: "打开：必须回我；关闭：你看着办，可不回",
+      composeSaveFailed: "保存失败，请重试",
       receiptBadge: "需回执",
       receiptAcked: "已回执",
       receiptDueAt: "最晚回复时间 {time}",
@@ -900,6 +913,14 @@ window.__ModuleLoader__.load({
       priorityHighShort: "High · next step first",
       composerReceipt: "Request receipt",
       composerReceiptHint: "Recipients acknowledge first with a brief receipt; turn off for a plain notice",
+      composePriority: "Priority",
+      composePriorityHint: "Low: last; medium: queued; high: first",
+      composePriorityLow: "Low",
+      composePriorityMedium: "Medium",
+      composePriorityHigh: "High",
+      composeReplyLabel: "Reply required",
+      composeReplyHint: "On: reply me; off: your call, no reply needed",
+      composeSaveFailed: "Could not save; try again",
       receiptBadge: "receipt requested",
       receiptAcked: "acknowledged",
       receiptDueAt: "reply by {time}",
@@ -1191,6 +1212,7 @@ window.__ModuleLoader__.load({
       if (options.lang) params.set("lang", options.lang)
       if (options.limit) params.set("limit", String(options.limit))
       if (options.stats) params.set("stats", "1")
+      if (options.compose) params.set("compose", "1")
       const lifetime = signal ?? AbortSignal.timeout(method === "GET" ? 10000 : 45000)
       const init = method === "GET"
         ? {
@@ -1311,7 +1333,7 @@ window.__ModuleLoader__.load({
     const HUMAN = "human"
     const PANEL_ID = "group-talk-l"
     /** Client half version; keep in sync with package.json. */
-    const CLIENT_VERSION = "2.7.2"
+    const CLIENT_VERSION = "2.8.0"
 
     /**
      * Group ids a quota field may carry. Host builds today tag fields by scope;
@@ -4921,6 +4943,83 @@ window.__ModuleLoader__.load({
         dialogs)
     }
 
+    /**
+     * 2.8.0: ordinary session composer controls — message priority and whether
+     * a reply is required. The choice is stored per session on the Host and is
+     * read back so every window of this session shows the same values.
+     */
+    function SessionComposeControls({ sessionId, useSession, useProjection, updateQueue, t }) {
+      const [choice, setChoice] = useState({ priority: "low", requireReply: true })
+      const [ready, setReady] = useState(false)
+      const [saving, setSaving] = useState(false)
+      const [failed, setFailed] = useState(false)
+      const running = useSession((snapshot) => snapshot?.running === true)
+      const inbox = useProjection("inbox")
+      const queued = Array.isArray(inbox?.["next-turn"]) ? inbox["next-turn"] : []
+      const tr = (key) => (typeof t === "function" ? t(key) : key)
+
+      useEffect(() => {
+        let alive = true
+        setReady(false)
+        api("GET", HUMAN, undefined, undefined, { compose: true })
+          .then((data) => {
+            if (!alive) return
+            const entry = data?.sessionCompose?.[sessionId]
+            setChoice({
+              priority: entry?.priority === "medium" || entry?.priority === "high" ? entry.priority : "low",
+              requireReply: entry?.requireReply !== false,
+            })
+          })
+          .catch(() => {})
+          .finally(() => { if (alive) setReady(true) })
+        return () => { alive = false }
+      }, [sessionId])
+
+      // High means "first": move this session's own queued prompts ahead once.
+      const steerQueued = () => {
+        if (!running || typeof updateQueue !== "function") return Promise.resolve()
+        const mine = queued.filter((row) => row?.id && row?.source?.kind === "user" && typeof row?.source?.rpcId === "string")
+        return Promise.all(mine.map((row) => Promise.resolve(updateQueue(row.id, { kind: "steer" })).catch(() => undefined)))
+          .then(() => undefined)
+      }
+
+      const save = (next) => {
+        setChoice(next)
+        setSaving(true)
+        setFailed(false)
+        api("POST", HUMAN, {
+          action: "setSessionCompose",
+          targetSessionId: sessionId,
+          priority: next.priority,
+          requireReply: next.requireReply,
+        }).then(() => (next.priority === "high" ? steerQueued() : undefined))
+          .catch(() => setFailed(true))
+          .finally(() => setSaving(false))
+      }
+
+      return h("div", { className: "dsh-group-talk-l-compose", "data-group-talk-l": true },
+        h("select", {
+          className: "dsh-group-talk-l-compose-select",
+          "aria-label": tr("composePriority"),
+          title: tr("composePriorityHint"),
+          value: choice.priority,
+          disabled: !ready || saving,
+          onChange: (event) => save({ ...choice, priority: event.target.value }),
+        },
+          h("option", { value: "low" }, tr("composePriorityLow")),
+          h("option", { value: "medium" }, tr("composePriorityMedium")),
+          h("option", { value: "high" }, tr("composePriorityHigh"))),
+        h("label", { className: "dsh-group-talk-l-compose-reply", title: tr("composeReplyHint") },
+          h("input", {
+            type: "checkbox",
+            checked: choice.requireReply,
+            disabled: !ready || saving,
+            onChange: (event) => save({ ...choice, requireReply: event.target.checked }),
+          }),
+          h("span", null, tr("composeReplyLabel"))),
+        failed ? h("span", { className: "dsh-group-talk-l-compose-failed", role: "alert" }, tr("composeSaveFailed")) : null)
+    }
+
     /** Header shortcut: opens the full-area group panel (the sidebar owns the entry). */
     function GroupTalkLAction({ useSession, openPanel, t }) {
       // The projection uses `null` for an ordinary session; only a non-null
@@ -5108,6 +5207,22 @@ window.__ModuleLoader__.load({
         return () => { tag.remove() }
       }, "group-talk-l: panel stylesheet")
       ctx.effect(() => installIncomingGroupMarkers(), "group-talk-l: group message markers")
+      // 2.8.0: ordinary session composer controls, registered before the header
+      // shortcut so the module's exported component seam stays the header action.
+      ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
+        name: "conversation.input.right",
+        id: "group-talk-l-compose",
+        order: 30,
+        locale: NS,
+        inject: (targetSessionId) => ({
+          updateQueue: (itemId, action) => {
+            const scope = ctx.sessions?.scope?.(targetSessionId)
+            const conversation = scope?.get?.("conversation")
+            if (typeof conversation?.updateQueue !== "function") throw new Error("group-talk-l: conversation service unavailable")
+            return conversation.updateQueue(itemId, action)
+          },
+        }),
+      }, SessionComposeControls))
       ctx.slots.inject("conversation.session.header.actions", () => ctx.slots.register({
         name: "conversation.session.header.actions",
         id: "group-talk-l",
@@ -5185,6 +5300,7 @@ window.__ModuleLoader__.load({
       zh,
       en,
       CLIENT_VERSION,
+      SessionComposeControls,
     }
     return module.exports
   },
