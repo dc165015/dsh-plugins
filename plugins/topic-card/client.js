@@ -6,6 +6,7 @@ window.__ModuleLoader__.load({
   id: 'dsh-topic-card',
   factory(require) {
     const React = require('react');
+    const ReactDOM = require('react-dom');
     const h = React.createElement;
     const NS = 'topic-card';
 
@@ -51,7 +52,7 @@ window.__ModuleLoader__.load({
     };
 
     const CSS = [
-      '.tc-layer{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 70%,transparent);}',
+      '.tc-layer{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 70%,transparent);}',
       '.tc-dialog{display:flex;flex-direction:column;gap:14px;width:min(700px,100%);max-height:calc(100vh - 48px);overflow:auto;box-sizing:border-box;padding:20px 22px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:14px;line-height:1.55;}',
       '.tc-dialog:focus{outline:none;}',
       '.tc-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;}',
@@ -124,9 +125,36 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => () => { alive.current = false; }, []);
       React.useEffect(() => {
-        refresh();
-        const id = setInterval(refresh, 1000);
-        return () => clearInterval(id);
+        const POLL_MS = 500;
+        let disposed = false;
+        let timer = null;
+        let inFlight = false;
+        const run = () => {
+          timer = null;
+          if (disposed || inFlight) return;
+          inFlight = true;
+          const settle = () => {
+            inFlight = false;
+            if (!disposed) timer = setTimeout(run, POLL_MS);
+          };
+          Promise.resolve(refresh()).then(settle, settle);
+        };
+        const wake = () => {
+          if (disposed || inFlight) return;
+          if (timer !== null) clearTimeout(timer);
+          timer = setTimeout(run, 0);
+        };
+        timer = setTimeout(run, 0);
+        document.addEventListener('visibilitychange', wake);
+        window.addEventListener('focus', wake);
+        window.addEventListener('pageshow', wake);
+        return () => {
+          disposed = true;
+          if (timer !== null) clearTimeout(timer);
+          document.removeEventListener('visibilitychange', wake);
+          window.removeEventListener('focus', wake);
+          window.removeEventListener('pageshow', wake);
+        };
       }, [refresh]);
       React.useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 500);
@@ -180,7 +208,7 @@ window.__ModuleLoader__.load({
       }
 
       const options = Array.isArray(active.options) ? active.options : [];
-      return h('div', { className: 'tc-layer', 'data-topic-card-layer': '' },
+      return ReactDOM.createPortal(h('div', { className: 'tc-layer', 'data-topic-card-layer': '' },
         h('div', {
           className: 'tc-dialog',
           role: 'dialog',
@@ -250,7 +278,7 @@ window.__ModuleLoader__.load({
             }, busy ? t('submitting') : t('submit')),
           ),
         ),
-      );
+      ), document.body);
     }
 
     return {
