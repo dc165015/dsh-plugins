@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-compat.6-diag.1 — 2026-12-29
+
+### Added
+- 诊断预发布（临时，非正式版）：会话标题「…」菜单的「复制 Session ID」快捷键（Ctrl/Cmd+Shift+C）未显示快捷键标注、按下无反应。本构建在页面左下角显示诊断条 `copy-diag {...}`（同时写入 `window.__DSH_ST_COPY_DEBUG__`），字段 where/svc/register/runtime/platform/registered/regErr/expected/catalog/active/menus/rows/matched/labels，用于定位服务注入、register 抛错、菜单快照或 DOM 匹配问题。定位后正式修复版会移除诊断条。
+
 ## 0.3.0-compat.5 — 2026-12-29
 
 ### Changed

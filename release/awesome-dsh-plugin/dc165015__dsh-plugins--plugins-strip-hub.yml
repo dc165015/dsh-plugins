@@ -1,6 +1,0 @@
-url: https://github.com/dc165015/dsh-plugins/tree/main/plugins/strip-hub
-name: dc165015/dsh-plugins#strip-hub
-category: ui
-description:
-  en: Shared patrol-strip hub for DSH sessions - one unified look at the top of the conversation plus a strip_hub tool and plugin API for any agent to insert strip content.
-  zh: DSH 会话顶部巡查条底座：统一外观与占位；任何 Agent 可用 strip_hub 工具或 ctx.stripHub.register 插件接口插入巡查条内容。

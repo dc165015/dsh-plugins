@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "巡查条底座",
-    "description": "在会话内容区顶部统一呈现巡查条：固定外观（状态、要点、时间、标记），其它插件通过 ctx.stripHub.register 注册巡查条，Agent 可通过 strip_hub 工具写入临时巡查条；每 15 秒自动刷新。"
-  }
-}

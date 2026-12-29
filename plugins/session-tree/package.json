@@ -1,6 +1,6 @@
 {
   "name": "@dc165015/dsh-session-groups",
-  "version": "0.3.0-compat.5",
+  "version": "0.3.0-compat.6-diag.1",
   "description": "DSH Web GUI sidebar session tree: grouped sessions per workspace, Host-owned state, import/export, and an Agent CLI/skill for managing session groups and session lifecycle (create, rename, archive/unarchive, batch operations).",
   "author": "westformula1",
   "contributors": [

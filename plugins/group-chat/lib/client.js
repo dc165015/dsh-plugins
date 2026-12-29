@@ -1334,7 +1334,7 @@ window.__ModuleLoader__.load({
     const HUMAN = "human"
     const PANEL_ID = "group-talk-l"
     /** Client half version; keep in sync with package.json. */
-    const CLIENT_VERSION = "2.9.1"
+    const CLIENT_VERSION = "2.9.0"
 
     /**
      * Group ids a quota field may carry. Host builds today tag fields by scope;

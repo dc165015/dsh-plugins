@@ -847,6 +847,28 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       debugEl.style.background = isError ? "rgba(180,28,28,.94)" : "rgba(24,28,33,.9)";
     }
 
+    // Diagnostic (temporary, prerelease 0.3.0-compat.6-diag.1): renders the
+    // copy-shortcut diagnosis in a fixed box so a screenshot is enough.
+    function copyDiagBox(info) {
+      try {
+        window.__DSH_ST_COPY_DEBUG__ = info;
+        if (typeof document === "undefined" || !document.body || typeof document.getElementById !== "function") return;
+        let box = document.getElementById(MARK + "-copy-diag");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = MARK + "-copy-diag";
+          box.style.cssText =
+            "position:fixed;left:8px;bottom:8px;z-index:2147483750;max-width:900px;padding:4px 8px;" +
+            "border-radius:6px;font:11px/15px ui-monospace,Consolas,monospace;color:#fff;" +
+            "background:rgba(24,28,33,.92);pointer-events:none;white-space:pre-wrap;word-break:break-all";
+          document.body.append(box);
+        }
+        box.textContent = "copy-diag " + JSON.stringify(info);
+      } catch {
+        /* diagnostics must never interfere */
+      }
+    }
+
     function normalizePath(value) {
       return String(value || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
     }
@@ -5169,7 +5191,10 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       } catch {
         shortcuts = undefined;
       }
-      if (!shortcuts || typeof shortcuts.register !== "function") return;
+      if (!shortcuts || typeof shortcuts.register !== "function") {
+        copyDiagBox({ where: "install", svc: !!shortcuts, register: shortcuts ? typeof shortcuts.register : "no-service" });
+        return;
+      }
       if (copyShortcutFeature) {
         try {
           copyShortcutFeature.dispose();
@@ -5186,6 +5211,23 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       let commandDisposer = null;
       const subscriptions = [];
       const buttons = new Set();
+      const diag = {
+        where: "install",
+        svc: !!shortcuts,
+        register: typeof shortcuts.register,
+        runtime: shortcuts.runtime ?? null,
+        platform: shortcuts.platform ?? null,
+        registered: false,
+        regErr: null,
+        expected: null,
+        catalog: null,
+        active: null,
+        menus: 0,
+        rows: 0,
+        matched: 0,
+        labels: [],
+      };
+      copyDiagBox(diag);
 
       function removeAllHints() {
         for (const button of Array.from(buttons)) {
@@ -5215,23 +5257,29 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       function decorate() {
         if (featureDisposed || disposed) return;
         let active = null;
+        let rawKind = null;
         try {
           const menus = getService("contextMenus");
           const snapshot = menus && menus.active && typeof menus.active.getSnapshot === "function"
             ? menus.active.getSnapshot()
             : null;
+          rawKind = snapshot && snapshot.kind ? String(snapshot.kind) : null;
           if (snapshot && snapshot.kind === "sessionHeader" && snapshot.value && snapshot.value.sessionId) active = snapshot;
         } catch {
           active = null;
         }
+        diag.active = active ? "sessionHeader" : rawKind === null ? "null" : rawKind;
         if (!active) {
           removeAllHints();
+          copyDiagBox(diag);
           return;
         }
         const expected = copyShortcutLabel();
         const entry = copyMenuCatalogEntry();
         const matching = new Set();
         let menuNodes = [];
+        let rowCount = 0;
+        const seenLabels = [];
         try {
           menuNodes = Array.from(document.querySelectorAll('[role="menu"]'));
         } catch {
@@ -5245,10 +5293,21 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
             rows = [];
           }
           for (const button of rows) {
-            if (!button || copyButtonLabel(button) !== expected) continue;
+            if (!button) continue;
+            rowCount += 1;
+            const label = copyButtonLabel(button);
+            if (label && seenLabels.length < 8 && !seenLabels.includes(label)) seenLabels.push(label);
+            if (label !== expected) continue;
             matching.add(button);
           }
         }
+        diag.expected = expected;
+        diag.menus = menuNodes.length;
+        diag.rows = rowCount;
+        diag.matched = matching.size;
+        diag.labels = seenLabels;
+        diag.catalog = entry ? { keys: entry.keys || [], aria: entry.aria || "" } : null;
+        copyDiagBox(diag);
         for (const button of Array.from(buttons)) {
           if (!matching.has(button)) {
             clearCopyButtonHint(button);
@@ -5396,6 +5455,7 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
           modals: ["sidebar", "other"],
           resolve: resolveCopySessionId,
         });
+        diag.registered = true;
         if (typeof ctx.effect === "function") {
           commandDisposer = ctx.effect(() => () => {
             try {
@@ -5409,12 +5469,14 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
         }
       } catch (error) {
         // A duplicate id / reserved conflict must never take down the sidebar tree.
+        diag.regErr = String((error && (error.name ? error.name + ": " : "") + (error.message || error)) || error);
         try {
           console.warn("[" + MARK + "] copy session ID shortcut registration failed", error);
         } catch {
           /* ignore */
         }
       }
+      copyDiagBox(diag);
 
       copyShortcutFeature = feature;
       schedule();
@@ -5655,13 +5717,16 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       try {
         ctx.inject(["shortcuts"], (scope) => {
           try {
+            copyDiagBox({ where: "inject-cb" });
             installCopySessionShortcut(scope);
             debug("ST copy shortcut:on");
           } catch (error) {
+            copyDiagBox({ where: "install-threw", err: String((error && error.message) || error) });
             console.warn("[" + MARK + "] copy session ID shortcut failed", error);
           }
         });
       } catch (error) {
+        copyDiagBox({ where: "inject-threw", err: String((error && error.message) || error) });
         console.warn("[" + MARK + "] shortcut service unavailable", error);
       }
 

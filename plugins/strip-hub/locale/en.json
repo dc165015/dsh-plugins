@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Strip hub",
-    "description": "One shared layer at the top of every conversation: a fixed look for status strips (state, items, time, flags). Other plugins register strips through ctx.stripHub.register; any Agent can push a strip with the strip_hub tool. Refreshes every 15 seconds."
-  }
-}

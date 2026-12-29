@@ -1,13 +1,13 @@
 # DSH plugins by dc165015
 
-八个自用的 DeepSeek Harness（DSH）Web / Desktop 插件（其中 `@dc165015/dsh-session-groups` 是 westformula1 的 `dsh-session-groups` 兼容 fork，MIT）：
+七个自用的 DeepSeek Harness（DSH）Web / Desktop 插件（其中 `@dc165015/dsh-session-groups` 是 westformula1 的 `dsh-session-groups` 兼容 fork，MIT）：
+
 | 包名 | 作用 |
 | --- | --- |
 | `dsh-session-queue-badge` | 侧栏排队角标；下一轮把排队消息按优先级批量交给模型；每条消息操作栏「引用整条消息」 |
 | `dsh-vis-env-strip` | 宏观环境巡查条：会话顶部 A 股盘中环境快照（读取本地盘中环境数据） |
 | `dsh-rev-patrol-strip` | 会话顶部个股盘中巡查状态条（读取本地巡查产物） |
 | `dsh-ind-patrol-strip` | 会话顶部中观板块巡查状态条（读取本地板块巡检数据） |
-| `dsh-strip-hub` | 巡查条底座：会话顶部巡查条的统一外观与占位；任何 Agent 用 `strip_hub` 工具或插件用 `ctx.stripHub.register` 插入内容 |
 | `dsh-topic-card` | 页内选题卡签批对话框：出题者/事项/来龙去脉/选项（默认推荐）、10 分钟计时，超时请 sec 转告 |
 | `@dc165015/dsh-group-chat` | 跨会话群聊：@别名 / #角色 / * 路由、群发言规范、三档优先级与回执、一对一传话、敏感度与限额；Host + Web Client，详见 [plugins/group-chat/README.md](plugins/group-chat/README.md) |
 | `@dc165015/dsh-session-groups` | 左侧会话树（westformula1 的 `dsh-session-groups` @0.3.0 的兼容 fork，MIT）：每个工作区内可嵌套会话分组、拖拽排序、撤销重做、导入导出；会话标题菜单「复制 Session ID」支持 `Ctrl+Shift+C`；适配 DSH 0.3 系列 |
@@ -21,7 +21,6 @@ dsh plugin --profile <profile> add dsh-session-queue-badge
 dsh plugin --profile <profile> add dsh-vis-env-strip
 dsh plugin --profile <profile> add dsh-rev-patrol-strip
 dsh plugin --profile <profile> add dsh-ind-patrol-strip
-dsh plugin --profile <profile> add dsh-strip-hub
 dsh plugin --profile <profile> add dsh-topic-card
 dsh plugin --profile <profile> add @dc165015/dsh-group-chat  # 刚发布 24 小时内写版本号，如 @dc165015/dsh-group-chat@2.7.0
 dsh plugin --profile <profile> add @dc165015/dsh-session-groups@0.3.0-compat.2
@@ -43,11 +42,12 @@ dsh plugin --profile <profile> add @dc165015/dsh-session-groups@0.3.0-compat.2
 
 换机器使用时需保证这些路径存在相同格式的数据文件，或者在 `plugins/<name>/index.js` 顶部修改常量。没有数据时会按插件设计显示为空/离线状态。
 
-`dsh-session-queue-badge`、`dsh-topic-card` 与 `dsh-strip-hub` 不依赖本地数据文件。
+`dsh-session-queue-badge` 与 `dsh-topic-card` 不依赖本地数据文件。
 
 ## 目录
 
-- `plugins/`：八个可独立安装的包，各有 `package.json`、`cordis.patch.yml`、`README.md` 和 `LICENSE`（`group-chat` 与 `session-tree` 的代码在 `lib/`，其余在根目录）。
+- `plugins/`：七个可独立安装的包，各有 `package.json`、`cordis.patch.yml`、`README.md` 和 `LICENSE`（`group-chat` 与 `session-tree` 的代码在 `lib/`，其余在根目录）。
+- `release/awesome-dsh-plugin/`：提交到 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 列表用的 YAML 条目（每个子包一条）。
 - `scripts/check-release.mjs`：发布前静态检查。
 
 ## 许可
