@@ -152,6 +152,7 @@ export function buildTools(service) {
   const allowNote = service.config.allowAgentNote !== false
   const allowDelegate = service.config.allowAgentDelegate === true
   const allowRelay = service.config.allowRelay !== false
+  const allowHandover = service.config.allowAgentHandover !== false
   const commonGroup = {
     type: 'string',
     description: 'Group name or id. Omit it when this session belongs to exactly one active group.',
@@ -650,6 +651,115 @@ export function buildTools(service) {
 
   }
 
+  if (allowHandover) {
+  tools.push({
+    name: 'group_talk_handover',
+    description: 'Live hand-over without a DSH restart (2.9.0). action: rebind_session — give a group member a fresh session id (oldSessionId, newSessionId, optional group; omits group = every active group holding oldSessionId). move_to_workspace — put a session into a workspace (sessionId, workspaceId, optional before anchor). replace_pinned — swap a pinned session for a fresh one (oldSessionId, newSessionId). schedule_involve — add a live session to a schedule task\'s involved list (taskId, sessionId); public schedule edits can only add, never remove, the old session id. The caller must be the human, the group owner, or for rebind the retiring/incoming session itself. Group moves inside the session-tree groups need no restart; use the session-tree skill CLI for those.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['rebind_session', 'move_to_workspace', 'replace_pinned', 'schedule_involve'],
+          description: 'One of rebind_session, move_to_workspace, replace_pinned, schedule_involve.',
+        },
+        oldSessionId: { type: 'string', description: 'Session id being retired (rebind_session, replace_pinned).' },
+        newSessionId: { type: 'string', description: 'Fresh session id taking over (rebind_session, replace_pinned).' },
+        group: { type: 'string', description: 'Group name or id for rebind_session; omit to rebind in every active group holding oldSessionId.' },
+        sessionId: { type: 'string', description: 'Session id for move_to_workspace, or the session to add for schedule_involve.' },
+        workspaceId: { type: 'string', description: 'Target workspace id for move_to_workspace.' },
+        before: { type: 'string', description: 'Optional session id in the target workspace to place the moved session before.' },
+        taskId: { type: 'string', description: 'Schedule task id for schedule_involve.' },
+      },
+      required: ['action'],
+    },
+    output: OUTPUT,
+    timeoutMs: 30000,
+    async execute(args, exec) {
+      const caller = callingSession(exec, 'group_talk_handover')
+      requireAgentPermission(service, 'allowAgentHandover', 'group_talk_handover')
+      const host = service.ctx
+      const getService = (name) => (typeof host?.get === 'function' ? host.get(name) : undefined)
+      switch (args.action) {
+        case 'rebind_session': {
+          const result = await service.rebindMemberSession(caller, {
+            oldSessionId: args.oldSessionId,
+            newSessionId: args.newSessionId,
+            group: typeof args.group === 'string' ? args.group : undefined,
+          })
+          return {
+            action: args.action,
+            oldSessionId: result.oldSessionId,
+            newSessionId: result.newSessionId,
+            groups: result.groups.map((group) => summarize(group, caller)),
+          }
+        }
+        case 'move_to_workspace': {
+          if (typeof args.sessionId !== 'string' || !args.sessionId.trim()) throw new Error('move_to_workspace requires sessionId.')
+          if (typeof args.workspaceId !== 'string' || !args.workspaceId.trim()) throw new Error('move_to_workspace requires workspaceId.')
+          const registry = getService('workspaceRegistry')
+          if (!registry) throw new Error('move_to_workspace requires the Host workspace service, which is not available in this profile.')
+          const target = registry.get(args.workspaceId)
+          if (!target) throw new Error(`Workspace "${args.workspaceId}" was not found.`)
+          const sessionId = String(args.sessionId).trim()
+          const current = registry.resolveBySession(sessionId)
+          const before = typeof args.before === 'string' && args.before.trim() !== '' && args.before !== sessionId ? args.before : undefined
+          if (current && current.id === target.id) {
+            if (before !== undefined) await target.insertSessionBefore(sessionId, before)
+            return { action: args.action, moved: false, workspaceId: target.id, sessionIds: [...target.sessionIds] }
+          }
+          if (current) await current.detachSession(sessionId)
+          await target.attachSession(sessionId)
+          const anchor = before ?? target.sessionIds.find((id) => id !== sessionId)
+          if (anchor !== undefined) await target.insertSessionBefore(sessionId, anchor)
+          return { action: args.action, moved: current ? true : 'attached', workspaceId: target.id, previousWorkspaceId: current?.id, sessionIds: [...target.sessionIds] }
+        }
+        case 'replace_pinned': {
+          const registry = getService('workspaceRegistry')
+          if (!registry) throw new Error('replace_pinned requires the Host workspace service, which is not available in this profile.')
+          const oldSessionId = String(args.oldSessionId ?? '').trim()
+          const newSessionId = String(args.newSessionId ?? '').trim()
+          if (!oldSessionId || !newSessionId) throw new Error('replace_pinned requires oldSessionId and newSessionId.')
+          const wasPinned = registry.pinnedSessionIds.includes(oldSessionId)
+          if (wasPinned) await registry.unpinSession(oldSessionId)
+          const already = registry.pinnedSessionIds.includes(newSessionId)
+          if (!already) await registry.pinSession(newSessionId)
+          return { action: args.action, wasPinned, added: !already, pinnedSessionIds: [...registry.pinnedSessionIds] }
+        }
+        case 'schedule_involve': {
+          const taskId = String(args.taskId ?? '').trim()
+          const sessionId = String(args.sessionId ?? '').trim()
+          if (!taskId) throw new Error('schedule_involve requires taskId.')
+          if (!sessionId) throw new Error('schedule_involve requires sessionId.')
+          const schedule = getService('schedule')
+          if (!schedule) throw new Error('schedule_involve requires the Host schedule service, which is not available in this profile.')
+          const catalog = typeof schedule.catalog === 'function' ? await schedule.catalog() : []
+          const task = (Array.isArray(catalog) ? catalog : []).find((entry) => entry?.id === taskId)
+          if (!task) throw new Error(`Schedule task "${taskId}" was not found.`)
+          const updated = await schedule.edit({
+            id: taskId,
+            action: 'update',
+            patch: { title: task.title },
+            ...(task.updatedAt === undefined ? {} : { expectedUpdatedAt: task.updatedAt }),
+          }, sessionId)
+          const involved = Array.isArray(updated?.involvedSessionIds) ? updated.involvedSessionIds : []
+          return {
+            action: args.action,
+            taskId,
+            sessionId,
+            added: involved.includes(sessionId),
+            involvedSessionIds: involved,
+            note: 'The public schedule API only adds to involvedSessionIds; the old session id stays listed.',
+          }
+        }
+        default:
+          throw new Error(`Unknown group_talk_handover action "${String(args.action)}".`)
+      }
+    },
+  })
+  }
+
   return tools
 }
 
@@ -659,6 +769,8 @@ function statusOf(error) {
     case 'owner-only':
     case 'not-a-member':
     case 'human-only':
+    case 'not-allowed':
+    case 'cannot-rebind-human':
     case 'role-required':
     case 'delegate-disabled':
     case 'sensitivity-human-only':
@@ -1028,6 +1140,14 @@ function registerHttp(ctx, service, log) {
           result = await service.setSessionCompose(sessionId, body.targetSessionId, {
             priority: body.priority,
             requireReply: body.requireReply,
+          })
+          break
+        }
+        case 'rebindSession': {
+          result = await service.rebindMemberSession(sessionId, {
+            oldSessionId: body.oldSessionId,
+            newSessionId: body.newSessionId,
+            group: typeof body.group === 'string' ? body.group : undefined,
           })
           break
         }

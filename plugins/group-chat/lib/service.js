@@ -1394,6 +1394,93 @@ export class GroupService {
     return viewOfGroup(remaining, callerSessionId)
   }
 
+  /**
+   * Rebind one member to a fresh session (2.9.0): a hand-over keeps the alias,
+   * role, transcript and open turn, and the group picks up the new session
+   * without a DSH restart.
+   *
+   * Who may call: the human operator, the group owner, or the retiring / the
+   * incoming session itself while `allowAgentHandover` is on. The human member
+   * is never rebound. Every affected group is rewritten in one store
+   * transaction, so a failure leaves all of them untouched.
+   */
+  async rebindMemberSession(callerSessionId, request = {}) {
+    const oldSessionId = normalizeSessionId(request.oldSessionId)
+    const newSessionId = normalizeSessionId(request.newSessionId)
+    const caller = normalizeSessionId(callerSessionId)
+    if (oldSessionId === newSessionId) {
+      throw new GroupError('bad-request', 'oldSessionId and newSessionId must be two different sessions.')
+    }
+    if (oldSessionId === HUMAN_SESSION) {
+      throw new GroupError('cannot-rebind-human', 'The human operator is not a session that can be rebound.')
+    }
+    const active = Object.values(this.store.state.groups).filter((group) => group.status === 'active')
+    const named = typeof request.group === 'string' && request.group.trim() !== ''
+      ? resolveGroupReference(active, request.group)
+      : undefined
+    const targets = named === undefined
+      ? active.filter((group) => group.members.some((member) => member.sessionId === oldSessionId))
+      : [named]
+    if (targets.length === 0) {
+      throw new GroupError('not-member', `Session "${oldSessionId}" is not a member of any active group.`)
+    }
+    const check = (group) => {
+      const member = group.members.find((entry) => entry.sessionId === oldSessionId)
+      if (!member) {
+        throw new GroupError('not-member', `Session "${oldSessionId}" is not a member of group "${group.name}".`)
+      }
+      if (fold(member.alias) === HUMAN_SESSION || member.sessionId === HUMAN_SESSION) {
+        throw new GroupError('cannot-rebind-human', `@${member.alias} is the human operator, not a session that can be rebound.`)
+      }
+      if (group.members.some((entry) => entry.sessionId === newSessionId)) {
+        throw new GroupError('duplicate-session', `Session "${newSessionId}" is already a member of group "${group.name}".`)
+      }
+      const self = caller === oldSessionId || caller === newSessionId
+      if (caller !== HUMAN_SESSION && group.ownerSessionId !== caller && !self) {
+        throw new GroupError('not-allowed', `Only the human operator, the owner of "${group.name}", or the retiring/incoming session can rebind its member.`)
+      }
+      if (self && caller !== group.ownerSessionId && this.config.allowAgentHandover !== true) {
+        throw new GroupError('not-allowed', 'Live hand-over is disabled for model tools in this profile; ask the human to manage the group.')
+      }
+      return member
+    }
+    for (const group of targets) check(group)
+    await this.validateSessions([newSessionId])
+    const at = this.now()
+    await this.store.write((draft) => {
+      for (const target of targets) {
+        const current = draft.groups[target.id]
+        const member = check(current)
+        const actorAlias = caller === HUMAN_SESSION
+          ? humanAliasOf(current)
+          : (current.members.find((entry) => entry.sessionId === caller)?.alias ?? member.alias)
+        member.sessionId = newSessionId
+        if (current.ownerSessionId === oldSessionId) current.ownerSessionId = newSessionId
+        if (current.turn?.sessionId === oldSessionId) current.turn.sessionId = newSessionId
+        closePendingDeliveries(current, [oldSessionId], 'The session was rebound to a new session.')
+        this.system(current, actorAlias, `@${member.alias} now runs in session ${newSessionId} (was ${oldSessionId}).`, this.config.historyLimit, at)
+        appendAudit(current, actorAlias, {
+          fromSessionId: caller,
+          action: 'membership',
+          outcome: 'rebound',
+          text: `@${member.alias} session rebound ${oldSessionId} -> ${newSessionId}.`,
+        }, this.config.historyLimit, at)
+      }
+    })
+    const ids = new Set([oldSessionId, newSessionId])
+    for (const target of targets) {
+      for (const member of this.store.get(target.id)?.members ?? []) ids.add(member.sessionId)
+    }
+    this.onMembershipChanged([...ids])
+    for (const target of targets) void this.#drain(target.id)
+    const messageLimit = this.config && Number.isInteger(this.config.uiMessageLimit) ? this.config.uiMessageLimit : 100
+    return {
+      oldSessionId,
+      newSessionId,
+      groups: targets.map((target) => viewOfGroup(this.store.get(target.id), callerSessionId, { messageLimit })),
+    }
+  }
+
   /** Leave a group as a non-owner member. The owner must dissolve or delete. */
   async leave(callerSessionId, reference) {
     if (callerSessionId === HUMAN_SESSION) {

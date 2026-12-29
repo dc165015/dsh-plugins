@@ -101,6 +101,7 @@ test('Host mount registers /group, installs member tools, and uninstalls on diss
   assert.equal(tools.size, 0)
   await handler({ agent: agentA, rawInput: ' add @alice session-a Lead' })
   assert.deepEqual([...tools.keys()].sort(), [
+    'session-a:group_talk_handover',
     'session-a:group_talk_history',
     'session-a:group_talk_leave',
     'session-a:group_talk_list',
@@ -172,13 +173,14 @@ test('model tool schemas follow allowAgentCreate and allowAgentManage', () => {
   const names = (flags) => buildTools({
     config: { allowAgentCreate: false, allowAgentManage: false, allowAgentNote: true, ...flags },
   }).map((tool) => tool.name).sort()
-  const base = ['group_talk_history', 'group_talk_leave', 'group_talk_list', 'group_talk_note', 'group_talk_relay', 'group_talk_relay_reply', 'group_talk_send']
+  const base = ['group_talk_handover', 'group_talk_history', 'group_talk_leave', 'group_talk_list', 'group_talk_note', 'group_talk_relay', 'group_talk_relay_reply', 'group_talk_send']
   assert.deepEqual(names({}), base)
+  assert.deepEqual(names({ allowAgentHandover: false }), base.filter((name) => name !== 'group_talk_handover'))
   assert.deepEqual(names({ allowAgentNote: false }), base.filter((name) => name !== 'group_talk_note'))
   assert.deepEqual(names({ allowAgentCreate: true }), [...base, 'group_talk_create'].sort())
   assert.deepEqual(names({ allowAgentManage: true }), [...base, 'group_talk_manage'].sort())
   assert.deepEqual(names({ allowAgentDelegate: true }), [...base, 'group_talk_delegate'].sort())
-  assert.equal(names({ allowAgentCreate: true, allowAgentManage: true, allowAgentDelegate: true }).length, 10)
+  assert.equal(names({ allowAgentCreate: true, allowAgentManage: true, allowAgentDelegate: true }).length, 11)
   const sendSchema = buildTools({ config: { allowAgentNote: true } }).find((tool) => tool.name === 'group_talk_send')
   assert.equal(typeof sendSchema.parameters.properties.replyOwner?.description, 'string', 'the tool exposes an explicit replyOwner selector')
   assert.equal(sendSchema.parameters.properties.receiptByMinutes?.type, 'integer', '2.7.1: a send can set its own receipt deadline')

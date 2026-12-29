@@ -301,6 +301,16 @@ a live walk-through:
 | 5 | 保持默认（低 + 要求回复） | 不注入任何说明，保持原 DSH 行为 |
 | 6 | 一个会话改了设置 | 其他会话不受影响；重启 DSH 后保存的选择仍在 |
 
+## History: 2.9.0 restart-free hand-over (expected, pending real-machine check)
+
+| # | 场景 | 期望 |
+| --- | --- | --- |
+| 1 | 群里有个会话要换新会话继续 | `group_talk_handover rebind_session`（人类或群主）后，成员别名/席位/群主身份保留，旧会话席位消失，新会话能收后续消息 |
+| 2 | 未结回执/进行中回合的成员被改绑 | 回合与回执迁到新会话，旧会话不再收到该消息 |
+| 3 | 非群主且非受影响会话本人调用 rebind_session | 报 `not-allowed` |
+| 4 | 受影响会话自改绑且 `allowAgentHandover: false` | 报 `not-allowed`；人类/群主仍可改 |
+| 5 | 会话输入 `move_to_workspace` / `replace_pinned` / `schedule_involve` | 会话树位置、固定会话、定时任务 involved 相应变化（免重启） |
+
 ## History: 2.8.1 priority label
 
 | # | 场景 | 期望 |

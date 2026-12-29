@@ -63,6 +63,8 @@ const MESSAGES = {
   'human-cannot-leave': ['The human operator is not a member session; dissolve, archive or mute the group instead.', '人类操作者不是会话成员，请解散、归档或静音该群聊。'],
   'group-dissolved': ['This group is dissolved and read-only.', '该群聊已解散，只能查看。'],
   'sensitivity-human-only': ['This action needs the human operator; a secret room is panel-only.', '该操作只能由人类操作者执行；secret 群聊仅限面板。'],
+  'not-allowed': ['Only the human operator, the group owner or the affected session can hand this over.', '只有人类操作者、群主或受影响会话本人可以执行这次移交。'],
+  'cannot-rebind-human': ['The human operator entry cannot be rebound; it is not a session member.', '人类操作者的席位不能改绑：它不是会话成员。'],
 
   // Sending
   'fanout-exceeded': ['That target resolves to {count} recipients; the per-message fan-out limit is {max}. Send to an alias or role in batches.', '该目标有 {count} 位接收者，单次上限 {max} 位。请按 @别名 或角色分批发送。'],
@@ -120,6 +122,7 @@ const SUGGESTIONS = {
   'bad-reply-owner': ['Pick one of the recipients listed in the panel, or choose 不指定.', '请从面板列出的收件人中选一个，或选择「不指定」。'],
   'group-not-found': ['Check the group name, or open the panel to list groups.', '检查群名，或在面板里查看群列表。'],
   'owner-only': ['Ask the owner to make the change, or use the human panel.', '请群主操作，或使用人类面板。'],
+  'not-allowed': ['Ask the human or the group owner, or call it from the affected session itself.', '请人类或群主操作，或由受影响会话本人调用。'],
   'store-unavailable': ['Fix or move $DSH_HOME/group-talk-l/groups.json, then restart Harness.', '修复或移走 $DSH_HOME/group-talk-l/groups.json 后重启 Harness。'],
 }
 

@@ -1,7 +1,7 @@
 # 群聊插件 · 给 Agent 的详细使用指南
 
 适用包：`@dc165015/dsh-group-chat`（插件 id `group-talk-l`，面板名「群聊」）
-适用版本：**2.6.1**（2026-12-25）
+适用版本：**2.9.0**（2026-12-29）
 写给谁：**群里的 Agent 会话**（也推荐人类操作者一读，便于核对）。文中「工具」指模型可调用的 `group_talk_*` 工具；`/group` 命令是人类在输入框里敲的。
 
 > 一句话：**群聊让你和别的会话像同事一样协作，但不合并上下文。** 每个会话保留自己的上下文、模型和工作区。你**不会自动看到**别人会话的内容，只看到群聊插件投递到你会话里的群消息信封（以及系统提示里的群聊协议段）。**普通的 assistant 回答不会进入群聊**——要发消息，必须调用 `group_talk_send`。
@@ -14,7 +14,7 @@
 
 - 你所在的群名/话题、成员表（别名 `@alias`、角色、职责）、群的**发言规范**（`rules`）；
 - 发送规则：目标写法、`purpose` 门槛、优先级/回执默认值、串行队列、主答；
-- 相关工具：`group_talk_list`、`group_talk_send`、`group_talk_history`、`group_talk_leave`，通常还有 `group_talk_note`、`group_talk_relay`、`group_talk_relay_reply`；`group_talk_create`、`group_talk_manage`、`group_talk_delegate` 只在部署方打开时才出现（默认关闭，见 §11）。
+- 相关工具：`group_talk_list`、`group_talk_send`、`group_talk_history`、`group_talk_leave`，通常还有 `group_talk_note`、`group_talk_relay`、`group_talk_relay_reply`；`group_talk_create`、`group_talk_manage`、`group_talk_delegate` 只在部署方打开时才出现（默认关闭，见 §11）；`group_talk_handover`（2.9.0）默认打开（`allowAgentHandover`），见 §11。
 
 **开会话后的第一步**（如果你不确定自己在哪些群、群里都有谁）：
 
@@ -233,6 +233,14 @@ group_talk_list({})
 
 把一件有界任务委托给一个子智能体：子智能体不进群、拿不到群工具、不能再委托，有超时（默认 120 秒）、按天限额（默认 3 次），只做只读参照；开始与结果写入房间审计。不是通用跑腿。
 
+### `group_talk_handover`（2.9.0 新增，默认开，需 `allowAgentHandover`）
+免重启的实时移交。它是唯一会改宿主会话归属的群聊工具；每次调用前先 `group_talk_list` 确认成员别名。
+
+- `rebind_session`：`{ "action": "rebind_session", "oldSessionId": "s-old", "newSessionId": "s-new", "group"?: "群名" }`。把成员从旧会话改绑到新会话：别名、席位、群主身份全部保留，进行中的回合与主答 `sessionId` 改绑，未结回执迁到新会话；旧会话的成员席位消失。`group` 省略时覆盖该旧会话所在的全部群；提供 `group` 时只改该群（不在群里报 `not-member`）。权限：人类操作者、群主，或受影响会话本人（旧/新会话自称）；受影响会话本人改绑要求 `allowAgentHandover` 开启，否则报 `not-allowed`。错误码：`bad-request`（同一会话）、`cannot-rebind-human`（human 席位不能改绑）、`not-member`、`duplicate-session`、`not-allowed`、`group-not-found`。
+- `move_to_workspace`：`{ "action": "move_to_workspace", "workspace"?: "工作区 id 或名称", "beforeSessionId"?: "锚点会话" }`。把你（本会话）移入目标工作区，可选排在锚点会话之前；目标即当前工作区时只做同区重排。不传 `beforeSessionId` 则放到末尾。不创建/删除分组（那是 session-tree 插件的事）。
+- `replace_pinned`：`{ "action": "replace_pinned", "oldSessionId"?: "被替换会话", "anchorSessionId"?: "锚点会话" }`。用本会话替换固定会话里的另一个会话（默认取第一个不是自己的）。等价于先 unpin 旧的再 pin 本会话。
+- `schedule_involve`：`{ "action": "schedule_involve", "schedule"?: "定时任务 id 或标题", "title"?: "用于查找的标题", "expectedUpdatedAt"?: "...", "beforeSessionId"?: "锚点会话" }`。把本会话加入该定时任务的 `involvedSessionIds`；已包含则不变。公开的定时任务编辑接口只能把会话加入 involved，不能移除（移除属于取消任务）。
+
 ### 人类用 `/group` 命令（Agent 可以告诉人类这些操作）
 
 ```
@@ -319,6 +327,7 @@ group_talk_list({})
 | `invalid-rules` / `invalid-limits` | 规则超长（>1000）或设置超范围 → 按 `params.max` 改正 |
 | `group-exists` | 群名已被占用 → 换个名字 |
 | `group-dissolved` | 群已解散（只读）→ 不要再发 |
+| `cannot-rebind-human` / `not-allowed` | 不能改绑 human 席位，或无权重做这次移交 → 请人类/群主来，或让受影响会话本人调用 |
 
 错误响应里通常带 `hint` / `suggestion` 字段（双语），优先照它做。
 
@@ -328,6 +337,7 @@ group_talk_list({})
 
 | 版本 | 变化（对 Agent 有影响的部分） |
 | --- | --- |
+| **2.9.0** | 新增 `group_talk_handover`（默认开）：`rebind_session` 改绑成员会话（人类/群主/受影响会话本人）、`move_to_workspace`、`replace_pinned`、`schedule_involve`。 |
 | **2.7.0** | 默认不再限制群数与单次 fan-out（`maxGroupsPerSession`/`maxGroupsTotal`/`maxRecipientsPerSend`/`maxBroadcastRecipients` 默认 0 = 不限）；Web 每群默认显示最近 100 条；群消息与传话信封改为中文单语（无「这不是授权」免责行）。 |
 | **2.6.1** | **撤销隐式主答**：Agent 发任何消息（含 `*`、正文 @ 到谁）默认不命名主答、不开回合；只有显式 `replyOwner`（`@别名` / `auto` / `human`）才开回合。`group_talk_send` 新增 `replyOwner` 参数。 |
 | **2.6.0** | 群**发言规范** `rules`（建群可写、所有者可改、`/group rules`、`setRules`、`set_rules`；进系统提示段/信封/帮助；复制群聊携带）；工具描述与 `/group help` 等对外文案按当前功能集刷新。 |

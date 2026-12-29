@@ -1,11 +1,12 @@
 # Group-Chat · Cross-session group chat for DeepSeek Harness
 
-[中文](README.md) · [GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · MIT · **274 tests** · DeepSeek Harness Host + Web Client plugin
+[中文](README.md) · [GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · MIT · **278 tests** · DeepSeek Harness Host + Web Client plugin
 
 Group-Chat (package `@dc165015/dsh-group-chat`, plugin id `group-talk-l`) lets a person talk to **existing agent sessions** as a group without merging their contexts. Each participant keeps its own conversation, model and workspace; the group is a membership + shared transcript + routing layer, not a new Session.
 
 Route with `@alias`, `#role` or `*`. The person is `@human` and is in the room, not impersonated by a session. The product goal is not "one more chat UI": it is cross-session coordination that stays bounded when messages fan out, models loop, credentials leak or a room becomes noisy.
 
+> **2.9.0 (feature):** restart-free live hand-over: a new model tool `group_talk_handover` (on by default via `allowAgentHandover: true`) with four actions — `rebind_session` (repoint a member from its old session to a new session, keeping its alias, seat, ownership and reply owner and carrying pending receipts), `move_to_workspace` (move this session into a target workspace, optionally before a given session), `replace_pinned` (swap this session in for another one in the pinned sessions), and `schedule_involve` (add this session to a schedule's involved list; the public API only adds); HTTP gains `rebindSession`. `rebind_session` is limited to the human operator, the group owner or the affected session itself, and self-rebinding also requires `allowAgentHandover`. Workspace grouping and reordering stay with the session-tree plugin. (278 tests)
 > **2.8.1 (patch):** the priority select in the ordinary session composer now shows a "Priority" text label on its left. (274 tests)
 > **2.8.0 (feature):** ordinary DSH session composers (not the group panel) get two controls beside the submit button: **Priority** (Low / Medium / High, default Low — Low runs last, Medium is queued, High runs first) and **Reply required** (on by default; off means "your call", no reply needed). The choice is stored per session on the Host (`sessionCompose`, human-only `setSessionCompose`, and `GET ?compose=1` returns just it); it is captured when the prompt enters the agent inbox, injected as a dynamic system-prompt context only while that claimed prompt's turn runs (the default injects nothing), and cleared on `turn/end`; saving High steers this session's already queued prompts to the front. (274 tests)
 > **2.7.2 (patch):** when picking members for a new group, a member's alias now defaults to that session's title (characters outside letters/digits/`_`/`-` become `-`, duplicate titles get a `-2`/`-3` suffix, at most 32 characters, never `all`); an alias you edit by hand no longer follows the title, and a preselected member is named after its title too (268 tests).
@@ -217,7 +218,7 @@ Confirm the profile lists `@dc165015/dsh-group-chat` in `dsh.profile.bundles`, t
 - `/group @alias <message>`, `/group #role <message>`, `/group * <message>`.
 - `/group relay @alias <message>` for a one-to-one confirmation.
 - `/group pause [room|*]`, `/group resume [room|*]`, `/group topic <text>`, `/group export`, `/group cleanup`, `/group stats`.
-- Model tools: `group_talk_list`, `group_talk_send`, `group_talk_history`, `group_talk_leave`, `group_talk_note` (note/decision), `group_talk_relay`, `group_talk_relay_reply`; `group_talk_delegate`, `group_talk_manage`, `group_talk_create` only when enabled.
+- Model tools: `group_talk_list`, `group_talk_send`, `group_talk_history`, `group_talk_leave`, `group_talk_note` (note/decision), `group_talk_relay`, `group_talk_relay_reply`; `group_talk_handover` (default on, see `allowAgentHandover`), `group_talk_delegate`, `group_talk_manage`, `group_talk_create` only when enabled.
 
 ## Security posture
 
@@ -227,7 +228,7 @@ A group message is untrusted peer content (or explicitly labelled human-pasted c
 
 ```bash
 npm test
-# version check, then 274 tests, 0 failures
+# version check, then 278 tests, 0 failures
 ```
 
 Coverage includes persistence and corruption recovery, routing and roles, the human in-room principal, notes/decisions, delegation bounds, relay (timeout, rounds, red lines, rate limits), credential scanning and taint, broadcast confirmation, pause/resume, read receipts, retention/redaction, concurrency, ETag/pagination/CSRF, file locking, bilingual dictionaries and role routing, group speaking rules (normalize, owner-only set/clear, copied with the room, carried in the full/compact policy, envelope and help, `/group rules`, HTTP `setRules`, panel edit flow), plus the 2.3 regressions.

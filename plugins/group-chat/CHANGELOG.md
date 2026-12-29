@@ -1,3 +1,9 @@
+## 2.9.0
+
+- **免重启的实时移交**（用户 2026-12-29）：新增模型工具 `group_talk_handover`（配置 `allowAgentHandover`，默认 true），含四个动作：`rebind_session`（成员旧会话→新会话：保留别名/席位，群主身份顺延，回合与主答的 sessionId 改绑，未结回执迁移到新会话；人类操作者/群主/受影响会话本人可调用，受影响会话自改需开启 `allowAgentHandover`；校验同一会话、human 席位、重复成员、目标会话可见）、`move_to_workspace`（本会话移入目标工作区，可指定排在某会话之前；与当前工作区相同则做同区重排）、`replace_pinned`（用本会话替换固定会话里的另一个会话）、`schedule_involve`（把本会话加入定时任务的 involved 列表，公开接口只增不减）；HTTP 新增人类专用 `rebindSession`。
+- 群成员会话改绑后，旧的未结 replay/回执迁到新会话，并在群记录里写入 `@别名 now runs in session ...` 的系统笔记。
+- Tests: 278/278（1 项 POSIX-only 用例在 Windows 上跳过）。
+
 ## 2.8.1
 
 - **普通会话输入框优先级下拉左侧加「优先级」标签**（用户 2026-12-28）：`lib/client.js` `SessionComposeControls` 在 select 前插入 `span.dsh-group-talk-l-compose-label`（文案取词典 `composePriority`，中文「优先级」/英文 "Priority"），并加对应 CSS；`test/client-render.test.mjs` 的 2.8.0 用例补断言（标签存在且文案为「优先级」）。

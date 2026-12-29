@@ -18,6 +18,11 @@
         delegationReadOnly: true
         # Secretary/organizer audited notes and decisions; low risk, on by default.
         allowAgentNote: true
+        # Live hand-over without a DSH restart (2.9.0): rebind a group member's
+        # session, move a session between workspaces, fix the pin list, add a
+        # live session to a schedule. On by default; the caller must be the old
+        # or the new session (or the human).
+        allowAgentHandover: true
         maxNotesPerAgentPerMinute: 10
         maxNotesPerAgentPerDay: 50
         # Empty = first registered subagent provider.

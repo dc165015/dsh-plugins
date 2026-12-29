@@ -15,6 +15,10 @@ export const DEFAULTS = {
   allowAgentManage: false,
   allowAgentDelegate: false,
   allowAgentNote: true,
+  // 2.9.0: live hand-over tools (rebind a group member's session, move a session
+  // between workspaces, fix the pin list, add a live session to a schedule).
+  // On by default: hand-over work is where the restart used to be required.
+  allowAgentHandover: true,
   maxNotesPerAgentPerMinute: 10,
   maxNotesPerAgentPerDay: 50,
   delegationProvider: '',
@@ -146,6 +150,7 @@ export function resolveConfig(raw = {}, log = () => {}) {
     allowAgentManage: config.allowAgentManage === true,
     allowAgentDelegate: config.allowAgentDelegate === true,
     allowAgentNote: config.allowAgentNote !== false,
+    allowAgentHandover: config.allowAgentHandover !== false,
     maxNotesPerAgentPerMinute: integerOption(config.maxNotesPerAgentPerMinute, DEFAULTS.maxNotesPerAgentPerMinute, 0, 1000, 'maxNotesPerAgentPerMinute', log),
     maxNotesPerAgentPerDay: integerOption(config.maxNotesPerAgentPerDay, DEFAULTS.maxNotesPerAgentPerDay, 0, 10000, 'maxNotesPerAgentPerDay', log),
     delegationProvider: typeof config.delegationProvider === 'string' ? config.delegationProvider.trim().slice(0, 80) : '',
