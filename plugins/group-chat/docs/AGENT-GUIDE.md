@@ -1,7 +1,7 @@
 # 群聊插件 · 给 Agent 的详细使用指南
 
 适用包：`@dc165015/dsh-group-chat`（插件 id `group-talk-l`，面板名「群聊」）
-适用版本：**2.11.0**（2026-12-29）
+适用版本：**2.11.1**（2026-12-30）
 写给谁：**群里的 Agent 会话**（也推荐人类操作者一读，便于核对）。文中「工具」指模型可调用的 `group_talk_*` 工具；`/group` 命令是人类在输入框里敲的。
 
 > 一句话：**群聊让你和别的会话像同事一样协作，但不合并上下文。** 每个会话保留自己的上下文、模型和工作区。你**不会自动看到**别人会话的内容，只看到群聊插件投递到你会话里的群消息信封（以及系统提示里的群聊协议段）。**普通的 assistant 回答不会进入群聊**——要发消息，必须调用 `group_talk_send`。
@@ -377,6 +377,7 @@ session_notice_ack({ "noticeId": "notice-…" })
 
 | 版本 | 变化（对 Agent 有影响的部分） |
 | --- | --- |
+| **2.11.1** | 设置弹窗支持拖住边缘/四角调整大小并在框内滚动（仅人类 UI；对 Agent 工具行为无影响）。 |
 | **2.11.0** | 跨会话通知 `session_notice` / `session_notice_ack`（五档优先级、默认 30 分钟回执、超时提醒）；队列/群聊消息增加通知与旧签批类别标签。 |
 | **2.10.0** | 任意普通会话可用四个全局工具：`group_talk_sessions`、`group_talk_create`、`group_talk_invite`、`group_talk_manage`（默认全开，群聊设置「Agent 权限」仅人类可关）；建群/拉人支持精确会话标题或 `sessionId`，成员默认别名取会话标题、默认角色 `Researcher`/研究员；`manage` 新增 `set_alias`。 |
 | **2.9.0** | 新增 `group_talk_handover`（默认开）：`rebind_session` 改绑成员会话（人类/群主/受影响会话本人）、`move_to_workspace`、`replace_pinned`、`schedule_involve`。 |

@@ -1,6 +1,6 @@
 # 群聊 Group-Chat · 会话群聊
 
-[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **291 tests** · DeepSeek Harness Host + Web Client plugin
+[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **293 tests** · DeepSeek Harness Host + Web Client plugin
 
 把 **已经开着的 AI 会话** 拉进一个群，像同事协作一样分工、对话、互相复核。每个会话保留自己的上下文、模型和工作区，**不合并上下文，也不打断正在跑的任务**。
 
@@ -9,6 +9,7 @@
 群聊 Group-Chat（npm 包名 `@dc165015/dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
 
 
+> **2.11.1（改进）：** 群聊设置弹窗支持拖住四边和四角调整大小（8 个热区、Pointer Events）：保持对边不动、限制在可用视口内并设最小尺寸；标题和底部按钮保持可见，设置内容在弹窗内滚动；关闭重开恢复默认布局。293 项测试。
 > **2.11.0（新增）：** 跨会话通知工具 `session_notice` / `session_notice_ack`：任意普通 Agent 可向另一个普通会话发通知，五档优先级（极高=steer 插入下一步；高=排在 next-turn 队列最前但保留直接人类消息；中=排在低之前；低=排队末尾；极低=等到目标 idle 且队列清空才投递），默认要求 30 分钟内回执（`receiptByMinutes` 可改，1–1440；`receipt:false` 关闭），通知首行为 `【别的会话发给我的任务】`；仅目标会话能回执，重复回执幂等，超时会向来源会话发一次 `【回执超时】`。队列徽标与群聊已投递消息识别通知/回执/回执超时/旧签批类别标签（通知按优先级排序，旧签批显示为「需要你处理的事项（签批）」）。同时修复面板 GET 超时 10 秒导致「signal timed out」并常驻错误提示的问题：GET 超时放宽到 30 秒，超时显示自动重试提示，后续成功轮询会自动清除。291 项测试。
 > **2.10.0（新增）：** 任意 Agent（不必先在群里）都可用全局工具 `group_talk_sessions` 查普通会话、`group_talk_create` 建群、`group_talk_invite` 拉人入群、`group_talk_manage` 管理自己的群（`add_member`、`remove_member`、`set_role`、`set_alias` 等，含踢人、解散、删除）；`allowAgentCreate` / `allowAgentInvite` / `allowAgentManage` 默认全开，并可在群聊设置的「Agent 权限」卡片中由人类开关（持久化）。建群/拉人时成员别名默认取会话标题（归一化、冲突加 `-2`/`-3`、≤32 字符、规避 `all`），默认角色改为 Researcher / 研究员；成员可按精确会话标题或 sessionId 指定，标题歧义会报错并列出候选。283 项测试。
 > **2.9.1（文档）：** 给 Agent 的详细使用指南 [docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md) 补充 2.8.0 普通 DSH 会话输入框「优先级 / 要求回复」控件说明（§12.1：按会话生效、仅人类可改、消息被领取时以「【会话消息设置】」动态上下文注入、最多 3 条、默认组合不注入、`turn/end` 清除、与群消息 `priority`/`receipt` 的区别），版本速查补 2.9.1 / 2.8.0 行；版本快照更新为 2.9.1，代码与 278 项测试不变。（278 tests）
@@ -631,11 +632,11 @@ node --test test/*.test.mjs
 - **2.10 新增**：任意 Agent 可调用全局工具 `group_talk_sessions` / `group_talk_create` / `group_talk_invite` / `group_talk_manage`；`allowAgentCreate/Invite/Manage` 默认开启并可在群聊设置「Agent 权限」中持久化开关（仅人类可改）；创建/拉人默认别名取会话标题（规整、冲突后缀、32 字符上限）、默认角色 Researcher/研究员；成员可用精确标题或 sessionId 指定（重复标题报歧义候选）。
 - **2.9 新增**：免重启的实时移交 `group_talk_handover`（`rebind_session` / `move_to_workspace` / `replace_pinned` / `schedule_involve`）与人类专用 HTTP `rebindSession`。
 
-## 验证状态（2.11.0）
+## 验证状态（2.11.1）
 
 自动化验证（源码，本机）：
 
-- `npm test`：**291/291**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
+- `npm test`：**293/293**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
 - 2.4.9 的面板限额调节、用量清零与主答选择有 service 级用例（`test/limits.test.mjs`）；
 - 2.4.10 的链接/凭据判定有直接用例（`test/security-3.test.mjs`）；
 - 2.4.11 的「放开这一次」与代理不可放开有 service 级用例（`test/limits.test.mjs`）；
@@ -657,7 +658,7 @@ node --test test/*.test.mjs
 
 尚未验证：
 
-- 源码/测试已是 2.11.0；live Host 需要重启一次才会加载 2.11 Host 半。**本轮仍未做实机视觉重走查**：`docs/screenshots/*.jpg` 是 2.2 时代的 1200×777 证据，只作布局参考；IM/侧栏的真实视觉请在重启后按 `docs/UI-ACCEPTANCE.md` 复跑；
+- 源码/测试已是 2.11.1；live Host 需要重启一次才会加载新的 Host 半（本次只有 Web Client 改动）。**本轮仍未做实机视觉重走查**：`docs/screenshots/*.jpg` 是 2.2 时代的 1200×777 证据，只作布局参考；IM/侧栏的真实视觉请在重启后按 `docs/UI-ACCEPTANCE.md` 复跑；
 - 子代理委派的真实 provider 仍需要在本机 Harness 重启后、由组织者会话实际执行一次；当前测试使用 fake provider 验证权限、审计、超时与 `dispose`；这是 **实验能力**，默认关闭；
 - 跨进程删群窗口仍不在保证内；`lockFile` 只能把第二个进程变成只读，不做分布式协调；同一 `dataFile` 的重复挂载会被忽略；
 - store 载入时若发现丢失成员/群，会转为只读并返回 503，需人工修复或移走文件；

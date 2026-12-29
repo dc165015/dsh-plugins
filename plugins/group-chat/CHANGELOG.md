@@ -1,3 +1,9 @@
+## 2.11.1
+
+- **群聊设置弹窗可拖拽调整大小并在框内滚动（用户 2026-12-30）**：设置弹窗新增 8 个边缘/四角拖拽热区（Pointer Events），拖动时保持对边不动、限制在可用视口且有最小尺寸；拖拽后 dialog 固定定位，标题与底部按钮保持可见，设置内容在 `.dsh-group-talk-l-settings` 内纵向滚动。保留默认 1040px 外观和窄屏单列布局；轮询重渲染不重置当前尺寸，关闭重开恢复默认。
+- **兼容性细节**：通过 Modal 的 `contentClassName` 给 content/body 建立 `flex:1 1 auto; min-height:0` 链；粗指针设备加宽拖拽热区；拖拽监听在 pointercancel / 卸载时清理。
+- **测试**：新增 resize 纯函数（8 方向、对边固定、边界/最小尺寸 clamp）与设置弹窗 handles 渲染回归；更新 CSS 回归。293 项测试（292 通过、1 项 POSIX-only 跳过）。
+
 ## 2.11.0
 
 - **跨会话通知 `session_notice` / `session_notice_ack`（用户 2026-12-29）**：任意普通 Agent 会话可向另一个普通会话发定向通知。`priority` 五档：`极高` 用 `agent.steer` 插入下一步（可插正在跑的回合），`高` 插入 `next-turn` 队列最前（保留本会话直接人类消息在首位），`中` 排在 `低`/`极低` 之前，`低` 排现有排队末尾，`极低` 持久化 `held`，等目标 `idle` 且 `next-turn`/`next-step` 均为空后投递。`to` 支持 sessionId 或唯一精确标题（回退 `group_talk_sessions` 可见会话）；拒绝给自己的通知、空消息/超过 12000 字、非法优先级/回执时限。默认要求回执（30 分钟，可 `receiptByMinutes` 1–1440 覆盖；`receipt:false` 关闭）；通知信封首行为 `【别的会话发给我的任务】`，含通知编号、来源、优先级、ISO 回执截止与 `session_notice_ack({"noticeId":"…"})` 指示。`session_notice_ack` 仅目标会话可调用，重复调用返回 `already-acked` 不重发；回执（`【通知回执】`，超时后回执标注 `超时后回执`）立即入来源会话普通队列。后台巡检在超时未回执且未通知过时向来源会话发一次 `【回执超时】`；回执只表示收到，不代表任务完成。通知状态持久化于 group store 的 `notices`，失败记录 `lastError`。

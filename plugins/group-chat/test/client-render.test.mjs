@@ -2102,3 +2102,40 @@ test('timeout failures are recognized so a later successful poll can clear the n
   assert.equal(internals.isTimeoutReason(new Error('boom')), false)
   assert.equal(internals.isTimeoutReason('network timeout'), true)
 })
+
+test('the settings dialog exposes edge/corner resize handles and a scroll layout hook', () => {
+  const React = fakeReact()
+  const { internals } = loadClientModule(React, dialogPrimitives())
+  const translate = internals.makeTranslator(null, 'zh')
+  const tree = render(settingsElement(React, internals, { limits: quotaFixture(), t: translate }), React.Fragment)
+  let modal = null
+  let settings = null
+  const handles = []
+  walk(tree, (node) => {
+    if (node.type === 'ModalMarker' && !modal) modal = node
+    if (node.props?.className === 'dsh-group-talk-l-settings') settings = node
+    if (node.props?.['data-resize']) handles.push(node.props['data-resize'])
+  })
+  assert.equal(modal.props.contentClassName, 'dsh-group-talk-l-settings-content')
+  assert.ok(settings?.props?.ref, 'the settings body is the dialog lookup anchor')
+  assert.deepEqual(handles.slice().sort(), ['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'w'])
+})
+
+test('resizeDialogRect keeps opposite edges fixed and clamps to bounds and minimums', () => {
+  const React = fakeReact()
+  const { internals } = loadClientModule(React, fakePrimitives())
+  const { resizeDialogRect } = internals
+  const bounds = { left: 0, top: 0, right: 1200, bottom: 800 }
+  const start = { left: 200, top: 100, width: 600, height: 400 }
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+  assert.deepEqual(plain(resizeDialogRect(start, 'e', 50, 0, bounds)), { left: 200, top: 100, width: 650, height: 400 })
+  assert.deepEqual(plain(resizeDialogRect(start, 'w', 50, 0, bounds)), { left: 250, top: 100, width: 550, height: 400 })
+  assert.deepEqual(plain(resizeDialogRect(start, 'se', 50, 30, bounds)), { left: 200, top: 100, width: 650, height: 430 })
+  assert.deepEqual(plain(resizeDialogRect(start, 'e', 2000, 0, bounds)), { left: 200, top: 100, width: 1000, height: 400 })
+  assert.deepEqual(plain(resizeDialogRect(start, 'w', 800, 0, bounds)), { left: 380, top: 100, width: 420, height: 400 })
+  assert.deepEqual(plain(resizeDialogRect(start, 'n', 0, 60, bounds)), { left: 200, top: 160, width: 600, height: 340 })
+  assert.deepEqual(plain(resizeDialogRect(start, 's', 0, 2000, bounds)), { left: 200, top: 100, width: 600, height: 700 })
+  assert.deepEqual(
+    plain(resizeDialogRect({ left: 10, top: 10, width: 280, height: 180 }, 'e', 100, 100, { left: 0, top: 0, right: 300, bottom: 200 })),
+    { left: 0, top: 0, width: 300, height: 200 })
+})

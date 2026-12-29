@@ -77,9 +77,29 @@ window.__ModuleLoader__.load({
    宿主自带 .YND1Ca_dialog{width:min(380px,100%)} 与我们同为单类选择器、同优先级，而宿主
    样式在文档里更靠后 → 我们的宽度被覆盖（用户实测仍 380px）。用重复类名把优先级抬到 (0,2,0)
    才能压过宿主，不必 !important（宿主升级时不至于互相打权重）。 */
-.dsh-group-talk-l-modal.dsh-group-talk-l-modal { width: min(1040px, calc(100vw - 48px)); max-width: none; max-height: min(92vh, 100%); display: flex; flex-direction: column; overflow: hidden; }
+.dsh-group-talk-l-modal.dsh-group-talk-l-modal { position: relative; width: min(1040px, calc(100vw - 48px)); max-width: none; max-height: min(92vh, 100%); display: flex; flex-direction: column; overflow: hidden; }
 /* 设置面板：13 项额度 + 用量 + 闸门可以很高，两列排布 + 内层滚动，避免底部按钮被顶出屏幕。 */
-.dsh-group-talk-l-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; gap: 12px; max-height: calc(100vh - 148px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.dsh-group-talk-l-settings-content { flex: 1 1 auto; min-height: 0; }
+.dsh-group-talk-l-settings-content > :last-child { flex: 1 1 auto; min-height: 0; }
+.dsh-group-talk-l-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; gap: 12px; flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: 4px; }
+.dsh-group-talk-l-resize-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.dsh-group-talk-l-resize-handle { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dsh-group-talk-l-resize-n, .dsh-group-talk-l-resize-s { left: 14px; right: 14px; height: 8px; cursor: ns-resize; }
+.dsh-group-talk-l-resize-n { top: 0; }
+.dsh-group-talk-l-resize-s { bottom: 0; }
+.dsh-group-talk-l-resize-e, .dsh-group-talk-l-resize-w { top: 14px; bottom: 14px; width: 8px; cursor: ew-resize; }
+.dsh-group-talk-l-resize-e { right: 0; }
+.dsh-group-talk-l-resize-w { left: 0; }
+.dsh-group-talk-l-resize-ne, .dsh-group-talk-l-resize-nw, .dsh-group-talk-l-resize-se, .dsh-group-talk-l-resize-sw { width: 14px; height: 14px; }
+.dsh-group-talk-l-resize-ne { top: 0; right: 0; cursor: nesw-resize; }
+.dsh-group-talk-l-resize-nw { top: 0; left: 0; cursor: nwse-resize; }
+.dsh-group-talk-l-resize-se { bottom: 0; right: 0; cursor: nwse-resize; }
+.dsh-group-talk-l-resize-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+@media (pointer: coarse) {
+  .dsh-group-talk-l-resize-n, .dsh-group-talk-l-resize-s { height: 16px; }
+  .dsh-group-talk-l-resize-e, .dsh-group-talk-l-resize-w { width: 16px; }
+  .dsh-group-talk-l-resize-ne, .dsh-group-talk-l-resize-nw, .dsh-group-talk-l-resize-se, .dsh-group-talk-l-resize-sw { width: 20px; height: 20px; }
+}
 .dsh-group-talk-l-settings > .dsh-group-talk-l-field-hint { grid-column: 1 / -1; }
 .dsh-group-talk-l-settings > .dsh-group-talk-l-card { align-self: start; min-width: 0; }
 /* 额度卡横向铺满整个对话框（1/-1）；内层两列改三列，13 项在 1040px 宽度下正好排满。 */
@@ -263,7 +283,7 @@ window.__ModuleLoader__.load({
 .dsh-group-talk-l-linkish { border: 0; background: transparent; color: var(--dsw-alias-state-business-primary); cursor: pointer; padding: 0; font: inherit; font-size: 12px; }
 .dsh-group-talk-l-crash { align-items: center; justify-content: center; }
 @media (max-width: 760px) {
-  .dsh-group-talk-l-settings { grid-template-columns: minmax(0, 1fr); max-height: calc(100vh - 120px); }
+  .dsh-group-talk-l-settings { grid-template-columns: minmax(0, 1fr); }
   .dsh-group-talk-l-shell { flex-direction: column; }
   .dsh-group-talk-l-sidebar { width: 100%; border-right: 0; border-bottom: .5px solid var(--dsw-alias-border-l2); padding: 0 0 10px; }
   .dsh-group-talk-l-list { max-height: 180px; }
@@ -1361,7 +1381,7 @@ window.__ModuleLoader__.load({
     const HUMAN = "human"
     const PANEL_ID = "group-talk-l"
     /** Client half version; keep in sync with package.json. */
-    const CLIENT_VERSION = "2.11.0"
+    const CLIENT_VERSION = "2.11.1"
 
     /**
      * Group ids a quota field may carry. Host builds today tag fields by scope;
@@ -3546,6 +3566,36 @@ window.__ModuleLoader__.load({
       }, h("div", { className: "dsh-group-talk-l-message-body", style: { whiteSpace: "pre-wrap" } }, digest))
     }
 
+    const RESIZE_DIRECTIONS = ["n", "s", "e", "w", "ne", "nw", "se", "sw"]
+    const RESIZE_MIN_WIDTH = 420
+    const RESIZE_MIN_HEIGHT = 320
+
+    function clampResizeValue(value, min, max) {
+      return Math.min(max, Math.max(min, value))
+    }
+
+    /**
+     * Resize a dialog rectangle by dragging one edge or corner. The opposite
+     * edge stays put; the result is clamped to bounds and minimum dimensions.
+     */
+    function resizeDialogRect(start, direction, dx, dy, bounds, minWidth = RESIZE_MIN_WIDTH, minHeight = RESIZE_MIN_HEIGHT) {
+      const boundWidth = Math.max(0, bounds.right - bounds.left)
+      const boundHeight = Math.max(0, bounds.bottom - bounds.top)
+      const minW = Math.min(minWidth, boundWidth)
+      const minH = Math.min(minHeight, boundHeight)
+      const left = clampResizeValue(start.left, bounds.left, bounds.right - minW)
+      let right = clampResizeValue(start.left + start.width, left + minW, bounds.right)
+      const top = clampResizeValue(start.top, bounds.top, bounds.bottom - minH)
+      let bottom = clampResizeValue(start.top + start.height, top + minH, bounds.bottom)
+      let nextLeft = left
+      let nextTop = top
+      if (direction.includes("e")) right = clampResizeValue(right + dx, nextLeft + minW, bounds.right)
+      if (direction.includes("w")) nextLeft = clampResizeValue(nextLeft + dx, bounds.left, right - minW)
+      if (direction.includes("s")) bottom = clampResizeValue(bottom + dy, nextTop + minH, bounds.bottom)
+      if (direction.includes("n")) nextTop = clampResizeValue(nextTop + dy, bounds.top, bottom - minH)
+      return { left: nextLeft, top: nextTop, width: right - nextLeft, height: bottom - nextTop }
+    }
+
     /** Settings/observability: read-only limits, live stats, pause controls. */
     function SettingsModal({ limits, usage, group, sessionId, lang, capabilities, gate, stats, serial, secretScan, agentPermissions, sendDefaults, onClose, onToggleHostPause, onToggleRelayPause, onSetSerial, onSetSecretScan, onSetAgentPermissions, onSetSendDefaults, onCleanup, onExport, onUnhide, onReload, hiddenCount = 0, busy, t }) {
       const permissions = {
@@ -3566,6 +3616,9 @@ window.__ModuleLoader__.load({
       const [saving, setSaving] = useState("")
       const [localError, setLocalError] = useState("")
       const [localNotice, setLocalNotice] = useState("")
+      const settingsRef = useRef(null)
+      const resizeCleanupRef = useRef(null)
+      useEffect(() => () => resizeCleanupRef.current?.(), [])
       const sendPriorityValue = sendDefaults?.priority === "medium" || sendDefaults?.priority === "high" ? sendDefaults.priority : "low"
       const sendReceiptValue = sendDefaults?.receipt !== false
       const [sendMinutes, setSendMinutes] = useState(() => String(Math.max(1, Math.round((Number.isFinite(sendDefaults?.receiptByMs) ? sendDefaults.receiptByMs : 30 * 60 * 1000) / 60000))))
@@ -3584,6 +3637,65 @@ window.__ModuleLoader__.load({
         if (!dirty) syncLimits(limits)
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [limits, dirty])
+      const beginResize = (event, direction) => {
+        const dialog = settingsRef.current?.closest?.('[role="dialog"]')
+        if (!dialog) return
+        event.preventDefault()
+        event.stopPropagation()
+        const root = dialog.parentElement
+        const rootRect = root.getBoundingClientRect()
+        const rootStyle = window.getComputedStyle(root)
+        const padding = (name) => Number.parseFloat(rootStyle[name]) || 0
+        const bounds = {
+          left: rootRect.left + padding("paddingLeft"),
+          top: rootRect.top + padding("paddingTop"),
+          right: rootRect.right - padding("paddingRight"),
+          bottom: rootRect.bottom - padding("paddingBottom"),
+        }
+        const rect = dialog.getBoundingClientRect()
+        const start = { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+        Object.assign(dialog.style, {
+          position: "fixed",
+          left: `${rect.left}px`,
+          top: `${rect.top}px`,
+          width: `${rect.width}px`,
+          height: `${rect.height}px`,
+          maxWidth: "none",
+          maxHeight: "none",
+          margin: "0",
+        })
+        const handle = event.currentTarget
+        const pointerId = event.pointerId
+        const startX = event.clientX
+        const startY = event.clientY
+        resizeCleanupRef.current?.()
+        const body = document.body
+        const previousUserSelect = body.style.userSelect
+        const previousCursor = body.style.cursor
+        body.style.userSelect = "none"
+        body.style.cursor = window.getComputedStyle(handle).cursor
+        const finish = () => {
+          window.removeEventListener("pointermove", onMove)
+          window.removeEventListener("pointerup", finish)
+          window.removeEventListener("pointercancel", finish)
+          body.style.userSelect = previousUserSelect
+          body.style.cursor = previousCursor
+          try { handle.releasePointerCapture?.(pointerId) } catch {}
+          resizeCleanupRef.current = null
+        }
+        const onMove = (moveEvent) => {
+          const next = resizeDialogRect(start, direction, moveEvent.clientX - startX, moveEvent.clientY - startY, bounds)
+          dialog.style.left = `${next.left}px`
+          dialog.style.top = `${next.top}px`
+          dialog.style.width = `${next.width}px`
+          dialog.style.height = `${next.height}px`
+        }
+        resizeCleanupRef.current = finish
+        window.addEventListener("pointermove", onMove)
+        window.addEventListener("pointerup", finish)
+        window.addEventListener("pointercancel", finish)
+        try { handle.setPointerCapture?.(pointerId) } catch {}
+      }
       const labelOf = (field) => {
         const text = t(`limit_${field.key}`)
         return typeof text === "string" && text !== `limit_${field.key}` ? text : field.key
@@ -3668,12 +3780,13 @@ window.__ModuleLoader__.load({
         title: t("settingsTitle"),
         closeLabel: t("close"),
         className: "dsh-group-talk-l-modal",
+        contentClassName: "dsh-group-talk-l-settings-content",
         footer: h("div", { className: "dsh-group-talk-l-modal-footer" },
           h(Button, { variant: "ghost", size: "sm", onClick: onCleanup, disabled: Boolean(busy) }, t("cleanup")),
           h(Button, { variant: "ghost", size: "sm", onClick: onExport, disabled: Boolean(busy) }, t("exportChat")),
           h(Button, { variant: "primary", size: "sm", disabled: Boolean(saving), onClick: closeAndSave }, t("close"))),
       },
-        h("div", { className: "dsh-group-talk-l-settings" },
+        h("div", { className: "dsh-group-talk-l-settings", ref: settingsRef },
           h("div", { className: "dsh-group-talk-l-field-hint" }, t("settingsHint")),
           adjustable.length > 0
             ? h("div", { className: "dsh-group-talk-l-card dsh-group-talk-l-limits-card" },
@@ -3888,7 +4001,14 @@ window.__ModuleLoader__.load({
                   capabilities?.delegate ? t("settingsDelegationOn") : t("settingsDelegationOff")),
                 h("div", { className: "dsh-group-talk-l-field-hint" },
                   capabilities?.wake ? t("settingsWake") : t("settingsMailbox")))
-            : null))
+            : null),
+        h("div", { className: "dsh-group-talk-l-resize-layer", "aria-hidden": "true" },
+          RESIZE_DIRECTIONS.map((direction) => h("div", {
+            key: direction,
+            className: `dsh-group-talk-l-resize-handle dsh-group-talk-l-resize-${direction}`,
+            "data-resize": direction,
+            onPointerDown: (event) => beginResize(event, direction),
+          }))))
     }
 
     /** Four-option sensitivity picker. */
@@ -5414,6 +5534,10 @@ window.__ModuleLoader__.load({
       RelayModal,
       SettingsModal,
       AddMemberModal,
+      RESIZE_DIRECTIONS,
+      RESIZE_MIN_WIDTH,
+      RESIZE_MIN_HEIGHT,
+      resizeDialogRect,
       makeTranslator,
       effectiveLang,
       displayRole,

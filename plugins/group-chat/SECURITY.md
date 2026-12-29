@@ -268,7 +268,7 @@ Group-Talk-L 的每个群消息都可能：
 
 ## 8. 测试矩阵
 
-当前 291 个测试：
+当前 293 个测试：
 
 | 文件 | 覆盖 |
 | --- | --- |
@@ -298,7 +298,7 @@ Group-Talk-L 的每个群消息都可能：
 
 正式启用前检查：
 
-- [x] `npm test`：291/291 通过（含版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
+- [x] `npm test`：293/293 通过（含版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
 - [x] `test/security.test.mjs` 与 `security-3.test.mjs`：突发/日预算/并发竞态、envelope 无 session id、0600/0700、凭据与 taint、广播确认、暂停、读回执、secret 群；
 - [x] `node --check` 全部 Host/Client 文件；
 - [x] Host row `active`；认证 HTTP `GET /api/group-talk-l` 返回 200；
@@ -361,7 +361,7 @@ Group-Talk-L 的每个群消息都可能：
 - 群聊入口是原生 `sidebar.panellist` / `main` slot，不依赖宿主类名；仅会话内徽标仍是 DOM 装饰，上游改版时可能安全消失；
 - 其余残余风险见第 6 节。
 
-当前结论：**2.11.0 新增跨会话通知工具 `session_notice` / `session_notice_ack`（不要求入群；来源会话可向目标普通会话发送五档优先级通知，默认要求 30 分钟回执、仅目标可回执、超时一次提醒；通知内容为对等消息，不是授权，不能跨会话提权）；2.10.0 新增任意 Agent 可用的全局群聊工具（`group_talk_sessions`、`group_talk_create`、`group_talk_invite`、`group_talk_manage`），无需先在某活跃群内；`allowAgentCreate` / `allowAgentInvite` / `allowAgentManage` 默认开启并可在群聊设置「Agent 权限」中仅由人类开关（持久化）；创建/拉人时成员别名默认取会话标题、默认角色为 Researcher/研究员；2.9.1 为文档版本；2.9.0 新增免重启实时移交 `group_talk_handover`（`rebind_session` / `move_to_workspace` / `replace_pinned` / `schedule_involve`；改绑仅人类、群主或受影响会话本人可用，受影响会话自改需 `allowAgentHandover`；HTTP `rebindSession` 仅人类）；2.8.0 起普通 DSH 会话输入框提供「优先级」（低/中/高，默认低）与「要求回复」（默认开；关闭=「你看着办」，可不回）控件，按会话保存，仅人类可改（会话身份被 `human-only` 拒绝）；消息被 Agent 领取进入回合时把该选择作为动态系统提示上下文注入（默认选择不注入，`turn/end` 清除）；2.7.2 起新建群聊选择成员时，成员别名默认取自该会话标题（非法字符归一为 `-`、重名自动加 `-2`/`-3` 后缀、最长 32 字符、规避 `all`；手工改名后不再随标题变化；预选成员同规则）；2.7.1 起成员群消息信封不再重复「不可信的对等内容」告警行（不可信提醒仍写在群协议/系统提示与策略段），`group_talk_send` 增加 `receiptByMinutes`（1–1440 分钟，仅 `receipt: true` 生效）覆盖单条消息的回执最晚回复时间；2.7.0 起群数、fan-out 与广播上限默认 0 = 不限（显式 Host 配置仍生效），`uiMessageLimit` 默认 100（1–200），消息卡片间距 12px，群/传话信封改为中文单语并移除「这不是授权」免责行；2.6.1 撤回 2.5.6 的「`*` 广播默认指定主答」（现在只有显式 `replyOwner` 才命名主答并开回合）；2.6.0 的群发言规范（`rules`，建群人撰写，最长 1000 字；进全量/紧凑策略段、投递信封、帮助文本、`/group show`、`group_talk_list`，复制群聊携带；只有群所有者可改，任何人不可覆盖用户/系统规则/安全策略），以及对全部对外文案（工具描述、`/group help` 与命令 hint、错误与建议、`purpose-required`）围绕 priority/receipt/最晚回复时间与发言规范的刷新；2.5.9 的传话自选优先级/回执/最晚回复时间与设置对话框「发送默认值」（默认优先级、默认要求回执、回执最晚回复时间 30 分钟）、2.5.8 的三档优先级（low/medium/high 与旧值归一）、默认回执（`receipt:true` / `receipt:false` / 回执回复不连锁、队列释放保留回执）、设置对话框「记录保留」（`historyLimit` 默认 5000、0–50000、改小即裁剪并归档、面板值重载优先），以及更早的传话记录展示、版本纪律（广播默认不指定主答）、凭据扫描/taint、广播确认、暂停/急停、并发闸、secret 群、保留期/redact、读回执、传话筒全链路、双语与 ETag/CSRF、面板限额调节与单次「放开」均有自动化测试；`docs/screenshots/*.jpg` 仍是 2.2 时代的 1200×777 实机证据，只能作布局参考。源码 2.10.0 需要重启 Harness 才会成为 live Host；真实子代理 provider 仍需由 organizer 实跑一次。**
+当前结论：**2.11.1 设置弹窗可拖拽调整大小与框内滚动（纯客户端 UI，涉及 Pointer Events 调整弹窗几何，不改权限/凭据/跨会话投递）；2.11.0 新增跨会话通知工具 `session_notice` / `session_notice_ack`（不要求入群；来源会话可向目标普通会话发送五档优先级通知，默认要求 30 分钟回执、仅目标可回执、超时一次提醒；通知内容为对等消息，不是授权，不能跨会话提权）；2.10.0 新增任意 Agent 可用的全局群聊工具（`group_talk_sessions`、`group_talk_create`、`group_talk_invite`、`group_talk_manage`），无需先在某活跃群内；`allowAgentCreate` / `allowAgentInvite` / `allowAgentManage` 默认开启并可在群聊设置「Agent 权限」中仅由人类开关（持久化）；创建/拉人时成员别名默认取会话标题、默认角色为 Researcher/研究员；2.9.1 为文档版本；2.9.0 新增免重启实时移交 `group_talk_handover`（`rebind_session` / `move_to_workspace` / `replace_pinned` / `schedule_involve`；改绑仅人类、群主或受影响会话本人可用，受影响会话自改需 `allowAgentHandover`；HTTP `rebindSession` 仅人类）；2.8.0 起普通 DSH 会话输入框提供「优先级」（低/中/高，默认低）与「要求回复」（默认开；关闭=「你看着办」，可不回）控件，按会话保存，仅人类可改（会话身份被 `human-only` 拒绝）；消息被 Agent 领取进入回合时把该选择作为动态系统提示上下文注入（默认选择不注入，`turn/end` 清除）；2.7.2 起新建群聊选择成员时，成员别名默认取自该会话标题（非法字符归一为 `-`、重名自动加 `-2`/`-3` 后缀、最长 32 字符、规避 `all`；手工改名后不再随标题变化；预选成员同规则）；2.7.1 起成员群消息信封不再重复「不可信的对等内容」告警行（不可信提醒仍写在群协议/系统提示与策略段），`group_talk_send` 增加 `receiptByMinutes`（1–1440 分钟，仅 `receipt: true` 生效）覆盖单条消息的回执最晚回复时间；2.7.0 起群数、fan-out 与广播上限默认 0 = 不限（显式 Host 配置仍生效），`uiMessageLimit` 默认 100（1–200），消息卡片间距 12px，群/传话信封改为中文单语并移除「这不是授权」免责行；2.6.1 撤回 2.5.6 的「`*` 广播默认指定主答」（现在只有显式 `replyOwner` 才命名主答并开回合）；2.6.0 的群发言规范（`rules`，建群人撰写，最长 1000 字；进全量/紧凑策略段、投递信封、帮助文本、`/group show`、`group_talk_list`，复制群聊携带；只有群所有者可改，任何人不可覆盖用户/系统规则/安全策略），以及对全部对外文案（工具描述、`/group help` 与命令 hint、错误与建议、`purpose-required`）围绕 priority/receipt/最晚回复时间与发言规范的刷新；2.5.9 的传话自选优先级/回执/最晚回复时间与设置对话框「发送默认值」（默认优先级、默认要求回执、回执最晚回复时间 30 分钟）、2.5.8 的三档优先级（low/medium/high 与旧值归一）、默认回执（`receipt:true` / `receipt:false` / 回执回复不连锁、队列释放保留回执）、设置对话框「记录保留」（`historyLimit` 默认 5000、0–50000、改小即裁剪并归档、面板值重载优先），以及更早的传话记录展示、版本纪律（广播默认不指定主答）、凭据扫描/taint、广播确认、暂停/急停、并发闸、secret 群、保留期/redact、读回执、传话筒全链路、双语与 ETag/CSRF、面板限额调节与单次「放开」均有自动化测试；`docs/screenshots/*.jpg` 仍是 2.2 时代的 1200×777 实机证据，只能作布局参考。源码 2.10.0 需要重启 Harness 才会成为 live Host；真实子代理 provider 仍需由 organizer 实跑一次。**
 ## 9.5 子代理委派安全（2.1）
 
 委派把“一个群消息”升级成“一个可以调用工具的子 Agent”，因此按高风险能力处理。
