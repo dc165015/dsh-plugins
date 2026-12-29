@@ -1,3 +1,7 @@
+## 2.9.1
+
+- **文档版本**（用户 2026-12-29）：给 Agent 的详细使用指南 `docs/AGENT-GUIDE.md` 补上 2.8.0 普通 DSH 会话输入框「优先级 / 要求回复」控件说明（§12.1：按会话生效、仅人类可改、消息被领取时以「【会话消息设置】」动态上下文注入、最多 3 条、默认组合不注入、`turn/end` 清除、与群消息 `priority`/`receipt` 的区别）；版本速查补 2.9.1 / 2.8.0 行；README / README.en / SECURITY 的版本快照更新为 2.9.1。代码与测试未变：278/278。
+
 ## 2.9.0
 
 - **免重启的实时移交**（用户 2026-12-29）：新增模型工具 `group_talk_handover`（配置 `allowAgentHandover`，默认 true），含四个动作：`rebind_session`（成员旧会话→新会话：保留别名/席位，群主身份顺延，回合与主答的 sessionId 改绑，未结回执迁移到新会话；人类操作者/群主/受影响会话本人可调用，受影响会话自改需开启 `allowAgentHandover`；校验同一会话、human 席位、重复成员、目标会话可见）、`move_to_workspace`（本会话移入目标工作区，可指定排在某会话之前；与当前工作区相同则做同区重排）、`replace_pinned`（用本会话替换固定会话里的另一个会话）、`schedule_involve`（把本会话加入定时任务的 involved 列表，公开接口只增不减）；HTTP 新增人类专用 `rebindSession`。
