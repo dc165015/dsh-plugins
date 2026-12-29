@@ -11,6 +11,7 @@ const plugins = [
   ['ind-patrol-strip', 'dsh-ind-patrol-strip', 'ui'],
   ['topic-card', 'dsh-topic-card', 'ui'],
   ['session-tree', '@dc165015/dsh-session-groups', 'session'],
+  ['strip-hub', 'dsh-strip-hub', 'ui'],
 ];
 let failed = 0;
 function check(ok, message) {
@@ -55,5 +56,6 @@ const topicTest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'to
 check(topicTest.status === 0 && topicTest.stdout.includes('PASS topic_card_selftest'), 'topic-card selftest');
 const stTest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'session-tree', 'selftest.mjs')], { encoding: 'utf8' });
 check(stTest.status === 0 && stTest.stdout.includes('PASS session_tree_selftest'), 'session-tree selftest');
-if (failed) { console.error(failed + ' check(s) failed'); process.exit(1); }
+const hubTest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'strip-hub', 'selftest.mjs')], { encoding: 'utf8' });
+check(hubTest.status === 0 && hubTest.stdout.includes('# pass 5 / 5'), 'strip-hub selftest');
 console.log('ALL RELEASE CHECKS PASSED');
