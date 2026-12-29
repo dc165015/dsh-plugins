@@ -31,7 +31,8 @@ window.__ModuleLoader__.load({
     const COPY_SHORTCUT_ID = "session-tree.copySessionId";
     const COPY_HINT_ATTR = "data-dsh-st-menu-shortcut";
     const COPY_BOUND_ATTR = "data-dsh-st-shortcut-bound";
-    const HOST_SAVE_DELAY = 250;
+    const HOST_POLL_INTERVAL = 2500;
+    const HOST_MIGRATED_KEY = "dsh-session-tree.host-migrated.v1";
     const GROUP_MIME = "application/x-dsh-session-tree-group";
     const UNGROUPED = "__ungrouped__";
     const INDENT_BASE = 12;
@@ -174,10 +175,56 @@ window.__ModuleLoader__.load({
         clearGroupsTitle: "清空分组",
         clearGroupsMessage: "将清空「{name}」的全部分组（当前 {groups} 个），会话本身不会被删除。",
         groupsCleared: "分组已清空",
-        saveFailed: "分组数据保存失败，已保留在浏览器本地存储",
-        externalUpdate: "已同步另一个窗口的分组更新",
-        hostUnavailable: "宿主持久化不可用，分组仅保存在浏览器 localStorage",
+        saveFailed: "分组数据保存失败，未写入任何更改",
+        externalUpdate: "已同步来自其他窗口或 Agent 的分组更新",
+        hostUnavailable: "宿主持久化不可用，分组当前为只读",
+        readOnly: "宿主未连接，分组当前为只读",
         copySessionIdLabel: "复制 Session ID",
+        renameSession: "重命名会话",
+        archiveSession: "归档会话",
+        unarchiveSession: "取消归档",
+        sessionActionUnavailable: "会话操作暂不可用",
+        sessionActionFailed: "会话操作失败：{message}",
+        titleTooLong: "会话标题超过 120 字节上限",
+        batchSpecInvalid: "批量改名参数无效",
+        sessionNotFound: "会话不存在或已不在当前工作区",
+        batchRenameSessions: "批量重命名会话",
+        batchRenameTitle: "批量重命名组内会话",
+        batchModeAffix: "前后缀",
+        batchModeSequence: "编号序列",
+        batchPrefix: "前缀",
+        batchSuffix: "后缀",
+        batchStart: "起始编号",
+        batchDigits: "编号位数（1–6）",
+        batchRecursive: "包含子分组",
+        batchIncludeArchived: "包含已归档会话",
+        batchPreviewEmpty: "请填写要添加的前缀或后缀",
+        batchPreviewBusy: "正在生成预览…",
+        batchPreviewCount: "将改名 {changes} 条（共 {total} 条，跳过 {skipped} 条）",
+        batchPreviewErrors: "有 {errors} 条标题无效，请调整后再应用",
+        batchPreviewError: "预览失败：{message}",
+        batchApply: "应用改名",
+        batchApplying: "正在改名…",
+        batchApplyFailed: "批量改名失败：{message}",
+        batchRenamed: "已重命名 {n} 个会话",
+        batchPartial: "已改名 {done} 条，失败 {failed} 条",
+        archiveGroupSessions: "归档组内会话",
+        unarchiveGroupSessions: "取消归档组内会话",
+        batchArchiveConfirmTitle: "归档组内会话",
+        batchArchiveConfirmMessage: "将归档 {n} 个会话（{name}）。归档保留记录，可随时取消归档。",
+        batchArchiveActiveTitle: "归档运行中的会话",
+        batchArchiveActiveMessage: "以下 {n} 个会话仍有活动，归档将停止它们：{list}。是否继续？",
+        batchArchiveConfirm: "归档",
+        batchArchiveDone: "已归档 {n} 个会话",
+        batchArchivePartial: "已归档 {done} 个，失败 {failed} 个",
+        batchUnarchiveConfirmTitle: "取消归档组内会话",
+        batchUnarchiveConfirmMessage: "将从「{name}」恢复 {n} 个已归档会话。",
+        batchUnarchiveDone: "已取消归档 {n} 个会话",
+        batchUnarchivePartial: "已恢复 {done} 个，失败 {failed} 个",
+        batchArchiveNothing: "组内没有可归档的会话",
+        batchUnarchiveNothing: "组内没有已归档的会话",
+        batchArchiveFailed: "批量归档失败：{message}",
+        batchUnarchiveFailed: "批量取消归档失败：{message}",
         sessionIdCopied: "Session ID 已复制",
         sessionIdCopyFailed: "复制失败，请重试",
         groupRenamed: "分组已重命名",
@@ -300,10 +347,56 @@ window.__ModuleLoader__.load({
         clearGroupsTitle: "Clear groups",
         clearGroupsMessage: "This clears every group in “{name}” (currently {groups}). No session is deleted.",
         groupsCleared: "Groups cleared",
-        saveFailed: "Could not save group data; it is still kept in browser storage",
-        externalUpdate: "Synced group changes from another window",
-        hostUnavailable: "Host storage is unavailable; groups are kept in browser storage only",
+        saveFailed: "Could not save group data; no changes were written",
+        externalUpdate: "Synced group changes from another window or Agent",
+        hostUnavailable: "Host storage is unavailable; groups are read-only",
+        readOnly: "Host is not connected; groups are read-only",
         copySessionIdLabel: "Copy Session ID",
+        renameSession: "Rename session",
+        archiveSession: "Archive session",
+        unarchiveSession: "Unarchive",
+        sessionActionUnavailable: "Session actions are unavailable",
+        sessionActionFailed: "Session action failed: {message}",
+        titleTooLong: "Session title exceeds 120 UTF-8 bytes",
+        batchSpecInvalid: "Invalid batch rename options",
+        sessionNotFound: "Session not found or no longer in this workspace",
+        batchRenameSessions: "Batch rename sessions",
+        batchRenameTitle: "Batch rename sessions in group",
+        batchModeAffix: "Prefix / suffix",
+        batchModeSequence: "Number sequence",
+        batchPrefix: "Prefix",
+        batchSuffix: "Suffix",
+        batchStart: "Start number",
+        batchDigits: "Digits (1–6)",
+        batchRecursive: "Include subgroups",
+        batchIncludeArchived: "Include archived sessions",
+        batchPreviewEmpty: "Enter a prefix or suffix first",
+        batchPreviewBusy: "Building preview…",
+        batchPreviewCount: "Will rename {changes} (total {total}, skipped {skipped})",
+        batchPreviewErrors: "{errors} titles are invalid; fix them before applying",
+        batchPreviewError: "Preview failed: {message}",
+        batchApply: "Apply rename",
+        batchApplying: "Renaming…",
+        batchApplyFailed: "Batch rename failed: {message}",
+        batchRenamed: "Renamed {n} sessions",
+        batchPartial: "Renamed {done}, failed {failed}",
+        archiveGroupSessions: "Archive sessions in group",
+        unarchiveGroupSessions: "Unarchive sessions in group",
+        batchArchiveConfirmTitle: "Archive sessions in group",
+        batchArchiveConfirmMessage: "Archive {n} sessions ({name}). Their history is kept and they can be unarchived later.",
+        batchArchiveActiveTitle: "Archive sessions with active work",
+        batchArchiveActiveMessage: "{n} sessions still have active work; archiving will stop them: {list}. Continue?",
+        batchArchiveConfirm: "Archive",
+        batchArchiveDone: "Archived {n} sessions",
+        batchArchivePartial: "Archived {done}, failed {failed}",
+        batchUnarchiveConfirmTitle: "Unarchive sessions in group",
+        batchUnarchiveConfirmMessage: "Restore {n} archived sessions under \"{name}\".",
+        batchUnarchiveDone: "Unarchived {n} sessions",
+        batchUnarchivePartial: "Restored {done}, failed {failed}",
+        batchArchiveNothing: "No sessions in this group can be archived",
+        batchUnarchiveNothing: "No archived sessions in this group",
+        batchArchiveFailed: "Batch archive failed: {message}",
+        batchUnarchiveFailed: "Batch unarchive failed: {message}",
         sessionIdCopied: "Session ID copied",
         sessionIdCopyFailed: "Copy failed. Try again.",
         groupRenamed: "Group renamed",
@@ -485,6 +578,14 @@ body[data-ds-dark-theme] .dsh-st-insert-after { box-shadow: inset 0 -2px 0 0 var
 }
 .dsh-st-dialog-field:focus { border-color: var(--dsw-alias-state-business-primary, #2563eb); }
 .dsh-st-dialog-error { min-height: 18px; margin-top: 6px; color: var(--dsw-alias-state-error-primary, #dc2626); font-size: 12px; }
+/* Lifecycle / batch dialogs */
+.dsh-st-form-grid { display: grid; gap: 8px; margin-bottom: 6px; }
+.dsh-st-form-row { display: flex; gap: 8px; }
+.dsh-st-form-row > label { flex: 1 1 0; min-width: 0; }
+.dsh-st-check-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--dsw-alias-label-secondary, #5f6368); font-size: 12px; }
+.dsh-st-check-row input { margin: 0; }
+.dsh-st-dialog-field[hidden], .dsh-st-form-row[hidden] { display: none; }
+.dsh-st-batch-preview { max-height: 150px; overflow: auto; }
 .dsh-st-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .dsh-st-modes { display: flex; gap: 6px; margin: 0 0 12px; }
 .dsh-st-mode {
@@ -669,14 +770,13 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
     let dialogEls = [];
     let hostRpc = null;
     let hostMode = false;
-    let hostSaveTimer = null;
-    let hostSaving = false;
-    let hostSaveQueued = false;
-    let hostSaveWarned = false;
     let hostLoaded = false;
     let hostRevision = 0;
-    let dirty = false;
     let hostUnavailableWarned = false;
+    let hostPollTimer = null;
+    let hostPolling = false;
+    let hostWakeHandler = null;
+    let rpcChain = Promise.resolve();
     let hydrateRetryTimer = null;
     let hydrateGeneration = 0;
     let hydrateRetryDelays = [1000, 4000, 16000];
@@ -787,31 +887,17 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       }
     }
 
-    function saveState(force) {
-      // Drop workspace entries this plugin created and never used (creating a
-      // group and cancelling used to leave an empty workspace behind).
-      pruneEmptyWorkspaces();
-      // Another window may be ahead of this one; never overwrite a newer
-      // revision with stale in-memory groups. Import/reset pass `true`
-      // because replacing everything is the explicit intent.
-      const stored = loadState();
-      const storedRevision = Number.isFinite(stored.revision) ? stored.revision : 0;
-      const localRevision = Number.isFinite(state.revision) ? state.revision : 0;
-      if (!force && storedRevision > localRevision) {
-        state = stored;
-        pruneEmptyWorkspaces();
-        // A snapshot written by another window is a new lineage: mixing it
-        // into this window's history would undo into a foreign tree.
-        clearHistory();
-        scheduleApply();
-        toast(t("externalUpdate"));
-        return;
-      }
-      dirty = true;
-      const base = Math.max(localRevision, hostRevision, storedRevision);
-      state.revision = base + 1;
+    function adoptAuthoritative(rawState, revision) {
+      state = sanitizeState(rawState || emptyState());
+      const nextRevision = Number.isFinite(revision)
+        ? revision
+        : Number.isFinite(state.revision)
+          ? state.revision
+          : 0;
+      state.revision = nextRevision;
+      hostRevision = nextRevision;
       writeLocalCache();
-      if (hostMode) scheduleHostSave();
+      scheduleApply();
     }
 
     function hasGroupData(value) {
@@ -823,125 +909,234 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       );
     }
 
-    function scheduleHostSave() {
-      if (!hostRpc) return;
-      if (hostSaveTimer !== null) clearTimeout(hostSaveTimer);
-      hostSaveTimer = setTimeout(() => {
-        hostSaveTimer = null;
-        void flushHostSave();
-      }, HOST_SAVE_DELAY);
+    function readMigrated() {
+      try {
+        return localStorage.getItem(HOST_MIGRATED_KEY) === "1";
+      } catch {
+        return false;
+      }
     }
 
-    async function flushHostSave() {
-      if (!hostRpc) return;
-      if (hostSaving) {
-        hostSaveQueued = true;
-        return;
-      }
-      hostSaving = true;
-      let retried = false;
+    function markMigrated() {
       try {
-        for (;;) {
-          const snapshot = state;
-          const snapshotRevision = Number.isFinite(snapshot.revision) ? snapshot.revision : 0;
-          // Send the revision this edit was based on. Hosts that do not know
-          // `expectedRevision` ignore it; current hosts use it as a CAS guard
-          // so a second window cannot overwrite a newer file.
-          const result = await hostRpc.call(HOST_CHANNEL, "save", {
-            state: snapshot,
-            expectedRevision: hostRevision,
-          });
-          if (result && result.ok === true) {
-            hostRevision = Math.max(hostRevision, snapshotRevision);
-            hostSaveWarned = false;
-            return;
-          }
-          const code = result && result.error ? result.error.code : undefined;
-          if (code === "session-tree/stale-revision" && !retried) {
-            retried = true;
-            const remote = await loadHostState();
-            const remoteRevision = remote && Number.isFinite(remote.revision) ? remote.revision : 0;
-            const localRevision = Number.isFinite(state.revision) ? state.revision : 0;
-            hostRevision = Math.max(hostRevision, remoteRevision);
-            if (remote && remoteRevision >= localRevision) {
-              // The other window's edit is at least as new as ours: take it.
-              state = sanitizeState(remote);
-              clearHistory();
-              writeLocalCache();
-              scheduleApply();
-              toast(t("externalUpdate"));
-              return;
-            }
-            // We have newer edits: retry once against the revision just read.
-            continue;
-          }
-          throw new Error(
-            result && result.error && result.error.message ? result.error.message : "save failed",
-          );
-        }
-      } catch (error) {
-        console.warn("[" + MARK + "] could not save groups to disk", error);
-        if (!hostSaveWarned) {
-          hostSaveWarned = true;
-          toast(t("saveFailed"));
-        }
-      } finally {
-        hostSaving = false;
-        if (hostSaveQueued) {
-          hostSaveQueued = false;
-          scheduleHostSave();
-        }
+        localStorage.setItem(HOST_MIGRATED_KEY, "1");
+      } catch {
+        /* the marker is an optimisation only */
       }
+    }
+
+    /**
+     * All Host RPCs (commands, loads, polls) go through one promise chain so a
+     * command always sees the revision returned by the previous call.
+     */
+    function enqueueHost(task) {
+      const next = rpcChain.then(task, task);
+      rpcChain = next.then(
+        () => undefined,
+        () => undefined,
+      );
+      return next;
+    }
+
+    function rpcError(result, fallback) {
+      const error = new Error(
+        result && result.error && result.error.message ? result.error.message : fallback,
+      );
+      if (result && result.error && result.error.code) error.code = result.error.code;
+      return error;
+    }
+
+    async function directLoadHost() {
+      if (!hostRpc) throw rpcError(null, "host connection is unavailable");
+      const result = await hostRpc.call(HOST_CHANNEL, "load", {});
+      if (!result || result.ok !== true) throw rpcError(result, "load failed");
+      return result.value && typeof result.value === "object" ? result.value : {};
     }
 
     async function loadHostState() {
-      if (!hostRpc) throw new Error("host connection is unavailable");
-      const result = await hostRpc.call(HOST_CHANNEL, "load", {});
-      if (!result || result.ok !== true) {
-        throw new Error(result && result.error && result.error.message ? result.error.message : "load failed");
+      return enqueueHost(() => directLoadHost());
+    }
+
+    function isHostOfflineCode(code) {
+      return (
+        code === "session-tree/host_unavailable" ||
+        code === "session-tree/service_unavailable" ||
+        code === "session-tree/storage_corrupt" ||
+        code === "session-tree/storage_unavailable"
+      );
+    }
+
+    function remoteRevisionOf(value) {
+      if (value && Number.isFinite(value.revision)) return value.revision;
+      if (value && value.state && Number.isFinite(value.state.revision)) return value.state.revision;
+      return 0;
+    }
+
+    function reportCommandFailure(error, options) {
+      const code = error && error.code;
+      if (code === "session-tree/stale_revision" || code === "session-tree/stale-revision") return "stale";
+      if (isHostOfflineCode(code)) {
+        hostMode = false;
+        hostLoaded = false;
+        toast(t("hostUnavailable"));
+        return "offline";
       }
-      return result.value && result.value.state ? result.value.state : null;
+      console.warn("[" + MARK + "] host command failed", error);
+      if (!(options && options.silent)) toast(t("saveFailed"));
+      return "error";
+    }
+
+    /**
+     * Submit one UI mutation to the Host. The Host is the only writer: this
+     * function never edits local state before the Host has committed it.
+     */
+    async function sendUiCommand(command, args, options) {
+      if (!hostRpc || !hostMode) {
+        const error = new Error("host is not connected; groups are read-only");
+        error.code = "session-tree/host_unavailable";
+        if (!(options && options.silent) && hostLoaded === false && !hostUnavailableWarned) {
+          toast(t("readOnly"));
+        } else if (!(options && options.silent)) {
+          toast(t("hostUnavailable"));
+        }
+        throw error;
+      }
+      return enqueueHost(async () => {
+        let result;
+        try {
+          result = await hostRpc.call(HOST_CHANNEL, "command", {
+            command,
+            args: args || {},
+            expectedRevision: hostRevision,
+          });
+        } catch (error) {
+          hostMode = false;
+          hostLoaded = false;
+          toast(t("hostUnavailable"));
+          throw error;
+        }
+        if (!result || result.ok !== true) {
+          const error = rpcError(result, "command failed");
+          const code = error.code;
+          if (code === "session-tree/stale_revision" || code === "session-tree/stale-revision") {
+            // Another window or an Agent committed first. Take the Host state
+            // as authoritative, drop this window's undo lineage and tell the
+            // user instead of overwriting the newer tree.
+            try {
+              const value = await directLoadHost();
+              adoptAuthoritative(value.state || emptyState(), remoteRevisionOf(value));
+              clearHistory();
+              scheduleApply();
+              toast(t("externalUpdate"));
+            } catch (loadError) {
+              hostMode = false;
+              hostLoaded = false;
+              toast(t("hostUnavailable"));
+            }
+          } else {
+            reportCommandFailure(error, options);
+          }
+          throw error;
+        }
+        const value = result.value && typeof result.value === "object" ? result.value : {};
+        adoptAuthoritative(value.state || emptyState(), remoteRevisionOf(value));
+        return value;
+      });
+    }
+
+    /**
+     * Poll the Host revision while the page is visible. A different revision
+     * means another window or an Agent changed the tree: adopt it, drop local
+     * undo history and repaint without a full page reload.
+     */
+    async function pollHostState(notify) {
+      if (disposed || !hostRpc || !hostMode || hostPolling) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      hostPolling = true;
+      try {
+        const value = await loadHostState();
+        if (disposed || !hostMode) return;
+        const remoteRevision = remoteRevisionOf(value);
+        if (remoteRevision > hostRevision || (remoteRevision === hostRevision && value.changed === true)) {
+          const before = workspacesSignature();
+          const previousRevision = hostRevision;
+          adoptAuthoritative(value.state || emptyState(), remoteRevision);
+          clearHistory();
+          if (notify && (remoteRevision !== previousRevision || before !== workspacesSignature())) {
+            toast(t("externalUpdate"));
+          }
+        }
+      } catch (error) {
+        console.warn("[" + MARK + "] host poll failed", error);
+      } finally {
+        hostPolling = false;
+      }
+    }
+
+    function startHostPolling() {
+      if (typeof window === "undefined" || typeof document === "undefined") return;
+      if (hostPollTimer === null) {
+        hostPollTimer = window.setInterval(() => {
+          if (!disposed && hostMode) void pollHostState(true);
+        }, HOST_POLL_INTERVAL);
+      }
+      if (hostWakeHandler === null) {
+        hostWakeHandler = () => {
+          if (!disposed && hostMode && document.visibilityState !== "hidden") void pollHostState(true);
+        };
+        document.addEventListener("visibilitychange", hostWakeHandler);
+        window.addEventListener("focus", hostWakeHandler);
+      }
     }
 
     async function hydrateFromHost(rpc, attempt = 0) {
       hostRpc = rpc;
       const generation = ++hydrateGeneration;
       try {
-        const result = await rpc.call(HOST_CHANNEL, "load", {});
-        if (generation !== hydrateGeneration) return;
-        if (!result || result.ok !== true) {
-          throw new Error(result && result.error && result.error.message ? result.error.message : "load failed");
-        }
+        const value = await loadHostState();
+        if (generation !== hydrateGeneration || disposed) return;
         hostMode = true;
         hostLoaded = true;
         hostUnavailableWarned = false;
-        const remote = result.value && result.value.state;
-        const localRevision = Number.isFinite(state.revision) ? state.revision : 0;
-        const remoteRevision = remote && Number.isFinite(remote.revision) ? remote.revision : 0;
+        const remote = value.state;
+        const remoteRevision = remoteRevisionOf(value);
         hostRevision = remoteRevision;
-
-        if (dirty || localRevision > remoteRevision) {
-          // The browser has edits the file has not seen (including a reset to
-          // an empty tree); push them instead of adopting the older file.
-          scheduleHostSave();
-        } else if (hasGroupData(remote)) {
-          state = sanitizeState(remote);
+        const localRevision = Number.isFinite(state.revision) ? state.revision : 0;
+        const mustMigrate =
+          !readMigrated() &&
+          hasGroupData(state) &&
+          (localRevision > remoteRevision || !hasGroupData(remote));
+        if (mustMigrate) {
+          // First run after upgrading from the browser-only writer: move the
+          // legacy localStorage tree to the Host with one explicit import.
+          const mode = hasGroupData(remote) ? "merge" : "replace";
+          const payload = { mode, state: sanitizeState(state) };
+          const result = await enqueueHost(() =>
+            rpc.call(HOST_CHANNEL, "command", {
+              command: "state.import",
+              args: payload,
+              expectedRevision: remoteRevision,
+            }),
+          );
+          if (generation !== hydrateGeneration || disposed) return;
+          if (!result || result.ok !== true) throw rpcError(result, "local migration failed");
+          const migrated = result.value || {};
+          adoptAuthoritative(migrated.state || emptyState(), remoteRevisionOf(migrated));
+          markMigrated();
           clearHistory();
-          writeLocalCache();
           scheduleApply();
-        } else if (hasGroupData(state)) {
-          // First run after upgrading: move the browser's tree onto disk.
-          scheduleHostSave();
+        } else {
+          adoptAuthoritative(remote || emptyState(), remoteRevision);
+          markMigrated();
+          clearHistory();
         }
+        startHostPolling();
       } catch (error) {
-        if (generation !== hydrateGeneration) return;
+        if (generation !== hydrateGeneration || disposed) return;
         hostMode = false;
         hostLoaded = false;
-        console.warn("[" + MARK + "] host storage unavailable, staying on localStorage", error);
+        console.warn("[" + MARK + "] host storage unavailable; groups are read-only until it reconnects", error);
         if (attempt < hydrateRetryDelays.length) {
-          // The route can be briefly unavailable while the host plugin or the
-          // web server is still starting: retry with backoff instead of
-          // staying on localStorage until the next full reload.
           const wait = hydrateRetryDelays[attempt];
           if (hydrateRetryTimer !== null) clearTimeout(hydrateRetryTimer);
           const scheduledGeneration = generation;
@@ -1089,20 +1284,20 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       return { added, updated, changes, merged: mergeStates(base, source) };
     }
 
-    function clearWorkspaceGroups(wsId) {
+    async function clearWorkspaceGroups(wsId) {
       const ws = getWorkspace(wsId, false);
       if (!ws) return;
-      withHistory("clearGroups", () => {
-        ws.groups = [];
-        ws.assignments = {};
-        ws.sessionOrder = {};
-        ws.ungroupedCollapsed = false;
-        expandedAttempted.delete(wsId);
-        expandAttempts.delete(wsId);
-        saveState();
-        scheduleApply();
-        toast(t("groupsCleared"));
-      });
+      try {
+        await withHistoryAsync("clearGroups", async () => {
+          await sendUiCommand("workspace.clear", { workspaceId: wsId });
+          expandedAttempted.delete(wsId);
+          expandAttempts.delete(wsId);
+          scheduleApply();
+          toast(t("groupsCleared"));
+        });
+      } catch {
+        /* Host failure keeps the tree unchanged and already reported it */
+      }
     }
 
     function confirmClearGroups(wsId, displayTitle) {
@@ -1423,28 +1618,22 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       historyFuture = [];
     }
 
-    /**
-     * Run one user action as a single history unit. A pending "new group" unit
-     * (opened by createGroup and closed by commitRename/cancelRename) is closed
-     * first so an unrelated action never merges into it.
-     */
-    function withHistory(label, fn) {
+    /** Run one user action as a single history unit after its Host command succeeds. */
+    async function withHistoryAsync(label, fn) {
       if (replaying) return fn();
       if (txn) {
         if (txn.label !== PENDING_RENAME_LABEL) return fn();
         finishHistoryTxn();
       }
       openHistoryTxn(label);
-      let result;
       try {
-        result = fn();
+        return await fn();
       } finally {
-        finishHistoryTxn();
+        if (txn && txn.label === label) finishHistoryTxn();
       }
-      return result;
     }
 
-    function applyHistorySnapshot(snapshotJson) {
+    async function applyHistorySnapshot(snapshotJson) {
       let workspaces = {};
       try {
         const parsed = JSON.parse(snapshotJson);
@@ -1452,52 +1641,52 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       } catch {
         workspaces = {};
       }
-      replaying = true;
-      try {
-        state = {
-          version: 1,
-          revision: Number.isFinite(state.revision) ? state.revision : 0,
-          workspaces,
-        };
-        // A forced save treats the restored tree as the explicit intent: no
-        // stale-adoption branch, and the revision keeps moving forward.
-        saveState(true);
-      } finally {
-        replaying = false;
-      }
+      txn = null;
+      await sendUiCommand("state.restore", { state: { version: 1, revision: 0, workspaces } }, { silent: true });
       txn = null;
       scheduleApply();
     }
 
-    function undo() {
+    async function undo() {
       if (!historyPast.length) {
         toast(t("nothingToUndo"));
         return false;
       }
-      const entry = historyPast.pop();
+      const stack = historyPast;
+      const entry = stack.pop();
+      try {
+        await applyHistorySnapshot(entry.before);
+      } catch {
+        if (historyPast === stack) stack.push(entry);
+        return false;
+      }
       historyFuture.push(entry);
-      applyHistorySnapshot(entry.before);
       toast(t("undoneAction", { action: t(entry.label) }));
       return true;
     }
 
-    function redo() {
+    async function redo() {
       if (!historyFuture.length) {
         toast(t("nothingToRedo"));
         return false;
       }
-      const entry = historyFuture.pop();
+      const stack = historyFuture;
+      const entry = stack.pop();
+      try {
+        await applyHistorySnapshot(entry.after);
+      } catch {
+        if (historyFuture === stack) stack.push(entry);
+        return false;
+      }
       historyPast.push(entry);
-      applyHistorySnapshot(entry.after);
       toast(t("redoneAction", { action: t(entry.label) }));
       return true;
     }
 
-    /** Clear every group and persist (also reachable from the Console API). */
-    function resetAllGroups() {
-      withHistory("reset", () => {
-        state = emptyState();
-        saveState(true);
+    /** Clear every group through the Host (also reachable from the Console API). */
+    async function resetAllGroups() {
+      await withHistoryAsync("reset", async () => {
+        await sendUiCommand("state.restore", { state: emptyState() });
         scheduleApply();
       });
     }
@@ -1531,12 +1720,15 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       const wantsUndo = key === "z" && event.shiftKey !== true;
       const wantsRedo = (key === "z" && event.shiftKey === true) || key === "y";
       if (!wantsUndo && !wantsRedo) return false;
-      const handled = wantsUndo ? undo() : redo();
-      if (handled) {
-        if (typeof event.preventDefault === "function") event.preventDefault();
-        if (typeof event.stopPropagation === "function") event.stopPropagation();
+      const handled = wantsUndo ? canUndo() : canRedo();
+      if (!handled) {
+        void (wantsUndo ? undo() : redo());
+        return false;
       }
-      return handled;
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      if (typeof event.stopPropagation === "function") event.stopPropagation();
+      void (wantsUndo ? undo() : redo());
+      return true;
     }
 
     function installHistoryShortcuts() {
@@ -2470,25 +2662,26 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
      * renumber the whole bucket 0..n-1 (R2, relies on the B1 full-membership
      * ordering so hidden sessions never keep stale duplicates).
      */
-    function reorderSessionTo(wsId, sourceId, targetId, after) {
+    async function reorderSessionTo(wsId, sourceId, targetId, after) {
       const ws = getWorkspace(wsId, false);
       if (!ws || sourceId === targetId) return false;
       const groupId = groupIdOf(ws, targetId) ?? UNGROUPED;
-      return withHistory("orderSessions", () => {
-        const members = orderedGroupMembers(wsId, groupId).filter((id) => id !== sourceId);
-        let index = members.indexOf(targetId);
-        if (index < 0) return false;
-        if (after) index += 1;
-        members.splice(index, 0, sourceId);
-        ws.sessionOrder = ws.sessionOrder || {};
-        members.forEach((id, position) => {
-          ws.sessionOrder[id] = position;
+      try {
+        return await withHistoryAsync("orderSessions", async () => {
+          const value = await sendUiCommand("session.order", {
+            workspaceId: wsId,
+            sessionId: sourceId,
+            groupId: groupId === UNGROUPED ? null : groupId,
+            position: (after ? "after:" : "before:") + targetId,
+          });
+          scheduleApply();
+          if (value.changed === false) return false;
+          toast(t("sessionOrderChanged"));
+          return true;
         });
-        saveState();
-        scheduleApply();
-        toast(t("sessionOrderChanged"));
-        return true;
-      });
+      } catch {
+        return false;
+      }
     }
 
     function renderRenameInput(header, nameEl, draft) {
@@ -2724,36 +2917,43 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
     // Group mutations
     // ---------------------------------------------------------------------
 
-    function createGroup(wsId, parentId, options) {
+    async function createGroup(wsId, parentId, options) {
       const opts = options || {};
-      const ws = getWorkspace(wsId, true);
-      if (!ws) return;
+      const existing = getWorkspace(wsId, false);
+      if (!existing) {
+        if (!hostMode) {
+          try {
+            await sendUiCommand("group.create", { workspaceId: wsId });
+          } catch {
+            /* reported */
+          }
+          return;
+        }
+      }
       // A new group and its rename commit form one undo unit; commitRename or
       // cancelRename closes it.
       openHistoryTxn(PENDING_RENAME_LABEL);
       ensureWorkspaceExpanded(wsId);
-      let parent = parentId ? findGroup(ws, parentId) : undefined;
-      if (parentId && !parent) parentId = null;
-      const name = uniqueGroupName(ws, parentId ?? null, t("groupDefault"));
-      const group = {
-        id: uid("g"),
-        name,
-        parentId: parentId ?? null,
-        order: nextOrder(ws, parentId ?? null),
-        collapsed: false,
-      };
-      ws.groups.push(group);
-      if (parent) parent.collapsed = false;
-      if (opts.assignSessionId) {
-        ws.assignments[opts.assignSessionId] = group.id;
-        ws.sessionOrder = ws.sessionOrder || {};
-        ws.sessionOrder[opts.assignSessionId] = nextSessionOrder(ws, group.id);
+      const resolvedParent = parentId && existing && findGroup(existing, parentId) ? parentId : null;
+      try {
+        const value = await sendUiCommand("group.create", {
+          workspaceId: wsId,
+          parentId: resolvedParent,
+          assignSessionId: opts.assignSessionId,
+        });
+        const group = value.result && value.result.group;
+        if (!group) {
+          finishHistoryTxn();
+          return;
+        }
+        editing = { wsId, groupId: group.id, draft: group.name, isNew: true };
+        scheduleApply();
+        if (!opts.silent) maybeExpandAll(wsId);
+        return group;
+      } catch {
+        finishHistoryTxn();
+        return undefined;
       }
-      saveState();
-      editing = { wsId, groupId: group.id, draft: name, isNew: true };
-      scheduleApply();
-      if (!opts.silent) maybeExpandAll(wsId);
-      return group;
     }
 
     async function createSession(wsId, groupId) {
@@ -2769,28 +2969,17 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
 
         // R3: "new session in the ungrouped bucket" must stay ungrouped.
         if (groupId && groupId !== UNGROUPED) {
-          const ws = getWorkspace(wsId, true);
+          const ws = getWorkspace(wsId, false);
           const group = findGroup(ws, groupId);
           if (ws && group) {
-            withHistory("newSession", () => {
-              const previous = ws.assignments[sessionId];
-              if (previous !== groupId) {
-                normalizeGroupOrder(wsId, groupId);
-                ws.assignments[sessionId] = groupId;
-                ws.sessionOrder = ws.sessionOrder || {};
-                ws.sessionOrder[sessionId] = nextSessionOrder(ws, groupId);
-              }
-              group.collapsed = false;
-              let parentId = group.parentId;
-              while (parentId) {
-                const parent = findGroup(ws, parentId);
-                if (!parent) break;
-                parent.collapsed = false;
-                parentId = parent.parentId;
-              }
-              saveState();
-              scheduleApply();
-            });
+            try {
+              await withHistoryAsync("newSession", async () => {
+                await sendUiCommand("session.assign", { workspaceId: wsId, sessionId, groupId });
+                scheduleApply();
+              });
+            } catch {
+              /* the session exists; grouping failed and was reported */
+            }
           }
         }
 
@@ -2812,7 +3001,7 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       scheduleApply();
     }
 
-    function commitRename() {
+    async function commitRename() {
       if (!editing) return;
       const draft = editing;
       editing = null;
@@ -2820,92 +3009,92 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       const group = findGroup(ws, draft.groupId);
       if (!group) {
         finishHistoryTxn();
+        scheduleApply();
         return;
       }
       const name = String(draft.draft || "").trim();
       if (!name) {
         toast(t("nameRequired"));
-        if (draft.isNew) removeGroupSilent(draft.wsId, draft.groupId);
+        if (draft.isNew) {
+          try {
+            await removeGroupSilent(draft.wsId, draft.groupId);
+          } catch {
+            /* reported */
+          }
+        }
         scheduleApply();
         finishHistoryTxn();
         return;
       }
       const previousName = group.name;
-      group.name = uniqueGroupName(ws, group.parentId ?? null, name.slice(0, 80), group.id);
-      saveState();
-      scheduleApply();
-      if (group.name !== previousName) toast(t("groupRenamed"));
-      finishHistoryTxn();
+      try {
+        await sendUiCommand("group.rename", {
+          workspaceId: draft.wsId,
+          groupId: draft.groupId,
+          name,
+        });
+        const updated = findGroup(getWorkspace(draft.wsId, false), draft.groupId);
+        scheduleApply();
+        if (updated && updated.name !== previousName) toast(t("groupRenamed"));
+      } catch {
+        /* Host failure keeps the old name */
+        scheduleApply();
+      } finally {
+        finishHistoryTxn();
+      }
     }
 
-    function cancelRename() {
+    async function cancelRename() {
       if (!editing) return;
       const draft = editing;
       editing = null;
-      if (draft.isNew) removeGroupSilent(draft.wsId, draft.groupId);
+      if (draft.isNew) {
+        try {
+          await removeGroupSilent(draft.wsId, draft.groupId);
+        } catch {
+          /* reported */
+        }
+      }
       scheduleApply();
       finishHistoryTxn();
     }
 
-    function toggleGroup(wsId, groupId) {
+    async function toggleGroup(wsId, groupId) {
       const ws = getWorkspace(wsId, false);
       if (!ws) return;
       const group = groupId === UNGROUPED ? undefined : findGroup(ws, groupId);
       if (groupId !== UNGROUPED && !group) return;
       const wasCollapsed = groupId === UNGROUPED ? ws.ungroupedCollapsed === true : group.collapsed === true;
-      withHistory(wasCollapsed ? "expand" : "collapse", () => {
-        if (groupId === UNGROUPED) {
-          ws.ungroupedCollapsed = !ws.ungroupedCollapsed;
-        } else {
-          group.collapsed = !group.collapsed;
-        }
-        saveState();
-        scheduleApply();
-      });
+      try {
+        await withHistoryAsync(wasCollapsed ? "expand" : "collapse", async () => {
+          await sendUiCommand("groups.setCollapsed", {
+            workspaceId: wsId,
+            groupId: groupId === UNGROUPED ? null : groupId,
+            collapsed: !wasCollapsed,
+          });
+          scheduleApply();
+        });
+      } catch {
+        /* reported */
+      }
     }
 
-    function removeGroupSilent(wsId, groupId) {
+    async function removeGroupSilent(wsId, groupId) {
       const ws = getWorkspace(wsId, false);
       const group = findGroup(ws, groupId);
       if (!ws || !group) return;
-      const parentId = group.parentId ?? null;
-      let movedSessions = 0;
-      let movedChildren = 0;
-      for (const child of ws.groups) {
-        if (child.parentId !== groupId) continue;
-        child.parentId = parentId;
-        movedChildren += 1;
-      }
-      let destinationOrder = 0;
-      if (parentId) {
-        normalizeGroupOrder(wsId, parentId);
-        destinationOrder = nextSessionOrder(ws, parentId);
-      }
-      for (const [sessionId, assigned] of Object.entries(ws.assignments)) {
-        if (assigned !== groupId) continue;
-        movedSessions += 1;
-        if (parentId) {
-          ws.assignments[sessionId] = parentId;
-          ws.sessionOrder = ws.sessionOrder || {};
-          ws.sessionOrder[sessionId] = destinationOrder;
-          destinationOrder += 1;
-        } else {
-          delete ws.assignments[sessionId];
-          if (ws.sessionOrder) delete ws.sessionOrder[sessionId];
+      const value = await sendUiCommand(
+        "group.delete",
+        { workspaceId: wsId, groupId },
+        { silent: true },
+      );
+      if (value.changed !== false) {
+        const remaining = getWorkspace(wsId, false);
+        if (!remaining || remaining.groups.length === 0) {
+          expandedAttempted.delete(wsId);
+          expandAttempts.delete(wsId);
         }
       }
-      ws.groups = ws.groups.filter((candidate) => candidate.id !== groupId);
-      // The destination must be visible, otherwise deleting a group looks
-      // like it deleted its sessions too.
-      if (parentId) {
-        const parent = findGroup(ws, parentId);
-        if (parent && (movedSessions > 0 || movedChildren > 0)) parent.collapsed = false;
-      } else if (movedSessions > 0) {
-        ws.ungroupedCollapsed = false;
-      }
-      if (ws.groups.length === 0) expandedAttempted.delete(wsId);
-      if (ws.groups.length === 0) expandAttempts.delete(wsId);
-      saveState();
     }
 
     function confirmDeleteGroup(wsId, groupId) {
@@ -2917,153 +3106,143 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
         message: t("deleteMessage", { name: group.name }),
         confirmText: t("delete"),
         danger: true,
-        onConfirm: () => {
-          withHistory("deleteGroup", () => {
-            removeGroupSilent(wsId, groupId);
-            scheduleApply();
-            toast(t("groupDeleted", { name: group.name }));
-          });
+        onConfirm: async () => {
+          try {
+            await withHistoryAsync("deleteGroup", async () => {
+              await removeGroupSilent(wsId, groupId);
+              scheduleApply();
+              toast(t("groupDeleted", { name: group.name }));
+            });
+          } catch {
+            /* reported */
+          }
         },
       });
     }
 
     /** Apply a colour/icon patch to one group (R6). */
-    function setGroupAppearance(wsId, groupId, patch) {
+    async function setGroupAppearance(wsId, groupId, patch) {
       const ws = getWorkspace(wsId, false);
       const group = findGroup(ws, groupId);
       if (!ws || !group || !patch) return;
-      withHistory("appearance", () => {
-        if (patch.color !== undefined) {
-          if (patch.color === null) delete group.color;
-          else if (GROUP_COLORS.includes(patch.color)) group.color = patch.color;
-        }
-        if (patch.icon !== undefined) {
-          if (patch.icon === null) delete group.icon;
-          else if (GROUP_ICONS.includes(patch.icon)) group.icon = patch.icon;
-        }
-        saveState();
-        scheduleApply();
-        toast(t("appearanceChanged"));
-      });
-    }
-
-    function moveGroup(wsId, groupId, newParentId) {
-      return withHistory("moveGroup", () => moveGroupCore(wsId, groupId, newParentId));
-    }
-
-    function moveGroupCore(wsId, groupId, newParentId) {
-      const ws = getWorkspace(wsId, false);
-      const group = findGroup(ws, groupId);
-      if (!ws || !group) return;
-      if (newParentId === groupId) return;
-      const descendants = collectGroupIds(ws, groupId);
-      if (newParentId && descendants.has(newParentId)) return;
-      if (newParentId && !findGroup(ws, newParentId)) return;
-      group.parentId = newParentId ?? null;
-      group.order = nextOrder(ws, group.parentId);
-      if (newParentId) {
-        const parent = findGroup(ws, newParentId);
-        if (parent) parent.collapsed = false;
+      const args = { workspaceId: wsId, groupId };
+      if (patch.color !== undefined) {
+        if (patch.color === null) args.color = null;
+        else if (GROUP_COLORS.includes(patch.color)) args.color = patch.color;
       }
-      saveState();
-      scheduleApply();
-      toast(t("groupMoved"));
+      if (patch.icon !== undefined) {
+        if (patch.icon === null) args.icon = null;
+        else if (GROUP_ICONS.includes(patch.icon)) args.icon = patch.icon;
+      }
+      try {
+        await withHistoryAsync("appearance", async () => {
+          await sendUiCommand("group.update", args);
+          scheduleApply();
+          toast(t("appearanceChanged"));
+        });
+      } catch {
+        /* reported */
+      }
     }
 
-    function moveGroupOrder(wsId, groupId, action) {
-      return withHistory("orderGroups", () => moveGroupOrderCore(wsId, groupId, action));
+    async function moveGroup(wsId, groupId, newParentId) {
+      return withHistoryAsync("moveGroup", async () => {
+        try {
+          await sendUiCommand("group.move", { workspaceId: wsId, groupId, parentId: newParentId ?? null });
+          scheduleApply();
+          toast(t("groupMoved"));
+          return true;
+        } catch {
+          return false;
+        }
+      });
     }
 
-    function moveGroupOrderCore(wsId, groupId, action) {
+    async function moveGroupOrder(wsId, groupId, action) {
+      return moveGroupOrderCore(wsId, groupId, action);
+    }
+
+    async function moveGroupOrderCore(wsId, groupId, action) {
       const ws = getWorkspace(wsId, false);
       const group = findGroup(ws, groupId);
       if (!ws || !group) return;
-      const parentId = group.parentId ?? null;
-      const siblings = sortedChildren(ws, parentId).slice();
-      const index = siblings.findIndex((candidate) => candidate.id === groupId);
-      if (index < 0) return;
-      let target = index;
-      if (action === "up") target = index - 1;
-      else if (action === "down") target = index + 1;
-      else if (action === "top") target = 0;
-      else if (action === "bottom") target = siblings.length - 1;
-      if (target < 0 || target >= siblings.length || target === index) return;
-      siblings.splice(index, 1);
-      siblings.splice(target, 0, group);
-      siblings.forEach((sibling, position) => {
-        sibling.order = position;
-      });
-      saveState();
-      scheduleApply();
-      toast(t("groupOrderChanged"));
+      try {
+        return await withHistoryAsync("orderGroups", async () => {
+          const value = await sendUiCommand("group.reorder", { workspaceId: wsId, groupId, action });
+          scheduleApply();
+          if (value.result && value.result.index !== undefined && value.changed !== false) {
+            toast(t("groupOrderChanged"));
+          }
+          return true;
+        });
+      } catch {
+        return false;
+      }
     }
 
-    function sortGroupsByName(wsId, parentId) {
-      return withHistory("orderGroups", () => sortGroupsByNameCore(wsId, parentId));
+    async function sortGroupsByName(wsId, parentId) {
+      return sortGroupsByNameCore(wsId, parentId);
     }
 
-    function sortGroupsByNameCore(wsId, parentId) {
+    async function sortGroupsByNameCore(wsId, parentId) {
       const ws = getWorkspace(wsId, false);
       if (!ws) return;
-      const siblings = sortedChildren(ws, parentId ?? null)
-        .slice()
-        .sort((a, b) => a.name.localeCompare(b.name));
-      siblings.forEach((sibling, position) => {
-        sibling.order = position;
-      });
-      saveState();
-      scheduleApply();
-      toast(t("groupOrderChanged"));
+      try {
+        return await withHistoryAsync("orderGroups", async () => {
+          await sendUiCommand("group.sort", { workspaceId: wsId, parentId: parentId ?? null });
+          scheduleApply();
+          toast(t("groupOrderChanged"));
+          return true;
+        });
+      } catch {
+        return false;
+      }
     }
 
-    function moveSession(wsId, sessionId, groupId) {
-      return withHistory("moveSession", () => moveSessionCore(wsId, sessionId, groupId));
+    async function moveSession(wsId, sessionId, groupId) {
+      return moveSessionCore(wsId, sessionId, groupId);
     }
 
-    function moveSessionCore(wsId, sessionId, groupId) {
-      const ws = getWorkspace(wsId, true);
+    async function moveSessionCore(wsId, sessionId, groupId) {
+      const ws = getWorkspace(wsId, false);
       if (!ws || !sessionId) return;
-      if (!groupId) {
-        delete ws.assignments[sessionId];
-        if (ws.sessionOrder) delete ws.sessionOrder[sessionId];
-      } else {
-        const group = findGroup(ws, groupId);
-        if (!group) return;
-        const previous = ws.assignments[sessionId];
-        if (previous !== groupId) normalizeGroupOrder(wsId, groupId);
-        ws.assignments[sessionId] = groupId;
-        if (previous !== groupId) {
-          ws.sessionOrder = ws.sessionOrder || {};
-          ws.sessionOrder[sessionId] = nextSessionOrder(ws, groupId);
-        }
-        group.collapsed = false;
-        let parentId = group.parentId;
-        while (parentId) {
-          const parent = findGroup(ws, parentId);
-          if (!parent) break;
-          parent.collapsed = false;
-          parentId = parent.parentId;
-        }
+      const targetGroup = groupId ? findGroup(ws, groupId) : undefined;
+      if (groupId && !targetGroup) return;
+      try {
+        return await withHistoryAsync("moveSession", async () => {
+          // UI moves append to the target and expand it/its ancestors; Host keeps
+          // stored collapsed preferences authoritative for Agent moves.
+          await sendUiCommand("session.assign", {
+            workspaceId: wsId,
+            sessionId,
+            groupId: groupId || null,
+          });
+          scheduleApply();
+          const target = groupId ? findGroup(getWorkspace(wsId, false), groupId) : undefined;
+          toast(target ? t("sessionMovedTo", { name: target.name }) : t("sessionMovedOut"));
+          return true;
+        });
+      } catch {
+        return false;
       }
-      saveState();
-      scheduleApply();
-      // Exactly one feedback per user action (R12): name the destination so the
-      // change is verifiable without scanning the tree.
-      const target = groupId ? findGroup(ws, groupId) : undefined;
-      toast(target ? t("sessionMovedTo", { name: target.name }) : t("sessionMovedOut"));
     }
 
-    function setAllGroupsCollapsed(wsId, collapsed) {
-      return withHistory(collapsed ? "collapse" : "expand", () => setAllGroupsCollapsedCore(wsId, collapsed));
+    async function setAllGroupsCollapsed(wsId, collapsed) {
+      return setAllGroupsCollapsedCore(wsId, collapsed);
     }
 
-    function setAllGroupsCollapsedCore(wsId, collapsed) {
+    async function setAllGroupsCollapsedCore(wsId, collapsed) {
       const ws = getWorkspace(wsId, false);
       if (!ws) return;
-      for (const group of ws.groups) group.collapsed = collapsed;
-      ws.ungroupedCollapsed = collapsed;
-      saveState();
-      scheduleApply();
+      try {
+        return await withHistoryAsync(collapsed ? "collapse" : "expand", async () => {
+          await sendUiCommand("groups.setAllCollapsed", { workspaceId: wsId, collapsed });
+          scheduleApply();
+          return true;
+        });
+      } catch {
+        return false;
+      }
     }
 
     function ensureWorkspaceExpanded(wsId) {
@@ -3173,24 +3352,27 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       return AUTO_EXPAND_MODES.includes(value) ? value : "always";
     }
 
-    function setAutoExpand(wsId, mode) {
+    async function setAutoExpand(wsId, mode) {
       if (!AUTO_EXPAND_MODES.includes(mode)) return;
       const ws = getWorkspace(wsId, false);
       if (!ws) return;
       if (autoExpandPolicy(ws) === mode) return;
-      withHistory("autoExpand", () => {
-        if (mode === "always") ws.autoExpand = undefined;
-        else ws.autoExpand = mode;
-        if (ws.autoExpand === undefined) delete ws.autoExpand;
-        // Allow the new policy to act from a clean slate.
-        expandedAttempted.delete(wsId);
-        expandAttempts.delete(wsId);
-        autoExpandWarned.delete(wsId);
-        saveState();
-        scheduleApply();
-        toast(t("autoExpandChanged"));
-      });
-      maybeExpandAll(wsId);
+      try {
+        await withHistoryAsync("autoExpand", async () => {
+          await sendUiCommand("workspace.set", {
+            workspaceId: wsId,
+            autoExpand: mode === "always" ? null : mode,
+          });
+          expandedAttempted.delete(wsId);
+          expandAttempts.delete(wsId);
+          autoExpandWarned.delete(wsId);
+          scheduleApply();
+          toast(t("autoExpandChanged"));
+        });
+        maybeExpandAll(wsId);
+      } catch {
+        /* reported */
+      }
     }
 
     /** True when at least one grouped session is not rendered (watermark). */
@@ -3402,53 +3584,52 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
     }
 
     function moveSessionOrder(wsId, sessionId, action) {
-      return withHistory("orderSessions", () => moveSessionOrderCore(wsId, sessionId, action));
+      return moveSessionOrderCore(wsId, sessionId, action);
     }
 
-    function moveSessionOrderCore(wsId, sessionId, action) {
+    async function moveSessionOrderCore(wsId, sessionId, action) {
       const ws = getWorkspace(wsId, false);
       if (!ws) return;
       const info = sessionOrderInfo(wsId, sessionId);
       if (!info) return;
-      const members = orderedGroupMembers(wsId, info.groupId);
-      let index = members.indexOf(sessionId);
-      if (index < 0) {
-        if (info.groupId !== UNGROUPED) return;
-        members.push(sessionId);
-        index = members.length - 1;
+      try {
+        return await withHistoryAsync("orderSessions", async () => {
+          const value = await sendUiCommand("session.order", {
+            workspaceId: wsId,
+            sessionId,
+            groupId: info.groupId === UNGROUPED ? null : info.groupId,
+            position: action,
+          });
+          scheduleApply();
+          if (value.changed === false) return false;
+          toast(t("sessionOrderChanged"));
+          return true;
+        });
+      } catch {
+        return false;
       }
-      let target = index;
-      if (action === "up") target = index - 1;
-      else if (action === "down") target = index + 1;
-      else if (action === "top") target = 0;
-      else if (action === "bottom") target = members.length - 1;
-      if (target < 0 || target >= members.length || target === index) return;
-      members.splice(index, 1);
-      members.splice(target, 0, sessionId);
-      ws.sessionOrder = ws.sessionOrder || {};
-      members.forEach((id, position) => {
-        ws.sessionOrder[id] = position;
-      });
-      saveState();
-      scheduleApply();
-      toast(t("sessionOrderChanged"));
     }
 
     function resetGroupOrder(wsId, groupId) {
-      return withHistory("orderSessions", () => resetGroupOrderCore(wsId, groupId));
+      return resetGroupOrderCore(wsId, groupId);
     }
 
-    function resetGroupOrderCore(wsId, groupId) {
+    async function resetGroupOrderCore(wsId, groupId) {
       const ws = getWorkspace(wsId, false);
-      if (!ws || !ws.sessionOrder) return;
-      const wantUngrouped = groupId === UNGROUPED;
-      for (const sessionId of Object.keys(ws.sessionOrder)) {
-        const bucket = groupIdOf(ws, sessionId);
-        if (wantUngrouped ? bucket === undefined : bucket === groupId) delete ws.sessionOrder[sessionId];
+      if (!ws) return;
+      try {
+        return await withHistoryAsync("orderSessions", async () => {
+          await sendUiCommand("session.resetOrder", {
+            workspaceId: wsId,
+            groupId: groupId === UNGROUPED ? null : groupId,
+          });
+          scheduleApply();
+          toast(t("orderResetDone"));
+          return true;
+        });
+      } catch {
+        return false;
       }
-      saveState();
-      scheduleApply();
-      toast(t("orderResetDone"));
     }
 
     /**
@@ -3537,6 +3718,381 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       };
       walk(null, 0);
       return result;
+    }
+
+    async function callHostLifecycle(method, payload) {
+      if (!hostRpc) throw rpcError(null, t("hostUnavailable"));
+      const result = await hostRpc.call(HOST_CHANNEL, "lifecycle", { method, payload: payload || {} });
+      if (!result || result.ok !== true) throw rpcError(result, "lifecycle failed");
+      return result.value && typeof result.value === "object" ? result.value : {};
+    }
+
+    function lifecycleErrorMessage(error) {
+      const code = String((error && error.code) || "").replace(/^session-tree\//, "");
+      const message = error && error.message ? error.message : code || "error";
+      if (code === "title_too_long") return t("titleTooLong");
+      if (code === "invalid_argument") return t("batchSpecInvalid");
+      if (code === "session_not_found" || code === "session_not_in_workspace") return t("sessionNotFound");
+      return message;
+    }
+
+    function currentSessionTitle(sessionId) {
+      try {
+        const sessions = getService("sessions");
+        const row = sessions?.list?.getSnapshot?.()?.byId?.[sessionId];
+        return row?.title || row?.displayTitle || "";
+      } catch {
+        return "";
+      }
+    }
+
+    function isSessionArchived(sessionId) {
+      try {
+        const workspaces = getService("workspaces");
+        const archived = workspaces?.list?.getSnapshot?.()?.archivedSessionIds;
+        if (!archived) return false;
+        if (typeof archived.has === "function") return archived.has(sessionId);
+        if (Array.isArray(archived)) return archived.includes(sessionId);
+      } catch {
+        /* optional */
+      }
+      return false;
+    }
+
+    function renameOneSession(sessionId) {
+      const uiWorkspace = getService("uiWorkspace");
+      if (!uiWorkspace || typeof uiWorkspace.requestSessionRename !== "function") {
+        toast(t("sessionActionUnavailable"));
+        return;
+      }
+      try {
+        uiWorkspace.requestSessionRename(sessionId, currentSessionTitle(sessionId));
+      } catch (error) {
+        toast(t("sessionActionFailed", { message: lifecycleErrorMessage(error) }));
+      }
+    }
+
+    async function toggleArchiveOneSession(sessionId, archived) {
+      const uiWorkspace = getService("uiWorkspace");
+      const method = archived ? "unarchiveSession" : "archiveSession";
+      if (!uiWorkspace || typeof uiWorkspace[method] !== "function") {
+        toast(t("sessionActionUnavailable"));
+        return;
+      }
+      try {
+        await uiWorkspace[method](sessionId);
+      } catch (error) {
+        toast(t("sessionActionFailed", { message: lifecycleErrorMessage(error) }));
+      }
+    }
+
+    function openBatchRenameDialog(wsId, groupId) {
+      const returnFocus = document.activeElement;
+      const backdrop = document.createElement("div");
+      backdrop.className = "dsh-st-backdrop";
+      const dialog = document.createElement("div");
+      dialog.className = "dsh-st-dialog";
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      const headingId = MARK + "-batch-rename-title";
+      const heading = document.createElement("h2");
+      heading.className = "dsh-st-dialog-title";
+      heading.id = headingId;
+      const ws = getWorkspace(wsId, false);
+      const group = findGroup(ws, groupId);
+      heading.textContent = t("batchRenameTitle") + (group ? " · " + group.name : "");
+      dialog.setAttribute("aria-labelledby", headingId);
+
+      let mode = "affix";
+      const modes = document.createElement("div");
+      modes.className = "dsh-st-modes";
+      const modeButtons = {};
+      for (const [value, key] of [["affix", "batchModeAffix"], ["sequence", "batchModeSequence"]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "dsh-st-mode";
+        button.dataset.mode = value;
+        button.textContent = t(key);
+        button.addEventListener("click", () => {
+          mode = value;
+          paintMode();
+          schedulePreview();
+        });
+        modeButtons[value] = button;
+        modes.append(button);
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "dsh-st-form-grid";
+      const makeField = (labelText) => {
+        const label = document.createElement("label");
+        label.className = "dsh-st-dialog-label";
+        const span = document.createElement("span");
+        span.style.display = "block";
+        span.style.marginBottom = "4px";
+        span.textContent = labelText;
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = "dsh-st-dialog-field";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        label.append(span, input);
+        grid.append(label);
+        return { label, input };
+      };
+      const prefixField = makeField(t("batchPrefix"));
+      const suffixField = makeField(t("batchSuffix"));
+      const seqRow = document.createElement("div");
+      seqRow.className = "dsh-st-form-row";
+      const makeRowField = (labelText, type) => {
+        const label = document.createElement("label");
+        label.className = "dsh-st-dialog-label";
+        const span = document.createElement("span");
+        span.style.display = "block";
+        span.style.marginBottom = "4px";
+        span.textContent = labelText;
+        const input = document.createElement("input");
+        input.type = type;
+        input.className = "dsh-st-dialog-field";
+        input.autocomplete = "off";
+        label.append(span, input);
+        seqRow.append(label);
+        return input;
+      };
+      const startInput = makeRowField(t("batchStart"), "number");
+      startInput.min = "0";
+      startInput.step = "1";
+      startInput.value = "1";
+      const digitsInput = makeRowField(t("batchDigits"), "number");
+      digitsInput.min = "1";
+      digitsInput.max = "6";
+      digitsInput.step = "1";
+      digitsInput.value = "2";
+      grid.append(seqRow);
+
+      const makeCheck = (labelText) => {
+        const label = document.createElement("label");
+        label.className = "dsh-st-check-row";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        const span = document.createElement("span");
+        span.textContent = labelText;
+        label.append(input, span);
+        return { label, input };
+      };
+      const recursiveCheck = makeCheck(t("batchRecursive"));
+      recursiveCheck.input.checked = true;
+      const archivedCheck = makeCheck(t("batchIncludeArchived"));
+
+      const previewStatus = document.createElement("p");
+      previewStatus.className = "dsh-st-dialog-message";
+      const previewList = document.createElement("ul");
+      previewList.className = "dsh-st-preview dsh-st-batch-preview";
+      const actions = document.createElement("div");
+      actions.className = "dsh-st-dialog-actions";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "dsh-st-btn";
+      cancel.textContent = t("cancel");
+      const ok = document.createElement("button");
+      ok.type = "button";
+      ok.className = "dsh-st-btn dsh-st-btn-primary";
+      ok.textContent = t("batchApply");
+      ok.disabled = true;
+      actions.append(cancel, ok);
+      dialog.append(heading, modes, grid, recursiveCheck.label, archivedCheck.label, previewStatus, previewList, actions);
+      backdrop.append(dialog);
+
+      let closed = false;
+      let previewSeq = 0;
+      let previewTimer = null;
+      const close = (restore) => {
+        if (closed) return;
+        closed = true;
+        previewSeq += 1;
+        if (previewTimer) clearTimeout(previewTimer);
+        document.removeEventListener("keydown", onKey, true);
+        backdrop.remove();
+        dialogEls = dialogEls.filter((item) => item !== backdrop);
+        if (restore !== false) restoreFocus(returnFocus);
+      };
+      const onKey = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close();
+        } else if (event.key === "Tab") {
+          trapTabKey(dialog, event);
+        }
+      };
+      const paintMode = () => {
+        modeButtons.affix.setAttribute("aria-pressed", mode === "affix" ? "true" : "false");
+        modeButtons.sequence.setAttribute("aria-pressed", mode === "sequence" ? "true" : "false");
+        suffixField.label.hidden = mode !== "affix";
+        seqRow.hidden = mode !== "sequence";
+      };
+      const readSpec = () => {
+        const prefix = prefixField.input.value;
+        const suffix = suffixField.input.value;
+        if (mode === "affix") {
+          if (!prefix.trim() && !suffix.trim()) return null;
+          return { mode, prefix, suffix, recursive: recursiveCheck.input.checked, includeArchived: archivedCheck.input.checked };
+        }
+        if (!prefix.trim()) return null;
+        const start = startInput.value.trim() === "" ? 1 : Number(startInput.value);
+        const digits = digitsInput.value.trim() === "" ? 2 : Number(digitsInput.value);
+        return { mode, prefix, start, digits, recursive: recursiveCheck.input.checked, includeArchived: archivedCheck.input.checked };
+      };
+      const refreshPreview = async () => {
+        const current = ++previewSeq;
+        ok.disabled = true;
+        previewList.replaceChildren();
+        const spec = readSpec();
+        if (!spec) {
+          previewStatus.textContent = t("batchPreviewEmpty");
+          return;
+        }
+        previewStatus.textContent = t("batchPreviewBusy");
+        try {
+          const value = await callHostLifecycle("group.batchRename", {
+            workspace: wsId,
+            group: groupId,
+            ...spec,
+            apply: false,
+          });
+          if (closed || current !== previewSeq) return;
+          const rows = Array.isArray(value.rows) ? value.rows : [];
+          if (!value.valid) {
+            previewStatus.textContent = t("batchPreviewErrors", { errors: value.errors || 0 });
+            for (const row of rows.filter((item) => item.status === "error").slice(0, 30)) {
+              const li = document.createElement("li");
+              li.className = "dsh-st-preview-item";
+              li.textContent = (row.oldTitle || row.sessionId) + " → " + (row.newTitle || "∅") + " (" + (row.error?.message || "error") + ")";
+              previewList.append(li);
+            }
+            return;
+          }
+          previewStatus.textContent = t("batchPreviewCount", {
+            changes: value.changes || 0,
+            total: value.total || 0,
+            skipped: value.skipped || 0,
+          });
+          ok.disabled = (value.changes || 0) === 0;
+          for (const row of rows.filter((item) => item.status === "rename").slice(0, 50)) {
+            const li = document.createElement("li");
+            li.className = "dsh-st-preview-item";
+            li.textContent = (row.oldTitle || row.sessionId || "") + " → " + row.newTitle;
+            previewList.append(li);
+          }
+        } catch (error) {
+          if (closed || current !== previewSeq) return;
+          previewStatus.textContent = t("batchPreviewError", { message: lifecycleErrorMessage(error) });
+          ok.disabled = true;
+        }
+      };
+      const schedulePreview = () => {
+        if (previewTimer) clearTimeout(previewTimer);
+        previewTimer = setTimeout(() => void refreshPreview(), 220);
+      };
+      for (const field of [prefixField.input, suffixField.input, startInput, digitsInput]) field.addEventListener("input", schedulePreview);
+      recursiveCheck.input.addEventListener("change", schedulePreview);
+      archivedCheck.input.addEventListener("change", schedulePreview);
+      cancel.addEventListener("click", () => close());
+      ok.addEventListener("click", async () => {
+        if (ok.disabled) return;
+        const spec = readSpec();
+        if (!spec) return;
+        ok.disabled = true;
+        ok.textContent = t("batchApplying");
+        try {
+          const value = await callHostLifecycle("group.batchRename", {
+            workspace: wsId,
+            group: groupId,
+            ...spec,
+            apply: true,
+          });
+          if (value.applied === false) {
+            ok.disabled = false;
+            ok.textContent = t("batchApply");
+            void refreshPreview();
+            return;
+          }
+          const failed = Array.isArray(value.failures) ? value.failures.length : 0;
+          const changedCount = Array.isArray(value.renamed) ? value.renamed.length : 0;
+          if (failed > 0) toast(t("batchPartial", { done: changedCount, failed }));
+          else toast(t("batchRenamed", { n: changedCount }));
+          close();
+        } catch (error) {
+          ok.disabled = false;
+          ok.textContent = t("batchApply");
+          toast(t("batchApplyFailed", { message: lifecycleErrorMessage(error) }));
+        }
+      });
+      backdrop.addEventListener("mousedown", (event) => {
+        if (event.target === backdrop) close();
+      });
+      document.addEventListener("keydown", onKey, true);
+      document.body.append(backdrop);
+      dialogEls.push(backdrop);
+      paintMode();
+      requestAnimationFrame(() => prefixField.input.focus());
+      void refreshPreview();
+    }
+
+    async function applyBatchArchive(wsId, groupId, op, stopActivity) {
+      const method = op === "archive" ? "group.batchArchive" : "group.batchUnarchive";
+      try {
+        const value = await callHostLifecycle(method, { workspace: wsId, group: groupId, recursive: true, apply: true, ...(op === "archive" ? { stopActivity } : {}) });
+        const done = Array.isArray(value.done) ? value.done.length : 0;
+        const failed = Array.isArray(value.failed) ? value.failed.length : 0;
+        const doneKey = op === "archive" ? "batchArchiveDone" : "batchUnarchiveDone";
+        const partialKey = op === "archive" ? "batchArchivePartial" : "batchUnarchivePartial";
+        if (failed > 0) toast(t(partialKey, { done, failed }));
+        else toast(t(doneKey, { n: done }));
+      } catch (error) {
+        toast(t(op === "archive" ? "batchArchiveFailed" : "batchUnarchiveFailed", { message: lifecycleErrorMessage(error) }));
+      }
+    }
+
+    async function runBatchArchive(wsId, groupId, op) {
+      const previewMethod = op === "archive" ? "group.batchArchive" : "group.batchUnarchive";
+      try {
+        const value = await callHostLifecycle(previewMethod, { workspace: wsId, group: groupId, recursive: true, apply: false });
+        const targets = Array.isArray(value.targets) ? value.targets : [];
+        if (!value.valid || targets.length === 0) {
+          toast(t(op === "archive" ? "batchArchiveNothing" : "batchUnarchiveNothing"));
+          return;
+        }
+        const n = targets.length;
+        const name = value.group && value.group.name ? value.group.name : "";
+        if (op === "archive") {
+          const active = Array.isArray(value.active) ? value.active : [];
+          if (active.length > 0) {
+            openConfirm({
+              title: t("batchArchiveActiveTitle"),
+              message: t("batchArchiveActiveMessage", { n: active.length, list: active.map((item) => item.title || item.sessionId).join("；") }),
+              confirmText: t("batchArchiveConfirm"),
+              danger: true,
+              onConfirm: () => { void applyBatchArchive(wsId, groupId, op, true); },
+            });
+            return;
+          }
+          openConfirm({
+            title: t("batchArchiveConfirmTitle"),
+            message: t("batchArchiveConfirmMessage", { n, name }),
+            confirmText: t("batchArchiveConfirm"),
+            onConfirm: () => { void applyBatchArchive(wsId, groupId, op, false); },
+          });
+          return;
+        }
+        openConfirm({
+          title: t("batchUnarchiveConfirmTitle"),
+          message: t("batchUnarchiveConfirmMessage", { n, name }),
+          confirmText: t("unarchiveSession"),
+          onConfirm: () => { void applyBatchArchive(wsId, groupId, op, false); },
+        });
+      } catch (error) {
+        toast(t(op === "archive" ? "batchArchiveFailed" : "batchUnarchiveFailed", { message: lifecycleErrorMessage(error) }));
+      }
     }
 
     function installContextMenus(ctx) {
@@ -3694,6 +4250,23 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
                   ],
                 },
                 {
+                  id: "batch-rename",
+                  label: t("batchRenameSessions") + "…",
+                  separatorBefore: true,
+                  disabled: orderedGroupMembers(workspaceId, groupId).length === 0,
+                  run: () => openBatchRenameDialog(workspaceId, groupId),
+                },
+                {
+                  id: "batch-archive",
+                  label: t("archiveGroupSessions") + "…",
+                  run: () => { void runBatchArchive(workspaceId, groupId, "archive"); },
+                },
+                {
+                  id: "batch-unarchive",
+                  label: t("unarchiveGroupSessions"),
+                  run: () => { void runBatchArchive(workspaceId, groupId, "unarchive"); },
+                },
+                {
                   id: "delete",
                   label: t("deleteGroup"),
                   danger: true,
@@ -3752,7 +4325,12 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
               if (!wsId) return [];
               const ws = getWorkspace(wsId, false);
               const moveChildren = moveSessionMenuChildren(ws, wsId, sessionId);
-              const items = [{ id: "move", label: t("moveSession"), children: moveChildren }];
+              const archived = isSessionArchived(sessionId);
+              const items = [
+                { id: "move", label: t("moveSession"), children: moveChildren },
+                { id: "rename-session", label: t("renameSession") + "…", run: () => renameOneSession(sessionId) },
+                { id: "archive-session-toggle", label: archived ? t("unarchiveSession") : t("archiveSession"), run: () => { void toggleArchiveOneSession(sessionId, archived); } },
+              ];
               const orderInfo = sessionOrderInfo(wsId, sessionId);
               if (orderInfo && (orderInfo.length > 1 || orderInfo.custom)) {
                 const last = orderInfo.length - 1;
@@ -4010,24 +4588,27 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       ok.addEventListener("click", () => {
         close();
         const mode = selected;
-        // An import is destructive but still linear: record one history unit
-        // so Ctrl+Z restores the previous tree. Cross-window adoption keeps
-        // clearing the stack because that lineage is unknown.
-        if (mode === "merge") {
-          withHistory("importMergeData", () => {
-            state = previewMerge(state, next).merged;
-            saveState(true);
-            scheduleApply();
-          });
-          toast(t("importedMerged"));
-        } else {
-          withHistory("importData", () => {
-            state = next;
-            saveState(true);
-            scheduleApply();
-          });
-          toast(t("imported"));
-        }
+        // One Host import command, still one linear undo unit on success.
+        void (async () => {
+          try {
+            if (mode === "merge") {
+              await withHistoryAsync("importMergeData", async () => {
+                const merged = previewMerge(state, next).merged;
+                await sendUiCommand("state.import", { mode: "merge", state: merged });
+                scheduleApply();
+              });
+              toast(t("importedMerged"));
+            } else {
+              await withHistoryAsync("importData", async () => {
+                await sendUiCommand("state.import", { mode: "replace", state: next });
+                scheduleApply();
+              });
+              toast(t("imported"));
+            }
+          } catch {
+            /* Host failure reported inside sendUiCommand; nothing was written */
+          }
+        })();
       });
       backdrop.addEventListener("mousedown", (event) => {
         if (event.target === backdrop) close();
@@ -4165,29 +4746,42 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       };
 
       const sortAllByName = () => {
-        withHistory("orderGroups", () => {
-          const parents = new Set([null]);
-          for (const group of ws.groups) parents.add(group.parentId ?? null);
-          for (const parentId of parents) {
-            const siblings = sortedChildren(ws, parentId).slice().sort((a, b) => a.name.localeCompare(b.name));
-            siblings.forEach((sibling, position) => {
-              sibling.order = position;
+        void (async () => {
+          try {
+            await withHistoryAsync("orderGroups", async () => {
+              const current = getWorkspace(wsId, false);
+              if (!current) return;
+              const parents = new Set([null]);
+              for (const group of current.groups) parents.add(group.parentId ?? null);
+              for (const parentId of parents) {
+                await sendUiCommand("group.sort", { workspaceId: wsId, parentId });
+              }
+              scheduleApply();
+              toast(t("groupOrderChanged"));
             });
+          } catch {
+            /* reported */
           }
-          saveState();
-          scheduleApply();
-          toast(t("groupOrderChanged"));
-        });
-        render();
+          render();
+        })();
       };
 
       const setCollapsed = (collapsed) => {
-        withHistory(collapsed ? "collapse" : "expand", () => {
-          for (const group of ws.groups) group.collapsed = collapsed;
-          saveState();
-          scheduleApply();
-        });
-        render();
+        void (async () => {
+          try {
+            await withHistoryAsync(collapsed ? "collapse" : "expand", async () => {
+              await sendUiCommand("groups.setAllCollapsed", {
+                workspaceId: wsId,
+                collapsed,
+                includeUngrouped: false,
+              });
+              scheduleApply();
+            });
+          } catch {
+            /* reported */
+          }
+          render();
+        })();
       };
 
       const moveSelected = () => {
@@ -4197,23 +4791,24 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
         }
         const targetId = moveSelect.value || null;
         const ids = Array.from(selection);
-        withHistory("moveGroup", () => {
-          for (const id of ids) {
-            const group = findGroup(ws, id);
-            if (!group) continue;
-            if (targetId && (id === targetId || collectGroupIds(ws, id).has(targetId))) continue;
-            group.parentId = targetId;
-            group.order = nextOrder(ws, targetId);
+        void (async () => {
+          try {
+            await withHistoryAsync("moveGroup", async () => {
+              for (const id of ids) {
+                const current = getWorkspace(wsId, false);
+                const group = findGroup(current, id);
+                if (!current || !group) continue;
+                if (targetId && (id === targetId || collectGroupIds(current, id).has(targetId))) continue;
+                await sendUiCommand("group.move", { workspaceId: wsId, groupId: id, parentId: targetId });
+              }
+              scheduleApply();
+              toast(t("groupMoved"));
+            });
+          } catch {
+            /* reported */
           }
-          if (targetId) {
-            const parent = findGroup(ws, targetId);
-            if (parent) parent.collapsed = false;
-          }
-          saveState();
-          scheduleApply();
-          toast(t("groupMoved"));
-        });
-        render();
+          render();
+        })();
       };
 
       const deleteSelected = () => {
@@ -4227,12 +4822,16 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
           message: t("deleteSelectedMessage", { n: ids.length }),
           confirmText: t("delete"),
           danger: true,
-          onConfirm: () => {
-            withHistory("deleteGroup", () => {
-              for (const id of ids) removeGroupSilent(wsId, id);
-              scheduleApply();
-              toast(t("deleteSelectedDone", { n: ids.length }));
-            });
+          onConfirm: async () => {
+            try {
+              await withHistoryAsync("deleteGroup", async () => {
+                for (const id of ids) await removeGroupSilent(wsId, id);
+                scheduleApply();
+                toast(t("deleteSelectedDone", { n: ids.length }));
+              });
+            } catch {
+              /* reported */
+            }
             selection.clear();
             render();
           },
@@ -4990,9 +5589,14 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       expandAttempts.clear();
       expanding.clear();
       sectionUis.clear();
-      if (hostSaveTimer !== null) {
-        clearTimeout(hostSaveTimer);
-        hostSaveTimer = null;
+      if (hostPollTimer !== null) {
+        clearInterval(hostPollTimer);
+        hostPollTimer = null;
+      }
+      if (hostWakeHandler) {
+        document.removeEventListener("visibilitychange", hostWakeHandler);
+        window.removeEventListener("focus", hostWakeHandler);
+        hostWakeHandler = null;
       }
       if (hydrateRetryTimer !== null) {
         clearTimeout(hydrateRetryTimer);
@@ -5001,13 +5605,11 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
       hydrateGeneration += 1;
       hostRpc = null;
       hostMode = false;
-      hostSaving = false;
-      hostSaveQueued = false;
-      hostSaveWarned = false;
+      hostPolling = false;
       hostLoaded = false;
       hostRevision = 0;
       hostUnavailableWarned = false;
-      dirty = false;
+      rpcChain = Promise.resolve();
       applyQueued = false;
       if (window.__DSH_SESSION_TREE_INSTANCE__ === instance) {
         delete window.__DSH_SESSION_TREE_INSTANCE__;
@@ -5063,8 +5665,8 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
         console.warn("[" + MARK + "] shortcut service unavailable", error);
       }
 
-      // Host persistence is optional: the tree keeps working from
-      // localStorage until the authenticated Connection RPC is available.
+      // Host is the single writer. Until the authenticated Connection RPC is
+      // available the cached tree is rendered read-only; no local writes.
       try {
         ctx.inject(["connection"], (scope) => {
           try {
@@ -5081,10 +5683,13 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
 
       storageHandler = (event) => {
         if (event.key !== STORAGE_KEY) return;
+        // The cache is not write authority. Refresh from the Host; only when
+        // the Host is offline fall back to rendering the cached read-only copy.
+        if (hostMode && hostRpc) {
+          void pollHostState(true);
+          return;
+        }
         state = loadState();
-        // Another tab wrote a newer tree; do not let a late host hydrate
-        // overwrite it with an older snapshot.
-        dirty = true;
         clearHistory();
         scheduleApply();
       };
@@ -5112,7 +5717,7 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
         exportJson,
         importData: pickImportFile,
         importJson: importDataFromText,
-        flushHostSave,
+        refreshFromHost: () => pollHostState(true),
         reset: resetAllGroups,
         undo,
         redo,

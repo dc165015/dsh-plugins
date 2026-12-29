@@ -1,7 +1,7 @@
 {
   "name": "@dc165015/dsh-session-groups",
-  "version": "0.3.0-compat.2",
-  "description": "DSH Web GUI sidebar session tree: group sessions inside each workspace into folders, persisted to disk with import/export.",
+  "version": "0.3.0-compat.5",
+  "description": "DSH Web GUI sidebar session tree: grouped sessions per workspace, Host-owned state, import/export, and an Agent CLI/skill for managing session groups and session lifecycle (create, rename, archive/unarchive, batch operations).",
   "author": "westformula1",
   "contributors": [
     "dc165015"
@@ -19,7 +19,10 @@
   "type": "module",
   "main": "lib/index.js",
   "scripts": {
-    "test": "node selftest.mjs"
+    "test": "node selftest.mjs",
+    "test:core": "node test/test-core.mjs",
+    "test:host-cli": "node test/test-host-cli.mjs",
+    "test:all": "node selftest.mjs && node test/test-core.mjs && node test/test-host-cli.mjs"
   },
   "exports": {
     ".": "./lib/index.js",
@@ -35,7 +38,10 @@
     "PUBLISHING.md",
     "CHANGELOG.md",
     "assets",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "bin",
+    "docs",
+    "test"
   ],
   "keywords": [
     "dsh-plugin",
@@ -50,7 +56,7 @@
   },
   "dsh": {
     "engines": {
-      "dsh": ">=0.2.2-rc.1 <0.3.0 || >=0.3.0-0 <0.4.0"
+      "dsh": ">=0.2.2-rc.1 <0.3.0 || >=0.3.0-0 <0.4.0 || >=0.4.0-0 <0.5.0"
     },
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -58,5 +64,8 @@
     "client": {
       "platform": "web"
     }
+  },
+  "bin": {
+    "session-tree": "./bin/session-tree.mjs"
   }
 }

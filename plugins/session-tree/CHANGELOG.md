@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.3.0-compat.5 — 2026-12-29
+
+### Changed
+- 发布同步（无功能改动）：npm 发布包补全 compat.4 已有的会话生命周期/批量整理代码（lib、bin）、Agent 操作手册 docs/AGENT_GUIDE.md 与 test；指南标注适用版本 @dc165015/dsh-session-groups@0.3.0-compat.5；README 安装命令与 LOCAL_ADAPTATION.md 同步到本版本。
+- 安装方式：profile 依赖由 link:D:/股票/股评/session_tree_plugin 改为发布版 0.3.0-compat.5（人类 2026-12-29 规：本地插件一律从发布地址安装）。
+
+### Tests
+- selftest.mjs 308 项、test/test-core.mjs 172 项、test/test-host-cli.mjs 292 项全部通过（与 compat.4 相同，无代码改动）。
+
+## 0.3.0-compat.4 — 2026-12-29
+
+### Added
+
+- **会话生命周期 Host/CLI**：`session create [--group G]` 新建真实会话并可入已有组；`session rename` 清理控制字符、120 UTF-8 字节上限、相同标题 no-op；`session archive` 默认拒绝活动工作、`--stop-activity` 才停止并归档；`session unarchive` 取消归档。`session find` 增加 `archived` 字段。
+- **组内批量操作**：`group rename-sessions`（`affix` 前后缀 / `sequence` 前缀+补零序号，start/digits 可配，支持 `--preview`；默认跳过已归档，`--include-archived` 纳入）、`group archive-sessions` / `group unarchive-sessions`（默认递归含子分组，`--no-recursive` 仅当前组；先检查活动会话，需停止而未传 `--stop-activity` 时整体拒绝零写入；执行返回 done/failed 部分失败明细）。批量改名逐行校验，任一行标题为空或超长则整批不写。
+- **侧栏右键菜单与对话框**：会话菜单新增「重命名会话…」「归档会话/取消归档」（复用 DSH 原生 uiWorkspace 对话框与活动确认）；分组菜单新增「批量重命名会话…」「归档组内会话…」「取消归档组内会话」。批量改名对话框带前后缀/编号序列切换、实时预览与错误列表；批量归档先确认目标数量，活动会话另弹确认。中英文文案同步。
+- **Host lifecycle RPC**：`/session-tree` 新增 `method:"lifecycle"` 入口，仅允许生命周期与批量方法；错误返回 `details`（如 `session_active.details.sessions`）供 UI 展示。`makeRpcHandler` 纳入测试导出。
+
+### Tests
+
+- `selftest.mjs` 扩至 308 项（新增工作区/分组菜单新建会话并归组断言，以及会话/分组菜单、单会话改名/归档/取消归档、批量改名对话框 affix/sequence 预览与错误禁用、批量归档活动会话二次确认、批量取消归档及空目标提示），`test/test-core.mjs` 172 项保持通过；`test/test-host-cli.mjs` 扩至 292 项（真实 Host + CLI 子进程 + mock 会话服务），覆盖新建/改名/长度与空标题拒绝、批量 affix/sequence 预览与写入、过长整批拒绝、递归含子组、归档/恢复过滤与重复 no-op、活动会话整体拒绝与 `stopActivity` 转发、RPC lifecycle 成功与错误 details、以及超时/去重回归。
+
+## 0.3.0-compat.3 — 2026-12-28
+
+### Added
+
+- **Agent 管理现有分组**：新增 CLI `bin/session-tree.mjs`（`group list`、`group show`、`session find`、`session move`、`session remove`）与 Host 运行时技能 `session-tree`，说明文件 `docs/AGENT_GUIDE.md`；CLI 经 `$DSH_HOME/storages/dsh-session-tree/inbox|outbox` 原子 JSON 文件与 Host 通信，Host 约 250ms 轮询、串行处理并缓存 `requestId`；CLI 等待 15 秒，超时退出 1 且不自动重试。
+- **Host 命令层**：`lib/tree-core.js` 提供唯一状态操作（工作区/分组/会话/折叠/导入/恢复校验与排序）；侧栏与 CLI/技能共用。Host 侧 `load` / `command` 路由、`expectedRevision` CAS、`.bak` 恢复、`storage_corrupt` 零写入。
+- 侧栏约 2.5 秒轮询 Host 修订（`visibilitychange` / `focus` 立即检查），外部窗口或 Agent 改动会同步并清空撤销历史；首次把旧 localStorage 分组迁移到 Host 后打标记。
+
+### Changed
+
+- 侧栏所有编辑（分组增删改/排序/折叠/外观/移动、会话归类/排序、导入、清空、撤销重做、管理面板批量操作）改为提交 Host 命令；移除浏览器本地写和整份 `save`（旧 `save` 返回 `use_command`）。Host 不可用时侧栏只读并提示，不再降级为 localStorage 写入。
+- Agent 写权限限定为已有分组内：移入已有分组、组内换位、移出到未分组；不支持创建/改名/删除分组、删除会话或跨工作区移动。
+- 兼容性范围扩展至 DSH 0.4 系列（在 0.4.0-rc.1 验证，manifest engines 增加 `|| >=0.4.0-0 <0.5.0` 覆盖 0.4 正式版）；内部存储键、存储路径、`version:1` 数据格式保持不变。
+- Fixed：运行时技能补 `source: 'runtime'`，修复 0.4 注册表加载报 `loaded skill "session-tree" source must be a string`；技能正文与 `docs/AGENT_GUIDE.md` 明确优先用 PATH 的 `node`，并给出禁用 PATH node 时 `ELECTRON_RUN_AS_NODE=1` 的 Electron 回退；Host `sessionController.list` 超时由 4s 放宽到 8s，避免偶发空标题。
+
+### Tests
+
+- `selftest.mjs` 239 项（含 Mock Host 的 UI 命令、撤销重做、外部更新、离线只读、清理），`test/test-core.mjs` 172 项，`test/test-host-cli.mjs` 163 项（含 2 项技能正文回归断言），全部通过。
+- 实机加载验证（DSH Desktop 0.4.0-rc.1）：`tools.skill({name:'session-tree'})` 成功返回正文；`node "<CLI>" group list` 返回工作区 `team` rev189 的 9 个分组；PATH 无 `node` 的替代路径 `ELECTRON_RUN_AS_NODE=1` + DSH Electron 可执行文件实测返回同一 JSON。
+
 ## 0.3.0-compat.2 — 2026-12-27
 
 ### Added

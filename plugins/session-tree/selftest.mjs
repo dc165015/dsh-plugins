@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
+import { applyCommand, clone as cloneState, emptyState as emptyStateCore } from './lib/tree-core.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const clientPath = join(here, 'lib', 'client.js');
@@ -84,6 +85,12 @@ class FakeElement {
     this._text = '';
     this._html = '';
     this.style = {};
+    this.dataset = {};
+    this.value = '';
+    this.checked = false;
+    this.disabled = false;
+    this.hidden = false;
+    this._listeners = new Map();
   }
   get parentElement() {
     return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
@@ -168,6 +175,12 @@ class FakeElement {
   remove() {
     if (this.parentNode) this.parentNode.removeChild(this);
   }
+  replaceChildren(...nodes) {
+    for (const child of this.children) child.parentNode = null;
+    this.children.length = 0;
+    this._text = '';
+    this.append(...nodes);
+  }
   contains(node) {
     let current = node;
     while (current) {
@@ -206,8 +219,24 @@ class FakeElement {
     this.selected = true;
     this.ownerDocument.selectCalls.push(this);
   }
-  addEventListener() {}
-  removeEventListener() {}
+  addEventListener(type, fn) {
+    const key = String(type);
+    if (!this._listeners.has(key)) this._listeners.set(key, new Set());
+    this._listeners.get(key).add(fn);
+  }
+  removeEventListener(type, fn) {
+    const set = this._listeners.get(String(type));
+    if (set) set.delete(fn);
+  }
+  dispatchEvent(event) {
+    const set = this._listeners.get(String(event.type));
+    const payload = event.target === undefined ? { ...event, target: this } : event;
+    for (const fn of Array.from(set || [])) fn(payload);
+    return true;
+  }
+  click() {
+    return this.dispatchEvent({ type: 'click', target: this, preventDefault() {}, stopPropagation() {} });
+  }
 }
 
 function createDocument() {
@@ -281,6 +310,20 @@ function createHarness(options = {}) {
   const registerThrows = options.registerThrows === true;
   const provideShortcuts = options.provideShortcuts !== false;
   const doc = createDocument();
+  const docListeners = new Map();
+  if (typeof doc.addEventListener !== 'function') {
+    doc.addEventListener = (type, fn) => {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type).add(fn);
+    };
+    doc.removeEventListener = (type, fn) => {
+      const set = docListeners.get(type);
+      if (set) {
+        set.delete(fn);
+        if (set.size === 0) docListeners.delete(type);
+      }
+    };
+  }
   const logs = { info: [], warn: [], error: [], log: [] };
   const consoleMock = {
     info(...args) { logs.info.push(args); },
@@ -289,6 +332,7 @@ function createHarness(options = {}) {
     log(...args) { logs.log.push(args); },
   };
   const storage = new Map();
+  if (options.localState) storage.set('dsh-session-tree.state.v1', JSON.stringify(options.localState));
   const localStorage = {
     getItem(key) { return storage.has(String(key)) ? storage.get(String(key)) : null; },
     setItem(key, value) { storage.set(String(key), String(value)); },
@@ -358,9 +402,22 @@ function createHarness(options = {}) {
     timers.delete(id);
   }
 
+  let intervalSeq = 0;
+  const intervals = new Map();
+  function fakeSetInterval(fn, ms) {
+    const id = ++intervalSeq;
+    intervals.set(id, { fn, ms });
+    return id;
+  }
+  function fakeClearInterval(id) {
+    intervals.delete(id);
+  }
+
   const listeners = new Map();
   let captured = null;
   const windowObj = {
+    setInterval: fakeSetInterval,
+    clearInterval: fakeClearInterval,
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, new Set());
       listeners.get(type).add(fn);
@@ -390,6 +447,8 @@ function createHarness(options = {}) {
     cancelAnimationFrame,
     setTimeout: fakeSetTimeout,
     clearTimeout: fakeClearTimeout,
+    setInterval: fakeSetInterval,
+    clearInterval: fakeClearInterval,
     console: consoleMock,
   };
   vm.runInNewContext(source, vmContext, { filename: 'client.js' });
@@ -470,10 +529,87 @@ function createHarness(options = {}) {
       s1: { id: 's1', retainedBy: { mainView: 1 } },
     },
   };
-  const sessions = { list: { getSnapshot: () => sessionsState } };
+  const sessions = { list: { getSnapshot: () => sessionsState }, ...(typeof options.sessionsCreate === 'function' ? { create: options.sessionsCreate } : {}) };
 
   const services = { contextMenus: menus, locale, sessions };
+  if (options.workspaces) services.workspaces = options.workspaces;
+  if (options.uiWorkspace) services.uiWorkspace = options.uiWorkspace;
   if (provideShortcuts) services.shortcuts = shortcuts;
+
+  // Optional in-memory Host used by the command-layer tests. It mirrors lib/index.js:
+  // load returns the whole state; command applies pure commands with revision CAS.
+  const host = options.host
+    ? {
+        state: cloneState(options.host.state || options.host || emptyStateCore()),
+        sessionIds: options.host.sessionIds || ['s1', 's2', 's3', 's4', 's5'],
+        lifecycle: typeof options.lifecycle === 'function' ? options.lifecycle : null,
+        calls: [],
+        offline: false,
+        changed: false,
+      }
+    : null;
+  if (host) {
+    const hostRpc = {
+      async call(channel, method, payload) {
+        if (host.offline) {
+          const error = new Error('host offline');
+          error.code = 'session-tree/host_unavailable';
+          throw error;
+        }
+        host.calls.push({ channel, method, payload: cloneState(payload || {}) });
+        if (method === 'load') {
+          return {
+            ok: true,
+            value: {
+              state: cloneState(host.state),
+              revision: host.state.revision,
+              changed: host.changed,
+              updatedAt: null,
+            },
+          };
+        }
+        if (method === 'command') {
+          if (payload.expectedRevision < host.state.revision) {
+            return { ok: false, error: { code: 'session-tree/stale_revision', message: 'stale revision' } };
+          }
+          const combined = Object.assign({}, payload.args || {}, { command: payload.command });
+          const out = applyCommand(host.state, combined, { sessionIds: host.sessionIds });
+          host.state = out.state;
+          host.changed = out.changed;
+          return {
+            ok: true,
+            value: {
+              state: cloneState(out.state),
+              revision: host.state.revision,
+              result: out.result,
+              changed: out.changed,
+              updatedAt: null,
+            },
+          };
+        }
+        if (method === 'lifecycle') {
+          if (!host.lifecycle) return { ok: false, error: { code: 'session-tree/unsupported', message: 'lifecycle mock missing' } };
+          try {
+            const value = await host.lifecycle(payload.method, payload.payload || {}, host);
+            return { ok: true, value };
+          } catch (error) {
+            const rawCode = error && error.code ? String(error.code).replace(/^session-tree\//, '') : 'lifecycle_failed';
+            return {
+              ok: false,
+              error: {
+                code: 'session-tree/' + rawCode,
+                message: (error && error.message) || 'lifecycle failed',
+                ...(error && error.details ? { details: error.details } : {}),
+              },
+            };
+          }
+        }
+        return { ok: false, error: { code: 'session-tree/use-command', message: 'use command' } };
+      },
+    };
+    services.connection = { rpc: hostRpc };
+  }
+  
 
   const effects = [];
   function effect(fn, label) {
@@ -535,7 +671,17 @@ function createHarness(options = {}) {
     return { kind: 'sessionHeader', value: { sessionId: sessionId || 'hdr-9' } };
   }
 
+  async function settle(rounds = 14) {
+    for (let i = 0; i < rounds; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+      flushFrames();
+    }
+  }
+
   return {
+    host,
+    intervals,
+    settle,
     doc,
     view: windowObj,
     navigator,
@@ -1002,8 +1148,466 @@ const drain = () => new Promise((resolve) => setImmediate(resolve));
   ok(h.observers.every((observer) => observer.disconnected));
 }
 
+// --------------------------------------------- Host single-writer command layer
+function toastText(h) {
+  const host = h.doc.body.querySelector('.dsh-st-toasts');
+  if (!host) return '';
+  return Array.from(host.children || []).map((el) => el.textContent || '').join('\n');
+}
+
+async function hostTests() {
+  const initial = {
+    version: 1,
+    revision: 5,
+    workspaces: {
+      ws1: {
+        groups: [
+          { id: 'gA', name: 'A组', parentId: null, order: 0, collapsed: true },
+          { id: 'gB', name: 'B组', parentId: null, order: 1, collapsed: false },
+        ],
+        assignments: { s1: 'gA' },
+        sessionOrder: { s1: 0 },
+        ungroupedCollapsed: false,
+      },
+    },
+  };
+  {
+    const h = createHarness({ host: { state: initial } });
+    await h.settle();
+    const api = h.view.__DSH_SESSION_TREE__;
+    ok(h.instance, 'instance with host');
+    eq(api.hostMode, true);
+    eq(api.hostLoaded, true);
+    eq(api.state.revision, 5);
+    eq(api.state.workspaces.ws1.assignments, { s1: 'gA' });
+    eq(h.intervals.size, 1, 'host polling timer installed');
+    eq(Array.from(h.intervals.values())[0].ms, 2500);
+    eq(h.host.calls.filter((c) => c.method === 'load').length, 1);
+    eq(h.localStorage.getItem('dsh-session-tree.host-migrated.v1'), '1');
+
+    // UI mutation is a Host command; local state only adopts the committed answer.
+    const moved = await api.moveSession('ws1', 's2', 'gA');
+    eq(moved, true);
+    eq(h.host.state.revision, 6);
+    eq(h.host.state.workspaces.ws1.assignments.s2, 'gA');
+    eq(h.host.state.workspaces.ws1.sessionOrder.s2, 1);
+    eq(h.host.state.workspaces.ws1.groups.find((g) => g.id === 'gA').collapsed, false, 'UI assign expands target group');
+    eq(api.state.revision, 6);
+    eq(api.state.workspaces.ws1.assignments.s2, 'gA');
+    eq(api.canUndo(), true);
+    eq(api.canRedo(), false);
+    eq(h.host.calls.filter((c) => c.method === 'command').pop().payload.expectedRevision, 5);
+    eq(h.host.calls.filter((c) => c.method === 'save').length, 0, 'client never sends whole-state save');
+
+    // Undo / redo replay inverse commands through the Host.
+    eq(await api.undo(), true);
+    eq(h.host.state.revision, 7);
+    eq(h.host.state.workspaces.ws1.assignments.s2, undefined);
+    eq(api.state.workspaces.ws1.assignments.s2, undefined);
+    eq(api.canUndo(), false);
+    eq(api.canRedo(), true);
+    eq(h.host.calls.filter((c) => c.method === 'command').pop().payload.command, 'state.restore');
+
+    eq(await api.redo(), true);
+    eq(h.host.state.revision, 8);
+    eq(h.host.state.workspaces.ws1.assignments.s2, 'gA');
+    eq(api.state.workspaces.ws1.assignments.s2, 'gA');
+    eq(api.canUndo(), true);
+    eq(api.canRedo(), false);
+
+    // UI createGroup goes through group.create; rename txn stays open like the editor.
+    const created = await api.createGroup('ws1', null, { silent: true, assignSessionId: 's4' });
+    ok(created && created.id, 'created group returned');
+    eq(h.host.state.revision, 9);
+    ok(h.host.state.workspaces.ws1.groups.some((g) => g.id === created.id && g.name === '新分组'));
+    eq(h.host.state.workspaces.ws1.assignments.s4, created.id);
+    eq(api.state.workspaces.ws1.groups.some((g) => g.id === created.id), true);
+    eq(h.host.calls.filter((c) => c.method === 'command').pop().payload.command, 'group.create');
+
+    // An external writer (Agent / other window) advances the Host revision; the
+    // visible page notices it on poll, adopts it and drops its stale undo stack.
+    const external = applyCommand(h.host.state, { command: 'session.move', workspaceId: 'ws1', sessionId: 's3', groupId: 'gB' }, { sessionIds: h.host.sessionIds });
+    h.host.state = external.state;
+    h.host.changed = true;
+    await api.refreshFromHost();
+    await h.settle();
+    eq(api.state.revision, 10);
+    eq(api.state.workspaces.ws1.assignments.s3, 'gB');
+    eq(api.canUndo(), false, 'external update clears undo history');
+    eq(api.canRedo(), false);
+    includes(toastText(h), '其他窗口或 Agent', 'external change toast mentions external update');
+
+    // Stale-revision challenge: a command based on an old revision is rejected,
+    // the client re-loads the newer tree instead of overwriting it.
+    const external2 = applyCommand(h.host.state, { command: 'session.move', workspaceId: 'ws1', sessionId: 's5', groupId: 'gB' }, { sessionIds: h.host.sessionIds });
+    h.host.state = external2.state;
+    const staleResult = await api.moveSession('ws1', 's2', 'gB');
+    eq(staleResult, false);
+    eq(api.state.revision, 11);
+    eq(api.state.workspaces.ws1.assignments.s5, 'gB', 'newer external change survives');
+    eq(h.host.state.workspaces.ws1.assignments.s2, 'gA', 'stale command was not applied');
+    eq(api.canUndo(), false);
+    includes(toastText(h), '其他窗口或 Agent', 'stale revision toast mentions external update');
+
+    // Host offline: sidebar becomes read-only, no local write or optimistic edit.
+    const before = JSON.stringify(api.state.workspaces);
+    const callsBefore = h.host.calls.length;
+    h.host.offline = true;
+    const offlineMove = await api.moveSession('ws1', 's4', 'gA');
+    eq(offlineMove, false);
+    eq(api.hostMode, false);
+    eq(JSON.stringify(api.state.workspaces), before, 'offline write leaves local mirror untouched');
+    eq(h.host.state.workspaces.ws1.assignments.s4, created.id, 'offline move leaves host assignment unchanged');
+    eq(h.host.calls.length, callsBefore, 'offline RPC never reaches host');
+    includes(toastText(h), '只读', 'offline toast explains read-only state');
+    h.disposePlugin();
+    eq(api.hostMode, false);
+  }
+  {
+    // Legacy localStorage tree is migrated once with an explicit state.import,
+    // after which the remote Host state is authoritative.
+    const localState = {
+      version: 1,
+      revision: 12,
+      workspaces: {
+        ws1: {
+          groups: [{ id: 'gL', name: '本地组', parentId: null, order: 0, collapsed: false }],
+          assignments: { s1: 'gL' },
+          sessionOrder: { s1: 0 },
+          ungroupedCollapsed: false,
+        },
+      },
+    };
+    const emptyHost = { version: 1, revision: 0, workspaces: {} };
+    const h = createHarness({ host: { state: emptyHost }, localState });
+    await h.settle();
+    const api = h.view.__DSH_SESSION_TREE__;
+    eq(api.hostMode, true);
+    const imports = h.host.calls.filter((c) => c.method === 'command' && c.payload.command === 'state.import');
+    eq(imports.length, 1, 'legacy state migrated once');
+    eq(imports[0].payload.args.mode, 'replace');
+    eq(h.host.state.revision, 1);
+    eq(h.host.state.workspaces.ws1.groups[0].name, '本地组');
+    eq(api.state.workspaces.ws1.assignments.s1, 'gL');
+    eq(h.localStorage.getItem('dsh-session-tree.host-migrated.v1'), '1');
+    h.disposePlugin();
+  }
+  {
+    // Without Host or with failing loads the UI stays read-only, never writes.
+    const h = createHarness({ localState: initial });
+    await h.settle();
+    const api = h.view.__DSH_SESSION_TREE__;
+    eq(api.hostMode, false);
+    eq(h.intervals.size, 0);
+    const r = await api.moveSession('ws1', 's1', 'gA');
+    eq(r, false);
+    eq(api.hostMode, false);
+    includes(toastText(h), '只读');
+    h.disposePlugin();
+  }
+}
+
+async function lifecycleUiTests() {
+  const initial = {
+    version: 1,
+    revision: 7,
+    workspaces: {
+      ws1: {
+        groups: [{ id: 'gA', name: 'A组', parentId: null, order: 0, collapsed: false }],
+        assignments: { s1: 'gA', s2: 'gA' },
+        sessionOrder: { s1: 0, s2: 1 },
+        ungroupedCollapsed: false,
+      },
+    },
+  };
+  const renameCalls = [];
+  const archiveCalls = [];
+  const unarchiveCalls = [];
+  const createCalls = [];
+  const openCalls = [];
+  const archived = new Set();
+  const sessionsCreate = async ({ workspaceId }) => { createCalls.push(workspaceId); return 's-new'; };
+  const sessionsState = {
+    byId: {
+      s1: { id: 's1', title: '标题1' },
+      s2: { id: 's2', title: '标题2' },
+      s3: { id: 's3', title: '标题3' },
+    },
+  };
+  const workspaces = {
+    list: {
+      getSnapshot: () => ({
+        items: [{ workspaceId: 'ws1', path: 'D:/ability', sessionIds: ['s1', 's2', 's3'] }],
+        archivedSessionIds: archived,
+      }),
+    },
+  };
+  const uiWorkspace = {
+    requestSessionRename(sessionId, title) {
+      renameCalls.push([sessionId, title]);
+    },
+    async archiveSession(sessionId) {
+      archiveCalls.push(sessionId);
+      archived.add(sessionId);
+    },
+    async unarchiveSession(sessionId) {
+      unarchiveCalls.push(sessionId);
+      archived.delete(sessionId);
+    },
+    openSession(sessionId) { openCalls.push(sessionId); },
+  };
+  const lifecycleCalls = [];
+  let renameValid = true;
+  let archiveActive = [{ sessionId: 's1', title: '标题1' }];
+  let archiveTargets = ['s1', 's2'];
+  let unarchiveTargets = ['s1'];
+  const lifecycle = async (method, payload) => {
+    lifecycleCalls.push({ method, payload: cloneState(payload) });
+    if (method === 'group.batchRename') {
+      if (!renameValid) {
+        return {
+          valid: false,
+          applied: false,
+          plannedChanges: 0,
+          changes: 0,
+          total: 2,
+          skipped: 0,
+          errors: 1,
+          rows: [{ sessionId: 's1', oldTitle: '标题1', newTitle: null, status: 'error', error: { code: 'title_empty', message: '标题为空' } }],
+        };
+      }
+      const prefix = payload.prefix || '';
+      const suffix = payload.suffix || '';
+      const start = Number(payload.start === undefined ? 1 : payload.start);
+      const digits = Number(payload.digits === undefined ? 2 : payload.digits);
+      const title = (index, oldTitle) => (payload.mode === 'sequence' ? prefix + String(start + index).padStart(digits, '0') : prefix + oldTitle + suffix);
+      const rows = [
+        { sessionId: 's1', oldTitle: '标题1', newTitle: title(0, '标题1'), status: 'rename' },
+        { sessionId: 's2', oldTitle: '标题2', newTitle: title(1, '标题2'), status: 'rename' },
+      ];
+      const base = { valid: true, changes: 2, total: 2, skipped: 0, errors: 0, rows };
+      if (payload.apply !== true) return { ...base, applied: false, plannedChanges: 2 };
+      return {
+        ...base,
+        applied: true,
+        plannedChanges: 2,
+        changed: true,
+        renamed: rows.map((row) => ({ sessionId: row.sessionId, oldTitle: row.oldTitle, newTitle: row.newTitle })),
+        failures: [],
+      };
+    }
+    if (method === 'group.batchArchive') {
+      const base = { valid: true, targets: archiveTargets, active: archiveActive, group: { id: 'gA', name: 'A组' } };
+      if (payload.apply !== true) return { ...base, applied: false, plannedChanges: archiveTargets.length };
+      return { ...base, applied: true, changed: true, done: archiveTargets.slice(), failed: [] };
+    }
+    if (method === 'group.batchUnarchive') {
+      const base = { valid: true, targets: unarchiveTargets, group: { id: 'gA', name: 'A组' } };
+      if (payload.apply !== true) return { ...base, applied: false, plannedChanges: unarchiveTargets.length };
+      return { ...base, applied: true, changed: true, done: unarchiveTargets.slice(), failed: [] };
+    }
+    throw new Error('unexpected lifecycle ' + method);
+  };
+
+  const h = createHarness({
+    host: { state: initial, sessionIds: ['s1', 's2', 's3', 's-new'] },
+    lifecycle,
+    sessions: sessionsState.byId,
+    sessionsCreate,
+    workspaces,
+    uiWorkspace,
+  });
+  await h.settle();
+  const workspaceProvider = h.providers.find((provider) => provider.id.endsWith('.workspace'));
+  const groupProvider = h.providers.find((provider) => provider.id.endsWith('.group'));
+  const sessionProvider = h.providers.find((provider) => provider.id.endsWith('.session'));
+  ok(workspaceProvider, 'workspace context menu provider installed');
+  ok(groupProvider, 'group context menu provider installed');
+  ok(sessionProvider, 'session context menu provider installed');
+
+  // Single-session menu items: rename opens the native rename flow.
+  let sessionItems = sessionProvider.resolve({ sessionId: 's1' });
+  const renameItem = sessionItems.find((item) => item.id === 'rename-session');
+  ok(renameItem, 'session menu has rename item');
+  eq(renameItem.label, '重命名会话…');
+  renameItem.run();
+  eq(renameCalls, [['s1', '标题1']], 'rename item invokes native rename with the current title');
+  let archiveItem = sessionItems.find((item) => item.id === 'archive-session-toggle');
+  ok(archiveItem, 'session menu has archive toggle');
+  eq(archiveItem.label, '归档会话');
+  archiveItem.run();
+  await h.settle();
+  eq(archiveCalls, ['s1'], 'archive item calls native archiveSession');
+  eq(Array.from(archived), ['s1']);
+  sessionItems = sessionProvider.resolve({ sessionId: 's1' });
+  archiveItem = sessionItems.find((item) => item.id === 'archive-session-toggle');
+  eq(archiveItem.label, '取消归档', 'archived session menu offers unarchive');
+  archiveItem.run();
+  await h.settle();
+  eq(unarchiveCalls, ['s1'], 'unarchive item calls native unarchiveSession');
+  ok(!archived.has('s1'));
+
+  // Group menu entries.
+  const groupItems = groupProvider.resolve({ workspaceId: 'ws1', groupId: 'gA' });
+  const ids = groupItems.map((item) => item.id);
+  ok(ids.includes('batch-rename'), 'group menu has batch rename');
+  ok(ids.includes('batch-archive'), 'group menu has batch archive');
+  ok(ids.includes('batch-unarchive'), 'group menu has batch unarchive');
+  eq(groupItems.find((item) => item.id === 'batch-rename').disabled, false);
+
+  // New session: workspace menu creates immediately; group menu creates and assigns into the group.
+  const workspaceItems = workspaceProvider.resolve({ workspaceId: 'ws1', displayTitle: '工作区' });
+  const workspaceNew = workspaceItems.find((item) => item.id === 'new-session');
+  ok(workspaceNew, 'workspace menu has new session');
+  await workspaceNew.run();
+  await h.settle();
+  eq(createCalls, ['ws1'], 'workspace new session calls sessions.create');
+  eq(openCalls, ['s-new'], 'workspace new session opens created session');
+  const groupNew = groupItems.find((item) => item.id === 'new-session');
+  ok(groupNew, 'group menu has new session in group');
+  await groupNew.run();
+  await h.settle();
+  eq(createCalls, ['ws1', 'ws1'], 'group new session calls sessions.create');
+  eq(openCalls, ['s-new', 's-new'], 'group new session opens created session');
+  eq(h.host.state.workspaces.ws1.assignments['s-new'], 'gA', 'group new session assigns into group');
+
+  // Batch rename dialog: affix preview, sequence preview, apply.
+  groupItems.find((item) => item.id === 'batch-rename').run();
+  await h.settle();
+  let backdrop = h.doc.body.querySelector('.dsh-st-backdrop');
+  ok(backdrop, 'batch rename dialog opens');
+  let dialog = backdrop.querySelector('.dsh-st-dialog');
+  includes(dialog.textContent, '批量重命名组内会话');
+  includes(dialog.textContent, 'A组');
+  let fields = dialog.querySelectorAll('.dsh-st-dialog-field');
+  eq(fields.length, 4, 'prefix, suffix, start, digits fields');
+  fields[0].value = 'X';
+  fields[0].dispatchEvent({ type: 'input', target: fields[0] });
+  let debounce = Array.from(h.timers.values()).filter((timer) => timer.ms === 220).pop();
+  ok(debounce, 'input schedules debounce preview');
+  debounce.fn();
+  await h.settle();
+  let renameCallsSeen = lifecycleCalls.filter((call) => call.method === 'group.batchRename');
+  eq(renameCallsSeen.length, 1);
+  eq(renameCallsSeen[0].payload, {
+    workspace: 'ws1', group: 'gA', mode: 'affix', prefix: 'X', suffix: '', recursive: true, includeArchived: false, apply: false,
+  });
+  let previewStatus = dialog.querySelector('.dsh-st-dialog-message');
+  includes(previewStatus.textContent, '将改名 2 条');
+  let previewItems = dialog.querySelectorAll('.dsh-st-preview-item');
+  eq(previewItems.length, 2, 'preview lists two rows');
+  eq(previewItems[0].textContent, '标题1 → X标题1');
+  let applyBtn = dialog.querySelector('.dsh-st-btn-primary');
+  eq(applyBtn.disabled, false, 'valid preview enables apply');
+
+  const modeButtons = dialog.querySelectorAll('.dsh-st-mode');
+  eq(modeButtons.length, 2);
+  eq(modeButtons[1].dataset.mode, 'sequence');
+  modeButtons[1].click();
+  fields[0].value = 'S';
+  fields[2].value = '5';
+  fields[3].value = '3';
+  fields[0].dispatchEvent({ type: 'input', target: fields[0] });
+  debounce = Array.from(h.timers.values()).filter((timer) => timer.ms === 220).pop();
+  ok(debounce, 'sequence input schedules debounce preview');
+  debounce.fn();
+  await h.settle();
+  renameCallsSeen = lifecycleCalls.filter((call) => call.method === 'group.batchRename');
+  eq(renameCallsSeen.length, 2);
+  eq(renameCallsSeen[1].payload, {
+    workspace: 'ws1', group: 'gA', mode: 'sequence', prefix: 'S', start: 5, digits: 3, recursive: true, includeArchived: false, apply: false,
+  });
+  previewItems = dialog.querySelectorAll('.dsh-st-preview-item');
+  eq(previewItems[0].textContent, '标题1 → S005');
+  eq(previewItems[1].textContent, '标题2 → S006');
+  applyBtn.click();
+  await h.settle();
+  renameCallsSeen = lifecycleCalls.filter((call) => call.method === 'group.batchRename');
+  eq(renameCallsSeen.length, 3);
+  eq(renameCallsSeen[2].payload, {
+    workspace: 'ws1', group: 'gA', mode: 'sequence', prefix: 'S', start: 5, digits: 3, recursive: true, includeArchived: false, apply: true,
+  });
+  eq(h.doc.body.querySelector('.dsh-st-backdrop'), null, 'dialog closes after apply');
+  includes(toastText(h), '已重命名 2 个会话');
+
+  // Invalid preview disables apply and lists the offending row.
+  renameValid = false;
+  groupProvider.resolve({ workspaceId: 'ws1', groupId: 'gA' }).find((item) => item.id === 'batch-rename').run();
+  await h.settle();
+  backdrop = h.doc.body.querySelector('.dsh-st-backdrop');
+  ok(backdrop, 'invalid preview dialog stays open');
+  dialog = backdrop.querySelector('.dsh-st-dialog');
+  fields = dialog.querySelectorAll('.dsh-st-dialog-field');
+  fields[0].value = 'X';
+  fields[0].dispatchEvent({ type: 'input', target: fields[0] });
+  debounce = Array.from(h.timers.values()).filter((timer) => timer.ms === 220).pop();
+  debounce.fn();
+  await h.settle();
+  previewStatus = dialog.querySelector('.dsh-st-dialog-message');
+  includes(previewStatus.textContent, '有 1 条标题无效');
+  eq(dialog.querySelector('.dsh-st-btn-primary').disabled, true, 'invalid preview keeps apply disabled');
+  ok(dialog.querySelectorAll('.dsh-st-preview-item').some((li) => li.textContent.includes('标题为空')), 'invalid row error shown');
+  dialog.querySelector('.dsh-st-btn').click();
+  await h.settle();
+  eq(h.doc.body.querySelector('.dsh-st-backdrop'), null, 'cancel closes batch rename dialog');
+  renameValid = true;
+
+  // Batch archive previews first, then confirms (active sessions get a stop-activity warning).
+  archiveActive = [{ sessionId: 's1', title: '标题1' }];
+  groupProvider.resolve({ workspaceId: 'ws1', groupId: 'gA' }).find((item) => item.id === 'batch-archive').run();
+  await h.settle();
+  let archivePreview = lifecycleCalls.filter((call) => call.method === 'group.batchArchive' && call.payload.apply === false);
+  eq(archivePreview.length, 1);
+  eq(archivePreview[0].payload, { workspace: 'ws1', group: 'gA', recursive: true, apply: false });
+  backdrop = h.doc.body.querySelector('.dsh-st-backdrop');
+  ok(backdrop, 'archive confirmation dialog opens');
+  includes(backdrop.textContent, '归档运行中的会话');
+  includes(backdrop.textContent, '标题1');
+  backdrop.querySelector('.dsh-st-btn-danger').click();
+  await h.settle();
+  let archiveApply = lifecycleCalls.filter((call) => call.method === 'group.batchArchive' && call.payload.apply === true);
+  eq(archiveApply.length, 1);
+  eq(archiveApply[0].payload, { workspace: 'ws1', group: 'gA', recursive: true, apply: true, stopActivity: true });
+  includes(toastText(h), '已归档 2 个会话');
+
+  // Batch unarchive: no active warning, confirm, then apply without stopActivity.
+  groupProvider.resolve({ workspaceId: 'ws1', groupId: 'gA' }).find((item) => item.id === 'batch-unarchive').run();
+  await h.settle();
+  backdrop = h.doc.body.querySelector('.dsh-st-backdrop');
+  ok(backdrop, 'unarchive confirmation dialog opens');
+  includes(backdrop.textContent, '取消归档组内会话');
+  backdrop.querySelector('.dsh-st-btn-primary').click();
+  await h.settle();
+  const unarchiveApply = lifecycleCalls.filter((call) => call.method === 'group.batchUnarchive' && call.payload.apply === true);
+  eq(unarchiveApply.length, 1);
+  eq(unarchiveApply[0].payload, { workspace: 'ws1', group: 'gA', recursive: true, apply: true });
+  includes(toastText(h), '已取消归档 1 个会话');
+
+  // Nothing to archive / unarchive: no confirmation dialog.
+  archiveTargets = [];
+  groupProvider.resolve({ workspaceId: 'ws1', groupId: 'gA' }).find((item) => item.id === 'batch-archive').run();
+  await h.settle();
+  eq(h.doc.body.querySelector('.dsh-st-backdrop'), null, 'empty archive preview opens no dialog');
+  includes(toastText(h), '组内没有可归档的会话');
+  unarchiveTargets = [];
+  groupProvider.resolve({ workspaceId: 'ws1', groupId: 'gA' }).find((item) => item.id === 'batch-unarchive').run();
+  await h.settle();
+  eq(h.doc.body.querySelector('.dsh-st-backdrop'), null, 'empty unarchive preview opens no dialog');
+  includes(toastText(h), '组内没有已归档的会话');
+
+  h.disposePlugin();
+  eq(h.instance, undefined);
+}
+
+async function runHostTests() {
+  await hostTests();
+  await lifecycleUiTests();
+  console.log('HOST_CHECKS ' + checks);
+}
+
 function docHasStyle(doc) {
   return doc.head.children.some((el) => el.id === 'dsh-session-tree-style');
 }
 
+await runHostTests();
 console.log('PASS session_tree_selftest (' + checks + ' checks)');

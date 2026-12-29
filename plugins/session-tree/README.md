@@ -1,6 +1,6 @@
 # @dc165015/dsh-session-groups
 
-> **兼容 fork 公开发行版**：本包基于 westformula1 的 MIT 项目 [dsh-session-groups](https://github.com/westformula1/dsh-session-groups)（0.3.0），以 `@dc165015/dsh-session-groups@0.3.0-compat.2` 公开发布，将 DSH engines 放宽到 0.3 系列（在 DeepSeek Harness Desktop 0.3.0-rc.5 验证）。0.3.0-compat.2 增加会话标题菜单「复制 Session ID」的 `Ctrl+Shift+C` 快捷键与键帽提示（macOS 为 `⌘⇧C`）。功能、内部存储键与已有分组数据保持不变；改动与回滚见 [LOCAL_ADAPTATION.md](LOCAL_ADAPTATION.md)。源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
+> **兼容 fork 公开发行版**：本包基于 westformula1 的 MIT 项目 [dsh-session-groups](https://github.com/westformula1/dsh-session-groups)（0.3.0），以 `@dc165015/dsh-session-groups@0.3.0-compat.5` 公开发布。0.3.0-compat.3 将分组数据改为由 DSH Host 唯一写入、串行提交命令；新增 `session-tree` CLI 与运行时技能 `session-tree`，供任何有 shell 的 Agent 查看分组、移入/移出已有分组或在组内换位。0.3.0-compat.4 增加真实会话生命周期与批量整理：单个/组内新建会话、单会话与整组批量改名（前后缀或编号序列，带预览）、单会话和组内批量归档/取消归档（运行中会话须显式确认停止）；操作说明见 [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md)。0.3.0-compat.5 为文档与发布同步：npm 发布包首次完整包含 compat.4 的生命周期/批量整理代码、Agent 操作手册 `docs/AGENT_GUIDE.md`、`bin/` 与 `test/`，并给指南标注适用版本。侧栏所有编辑改走同一命令层，Host 不可用时只读。兼容 0.3/0.4 系列（在 DeepSeek Harness Desktop 0.4.0-rc.1 验证）。已有分组数据键与文件格式保持不变；改动与回滚见 [LOCAL_ADAPTATION.md](LOCAL_ADAPTATION.md)。源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
 
 在 DSH 桌面端（Web GUI）的左侧会话列表里，为**每个工作区内部**增加一层可嵌套的“会话分组”树。
 
@@ -50,9 +50,11 @@ DSH 原生的层级是：
 - **未分组一等公民**：未分组会话同样可以排序（右键会话 → 排序），未分组行支持右键新建会话 / 折叠 / 恢复默认顺序；没有未分组会话时不显示“未分组 0”；拖动会话到工作区空白处时会临时出现“未分组”投放目标
 - **撤销 / 重做**：`Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`，内存历史最多 50 步（新建分组 + 改名算一步）；撤销删除会完整复原子分组、会话归属、组内顺序与折叠状态。导入（替换与合并）、重置、清空分组、批量操作各算一步，同样可以撤销；只有收到其他窗口的同步更新时才清空历史（那是未知的血统）
 - **分组管理面板**：工作区右键 → **管理分组…**，树状总览 + 名称过滤 + 批量展开 / 折叠 / 移动 / 删除（一次确认，列出数量）/ 按名称排序；Esc 关闭
-- 分组和归类关系自动落盘到 DSH 主目录（原子写入并保留 `.bak` 备份），浏览器 `localStorage` 只作为缓存和降级
+- 分组和归类关系由 DSH Host 唯一写入并落盘到 DSH 主目录（原子写入并保留 `.bak` 备份）；浏览器 `localStorage` 只作为只读缓存
 - 支持导出 / 导入分组数据：导入对话框可选 **替换**（现行为，合法空文件经确认后清空）或 **合并**（按分组 id 幂等合并、同名自动去重，并预览“新增 N 组 / 更新 M 组 / 归类变更 K 条”）
-- 同一浏览器的多个标签页通过 `localStorage` 事件自动同步；写盘使用期望修订号校验，过期的窗口不会覆盖较新的分组
+- 侧栏约每 2.5 秒从 Host 检查修订，窗口回到前台时立即检查；其他窗口或 Agent 的改动会自动刷新，并清空当前侧栏的撤销历史；Host 不可用时侧栏只读并提示
+- **Agent 管理现有分组与会话生命周期**：运行时技能 `session-tree` 或 `node bin/session-tree.mjs` 可列分组、查看成员、搜索会话，把会话移入指定分组、在组内定位或移出到未分组；还可新建会话（可直接入组）、单会话改名、归档/取消归档，以及整组批量改名（前后缀或编号序列，带预览）、批量归档/取消归档（默认含子分组；运行中会话须 `--stop-activity` 才停止并归档）。不开放分组创建/删除、会话删除或跨工作区移动。命令统一由 Host 串行校验，输出稳定 JSON
+- **侧栏会话操作菜单**：会话右键菜单增加「重命名会话…」「归档会话/取消归档」；分组右键菜单增加「批量重命名会话…」「归档组内会话…」「取消归档组内会话」。批量改名对话框支持前后缀/编号序列、起始编号与位数、包含子分组与已归档会话，先预览再应用；批量归档/取消归档先确认，遇到运行中工作会单独确认停止并归档。
 - 工作区右键菜单增加：新建会话、新建分组、显示全部会话、展开全部分组、折叠全部分组、管理分组、自动展开会话、清空分组、导出分组数据、导入分组数据
 - **自动展开策略可配置**：工作区右键 → 自动展开会话 → 总是 / 仅当分组会话被隐藏时 / 从不（“从不”时会一次性提示被隐藏的会话数量）
 - **深色主题适配**：所有颜色走 DSH `--dsw-*` token，另带 `body[data-ds-dark-theme]` 兜底；深浅主题下文字对比度均有自动化校验（`test-theme.mjs`）
@@ -94,12 +96,14 @@ DSH 原生的层级是：
 13. 分组外观：右键分组 → **外观** → 选择 8 种颜色之一或 6 种图标之一（再次选择当前颜色可取消）。
 14. 键盘：Tab 进入分组树后，↑/↓ 在分组间移动，←/→ 折叠展开或进出子级，Home/End 到首/尾，Enter/Space 折叠切换，F2 改名，Shift+F10（或菜单键）打开右键菜单；新建会话/分组也可通过官方工作区行的 Shift+F10 菜单完成。
 
+15. Agent 管理分组内的会话：Agent 可读取或调用运行时技能 `session-tree`，也可运行 `node <插件安装目录>\bin\session-tree.mjs group list`；新建、改名、归档/取消归档与批量整理的完整命令见 [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md)。
+
 > 分组树只出现在原生“分组方式 = 工作区 / 工作区树”的列表中。搜索结果是临时平铺列表，不显示分组；切回工作区列表后分组会恢复。
 
 ## 安装
 
 ```powershell
-dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.2
+dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.5
 ```
 
 或在 DSH 的插件市场 / 插件管理界面里安装。安装后刷新 Web GUI（Ctrl+R）即可加载。
@@ -117,11 +121,11 @@ dsh plugin --profile desktop add link:C:\path\to\dsh-session-groups
 ## 数据与重置
 
 - 落盘位置：`$DSH_HOME/storages/dsh-session-tree/state.json`。默认 `$DSH_HOME` 是 `C:\Users\<你>\.dsh`（Windows）或 `~/.dsh`；设置过 `DSH_HOME` 时以该变量为准。
-- 每次修改分组后约 250ms 防抖写入；写入先写临时文件再 `rename` 原子替换，并把上一版保留为 `state.json.bak`。
-- 浏览器 `localStorage["dsh-session-tree.state.v1"]` 仍会同步写入，作为启动缓存与宿主不可用时的降级；首次升级时如果磁盘上还没有数据，会自动把现有 localStorage 分组搬到磁盘。
-- `state.revision` 是单调递增的本地编辑计数：启动时如果浏览器里的 revision 比磁盘文件新（例如刚改完就关闭页面），会以浏览器版本为准并重新写盘，避免丢失最后一次修改。
-- 同时打开多个窗口时，客户端保存会带上期望修订号 `expectedRevision`，宿主比较磁盘上的 revision 后才写入：落后窗口的保存会得到 `stale-revision`，客户端随即载入较新状态并提示“已同步另一个窗口的分组更新”（若本地还有更新的编辑，则用磁盘最新 revision 重试一次保存）。旧客户端不带该字段时仍按原行为写入。
-- 启动时如果宿主路由暂时不可用（宿主插件/服务器尚未就绪），客户端会按 1s / 4s / 16s 退避重试三次；仍失败才提示“宿主持久化不可用”，期间分组照常保存在 `localStorage`。
+- DSH Host 是唯一写者：侧栏编辑、导入、撤销/重做与 Agent CLI 都提交到同一 Host 串行命令层，成功后才原子写盘（临时文件 + `rename`，上一版保留为 `state.json.bak`）；修订号 `state.revision` 只在 Host 写入时递增。
+- 浏览器 `localStorage["dsh-session-tree.state.v1"]` 只作为启动缓存和只读离线镜像；Host 不可用期间禁止任何本地写入。旧版本留下的 localStorage 分组在首次连接 Host 时通过 `state.import`（合并）迁移一次，并打上迁移标记。
+- 侧栏发送每条命令都带 `expectedRevision`；落后窗口会收到 `stale_revision`，重新载入 Host 最新状态、清空撤销历史并提示“已同步来自其他窗口或 Agent 的分组更新”，不会覆盖较新的分组。同一 `requestId` 的 CLI 请求在短期内返回缓存结果。
+- 侧栏每 2.5 秒检查 Host 修订（页面可见时；`visibilitychange`/`focus` 也会立即检查）；修订变化才拉取并重绘。Host 启动期间不可用会按 1s / 4s / 16s 退避重试三次，之后提示“分组当前为只读”。
+- Agent CLI 通过 `$DSH_HOME/storages/dsh-session-tree/inbox` 与 `outbox` 的原子 JSON 文件与 Host 通信：Host 约 250ms 轮询、串行处理；CLI 等待 15 秒，超时返回 `timeout` 与退出码 1，结果未知时不自动重试写入；陈旧队列文件按保留期清理。
 - 历史版本曾在部分渲染时写坏组内序号（同组出现重复 `sessionOrder`）；加载时会自动检测并按键值排序后重编号 `0..n-1`，归类关系不变。
 - 数据只在本机；不会上传，也不会跨设备同步。需要迁移时用“导出 / 导入分组数据”。
 - 重置所有分组：右键工作区 → **清空分组**（只清空该工作区；有确认，可撤销），或在开发者工具 Console 执行
@@ -189,22 +193,22 @@ window.__DSH_SESSION_TREE__.importJson(text)  // 打开导入对话框（替换 
 - `MutationObserver` 监听侧边栏树容器（`role="tree"` 的父级）内的行结构增减；聊天区活动或插件自身分组标题的增删不会触发重算。
 - 分组右键菜单通过 `ctx.contextMenus` 注册插件私有 target；未分组行与分组行各有一个私有 target；会话/工作区菜单通过官方 API 追加动作。右键菜单服务不可用时只提示“右键菜单不可用”，不会退化成重命名。
 - 归类关系按 `workspaceId → sessionId → groupId` 保存；不修改会话数据。
-- 撤销历史是内存快照栈（`workspaces` 的 JSON 快照，最多 50 条），不落盘、不跨窗口；撤销写入时走强制保存，`revision` 继续单调递增。
+- 撤销历史是侧栏内存快照栈（`workspaces` 的 JSON 快照，最多 50 条），不落盘、不跨窗口；撤销/重做通过 Host 的 `state.restore` 命令写入，`revision` 继续单调递增；其他窗口/Agent 改动同步到达时清空历史，Agent 改动不进入侧栏 Ctrl+Z。
 - 组内拖拽排序使用插件私有 MIME `application/x-dsh-session-tree-session`，官方 `text/plain` payload 保持不动；悬停到会话行时接管插入位置，悬停到工作区空白处时投放为“未分组”。
 - 深色主题以 `body[data-ds-dark-theme]` 为准（DSH 主题运行时在浅/深/系统三种偏好下都会设置该属性），不用 `prefers-color-scheme` 猜测，避免“显式浅色偏好 + 深色系统”被误判。
-- 宿主半侧通过 `ctx.webServer` 注册已认证的 `/session-tree` 前缀路由（`load` / `save`），用官方 Connection 的 `requestRejection` 校验浏览器凭证；不依赖浏览器端 `connection.rpc` 的 HTTP 转发。
-- 宿主只做结构校验、大小上限和原子文件写入；名称、父链、归类关系仍由客户端 `sanitizeState` 修正。`save` 支持可选的 `expectedRevision` 做比较并交换；读文件前先 `stat` 检查大小。
-- 宿主路由重复注册（例如 HMR 重载时旧实例仍挂载）会识别为“已挂载”继续复用；其他注册失败以 error 级别记录，客户端会退回 `localStorage` 并提示。
-- Connection 服务不可用（例如非 Web combo）时只允许回环地址访问；客户端仍照常退回 `localStorage`。
+- Host 半侧通过 `ctx.webServer` 注册已认证的 `/session-tree` 前缀路由（`load` / `command`），用官方 Connection 的 `requestRejection` 校验浏览器凭证；旧整份 `save` 已禁用并返回 `use_command`。网络路由只接受 UI 命令白名单，Agent 写命令只走 CLI 队列。
+- 状态操作集中在纯模块 `lib/tree-core.js`（`applyCommand`），校验工作区归属、分组存在性、锚点同组与位置合法性；名、父链、归类关系等加载时由 `sanitizeState` 安全降级。Host 串行队列基于最新状态做 `expectedRevision` 比较并交换；读文件前先 `stat` 检查大小，损坏时优先读 `.bak`，两者都坏则 `storage_corrupt` 零写入。
+- Host 启动时在 `ctx.skills` 可用的情况下注册运行时技能 `session-tree`（`source: "runtime"`；注册失败只警告，不影响侧栏/CLI），正文取自 `docs/AGENT_GUIDE.md` 并附带 CLI 绝对路径与当前 Electron 运行时路径/回退说明。不新增 Host 工具，也不依赖或修改 `ops-ptc`、`pinnedHostTools`、`ops-tools.user.json` 或任何 dsh-ops 配置。
+- 宿主路由重复注册（例如重载时旧实例仍挂载）会识别为“已挂载”并跳过新队列/技能；其他注册失败以 error 级别记录，客户端进入只读。Connection 服务不可用（例如非 Web combo）时只允许回环地址访问。
 
 ## 兼容性
 
-- 目标版本：DSH `0.2.2-rc.1` 及以上的 0.2.2 系列，或 `0.3.0` 系列（桌面端 Web GUI；上游在 `0.2.2-rc.5` 验证，本兼容 fork 在 `0.3.0-rc.5` 验证）。
+- 目标版本：DSH `0.2.2-rc.1` 及以上的 0.2.2 系列、`0.3.0` 系列或 `0.4.0` 系列（桌面端 Web GUI；上游在 `0.2.2-rc.5` 验证，本兼容 fork 在 `0.4.0-rc.1` 验证）。
 - 依赖官方行上的 `data-row-key` 约定和 `sidebar.workspaces` 区域的 DOM 结构。DSH 大版本升级后如果行结构变化，需要同步调整 `sectionForElement` / `wrapperOf`。
-- 宿主落盘依赖 Web combo 的 `webServer` 与 `connection` 服务；`connection` 缺失时只允许回环地址读写，不退回 localStorage。
+- 宿主落盘依赖 Web combo 的 `webServer` 与 `connection` 服务；`connection` 缺失时只允许回环地址读写。侧栏离线时只读，不退回 localStorage 写入。
 - 不使用构建步骤：直接编辑 `lib/client.js` 即可。DSH 的 Web 组合默认挂载 `dsh-client-hmr`，它每 500ms 轮询插件客户端包的 mtime/ctime/size，变化后通过 SSE 自动**热替换**该插件（通常半秒内生效，无需刷新）；热替换失败不会回滚，分组树可能暂时不出现，此时看 Console 或到“设置 → 插件”重试。
 - 需要手动重载时注意：**DSH 桌面端 Windows 生产包没有注册 `Ctrl+R` 的 Reload 快捷键**（应用菜单只保留 F12 开发者工具），请按 F12 → DevTools → Console 执行 `location.reload()`（或点 DevTools 的刷新按钮，右键它可 Hard reload）；也可以“设置 → 插件”里关闭再启用本插件，或退出 DSH 后重启。
-- 修改 `lib/index.js`（宿主半侧）需要重启 DSH：宿主代码只在宿主启动时加载。
+- 修改 `lib/index.js`（宿主半侧）后，需让 profile 重新加载该 bundle：重新安装本地目录包，或在插件管理中关闭再启用该插件（`set_plugin`）触发 recomposition；实际是否无需重启以运行中 Host 的命令探测为准。Client 变更仍由 Client HMR 处理。
 
 ## 已知限制
 
@@ -221,5 +225,6 @@ window.__DSH_SESSION_TREE__.importJson(text)  // 打开导入对话框（替换 
 - 触摸设备上分组操作按钮常显、长按标题 500ms 打开菜单；长按后的点击会被抑制，不会误折叠。
 - 分组数据落在 `$DSH_HOME` 下；同一台机器、同一个 DSH 主目录的多个 profile 共用一份文件，不同主目录不共享，也不会跨设备同步。
 - 不支持跨工作区移动会话或分组：拖拽到其他工作区时会给出提示并拒绝；跨区需求应通过“在目标工作区新建会话”完成，而不是移动。
-- 落盘依赖 `webServer` 路由和 Connection 认证；`connection` 缺失时只允许回环地址访问。客户端 RPC 失败或宿主不可用时，数据保留在浏览器 `localStorage`，并在 Console 给出警告。
+- 落盘依赖 `webServer` 路由和 Connection 认证；`connection` 缺失时只允许回环地址访问。Host 未运行或不可用时，侧栏只读并提示，CLI 以结构化错误退出，不做本地写入。
+- Agent 管理边界：只允许把工作区内已有会话移入已有分组、在组内换位或移出到未分组；不支持 Agent 创建/删除/改名分组、移动或删除会话、跨工作区移动。这些操作仍只由用户在侧栏完成。
 - 插件通过 DOM 增强官方列表，不提供官方 API 级别的替换；如果 DSH 改变侧边栏 DOM 结构，需要适配。
