@@ -9,6 +9,7 @@
 群聊 Group-Chat（npm 包名 `@dc165015/dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
 
 
+> **2.9.1（文档）：** 给 Agent 的详细使用指南 [docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md) 补充 2.8.0 普通 DSH 会话输入框「优先级 / 要求回复」控件说明（§12.1：按会话生效、仅人类可改、消息被领取时以「【会话消息设置】」动态上下文注入、最多 3 条、默认组合不注入、`turn/end` 清除、与群消息 `priority`/`receipt` 的区别），版本速查补 2.9.1 / 2.8.0 行；版本快照更新为 2.9.1，代码与 278 项测试不变。（278 tests）
 > **2.9.0（新增）：** 免重启的实时移交：新增模型工具 `group_talk_handover`（默认随 `allowAgentHandover: true` 开启），含四个动作——`rebind_session`（把成员的旧会话改绑到新会话，保留别名/席位/群主/主答并带走未结回执）、`move_to_workspace`（把本会话移入目标工作区，可排在指定会话之前）、`replace_pinned`（用本会话替换固定会话里的某个会话）、`schedule_involve`（把本会话加入定时任务的 involved 列表，公开接口只增不减）；HTTP 新增 `rebindSession`。`rebind_session` 仅人类、群主或受影响会话本人可用，受影响会话自改时还要 `allowAgentHandover` 开启；工作区树的分组/重排仍由 session-tree 插件负责。（278 tests）
 > **2.8.1（改进）：** 普通会话输入框的优先级下拉左侧加上「优先级」文字标签（英文界面为 Priority）。（274 tests）
 > **2.8.0（新增）：** 普通 DSH 会话（不是群面板）的输入框右侧加入两个控件——**「优先级」**（低/中/高，默认低：低=排最后、中=排队、高=排最前）与 **「要求回复」**（默认开；关闭表示「你看着办」，可不回）。选择按会话保存在 Host（`sessionCompose`，仅人类可通过 HTTP `setSessionCompose` 修改，`GET ?compose=1` 只返回该项）；消息进入 Agent 收件箱时记录该选择，被领取（claimed）进入回合时作为动态系统提示上下文注入（默认「低 + 要求回复」不注入，保持原行为），`turn/end` 清除；选「高」保存时会把本会话已排队的消息 `steer` 到最前。（274 tests）
@@ -624,7 +625,7 @@ node --test test/*.test.mjs
 - **2.8 新增**：普通 DSH 会话输入框的「优先级」（低/中/高，默认低）与「要求回复」（默认开）控件，按会话保存；Agent 处理该消息的回合会收到一条动态说明，默认选择不注入。
 - **2.9 新增**：免重启的实时移交 `group_talk_handover`（`rebind_session` / `move_to_workspace` / `replace_pinned` / `schedule_involve`）与人类专用 HTTP `rebindSession`。
 
-## 验证状态（2.9.0）
+## 验证状态（2.9.1）
 
 自动化验证（源码，本机）：
 
