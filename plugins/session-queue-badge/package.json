@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-queue-badge",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "description": "Shows queued message counts on sidebar session rows, batches queued messages at the next turn, and adds a Quote entire message action to chat messages.",
   "exports": {

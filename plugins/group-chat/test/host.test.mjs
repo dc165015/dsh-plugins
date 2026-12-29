@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { apply, buildTools } from '../lib/index.js'
+import { apply, buildGlobalTools, buildTools } from '../lib/index.js'
 
 test('Host mount registers /group, installs member tools, and uninstalls on dissolve', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-group-talk-l-host-'))
@@ -169,18 +169,23 @@ test('Host mount registers /group, installs member tools, and uninstalls on diss
   }
 })
 
-test('model tool schemas follow allowAgentCreate and allowAgentManage', () => {
+test('model tool schemas include global group tools and scoped member tools', () => {
   const names = (flags) => buildTools({
-    config: { allowAgentCreate: false, allowAgentManage: false, allowAgentNote: true, ...flags },
+    config: { allowAgentNote: true, allowAgentHandover: true, allowAgentDelegate: false, ...flags },
   }).map((tool) => tool.name).sort()
   const base = ['group_talk_handover', 'group_talk_history', 'group_talk_leave', 'group_talk_list', 'group_talk_note', 'group_talk_relay', 'group_talk_relay_reply', 'group_talk_send']
-  assert.deepEqual(names({}), base)
-  assert.deepEqual(names({ allowAgentHandover: false }), base.filter((name) => name !== 'group_talk_handover'))
-  assert.deepEqual(names({ allowAgentNote: false }), base.filter((name) => name !== 'group_talk_note'))
-  assert.deepEqual(names({ allowAgentCreate: true }), [...base, 'group_talk_create'].sort())
-  assert.deepEqual(names({ allowAgentManage: true }), [...base, 'group_talk_manage'].sort())
-  assert.deepEqual(names({ allowAgentDelegate: true }), [...base, 'group_talk_delegate'].sort())
-  assert.equal(names({ allowAgentCreate: true, allowAgentManage: true, allowAgentDelegate: true }).length, 11)
+  const global = ['group_talk_create', 'group_talk_invite', 'group_talk_manage', 'group_talk_sessions', 'session_notice', 'session_notice_ack']
+  assert.deepEqual(names({}), [...base, ...global].sort())
+  assert.deepEqual(names({ allowAgentHandover: false }), [...base.filter((name) => name !== 'group_talk_handover'), ...global].sort())
+  assert.deepEqual(names({ allowAgentNote: false }), [...base.filter((name) => name !== 'group_talk_note'), ...global].sort())
+  assert.deepEqual(names({ allowAgentDelegate: true }), [...base, ...global, 'group_talk_delegate'].sort())
+  assert.equal(names({ allowAgentDelegate: true }).length, 15)
+  const scoped = buildTools({ config: { allowAgentNote: true, allowAgentDelegate: true, allowAgentHandover: true } }, { global: false })
+    .map((tool) => tool.name).sort()
+  assert.deepEqual(scoped, [...base, 'group_talk_delegate'].sort())
+  const globalOnly = buildGlobalTools({ config: { allowAgentNote: true, allowAgentDelegate: true, allowAgentHandover: true } })
+    .map((tool) => tool.name).sort()
+  assert.deepEqual(globalOnly, global.sort())
   const sendSchema = buildTools({ config: { allowAgentNote: true } }).find((tool) => tool.name === 'group_talk_send')
   assert.equal(typeof sendSchema.parameters.properties.replyOwner?.description, 'string', 'the tool exposes an explicit replyOwner selector')
   assert.equal(sendSchema.parameters.properties.receiptByMinutes?.type, 'integer', '2.7.1: a send can set its own receipt deadline')

@@ -1,3 +1,17 @@
+## 2.11.0
+
+- **跨会话通知 `session_notice` / `session_notice_ack`（用户 2026-12-29）**：任意普通 Agent 会话可向另一个普通会话发定向通知。`priority` 五档：`极高` 用 `agent.steer` 插入下一步（可插正在跑的回合），`高` 插入 `next-turn` 队列最前（保留本会话直接人类消息在首位），`中` 排在 `低`/`极低` 之前，`低` 排现有排队末尾，`极低` 持久化 `held`，等目标 `idle` 且 `next-turn`/`next-step` 均为空后投递。`to` 支持 sessionId 或唯一精确标题（回退 `group_talk_sessions` 可见会话）；拒绝给自己的通知、空消息/超过 12000 字、非法优先级/回执时限。默认要求回执（30 分钟，可 `receiptByMinutes` 1–1440 覆盖；`receipt:false` 关闭）；通知信封首行为 `【别的会话发给我的任务】`，含通知编号、来源、优先级、ISO 回执截止与 `session_notice_ack({"noticeId":"…"})` 指示。`session_notice_ack` 仅目标会话可调用，重复调用返回 `already-acked` 不重发；回执（`【通知回执】`，超时后回执标注 `超时后回执`）立即入来源会话普通队列。后台巡检在超时未回执且未通知过时向来源会话发一次 `【回执超时】`；回执只表示收到，不代表任务完成。通知状态持久化于 group store 的 `notices`，失败记录 `lastError`。
+- **队列/聊天分类标签**：`session-queue-badge` 识别通知、通知回执、回执超时和旧签批消息，在队列批处理说明及 sender 概览中按类别标签归类（通知按五档优先级排序）；旧 topic card 归为 `需要你处理的事项（签批）`。`group-talk` 客户端的已投递消息标签也显示 `别的会话发给我的任务` 与 `需要你处理的事项（签批）` 分类。
+- **面板“signal timed out”修复（用户 2026-12-29 报错）**：`GET /api/group-talk-l` 客户端超时由 10 秒放宽到 30 秒（POST 保持 45 秒）；超时显示本地化「请求超时，正在自动重试…」，后续成功轮询（含 304）自动清除该瞬时错误，非超时错误仍保持到用户操作。修复此前 `catch` 已设置错误但成功/304 从不 `setError(null)` 导致红色提示常驻的问题。
+- **测试**：新增 `test/notices.test.mjs` 与 `test/agent-lifecycle.test.mjs`；`npm test` 291 项（290 通过、1 项 POSIX-only 跳过）。同步更新 `README*`/`SECURITY.md`/`docs/AGENT-GUIDE.md`。
+
+## 2.10.0
+
+- **任意 Agent 可建群、拉人和管理群（用户 2026-12-29）**：新增四个全局模型工具 `group_talk_sessions`、`group_talk_create`、`group_talk_invite`、`group_talk_manage`，注册在所有普通 Agent scope，不需要先在任何活跃群内；原有的 `group_talk_list/send/history/leave/note/relay/relay_reply/handover` 仍按成员关系安装。`allowAgentCreate`、`allowAgentInvite`、`allowAgentManage` 默认改为 `true`，并可在群聊设置对话框「Agent 权限」卡片中逐项开关（仅人类可改，持久化到 `settings.agentPermissions`，重载后仍生效）。`group_talk_manage` 仍仅群所有者可用，包含 `add_member`、`remove_member`、`set_role`、`set_alias`、`set_organizer`、`rename`、`set_topic`、`set_rules`、`pause`、`resume`、`sensitivity`、`redact`、`cleanup_missing`、`dissolve`、`delete`（`confirm:true`），即默认允许踢人、解散、删除。
+- **默认成员名称与角色**：`create` / `invite` / `manage(add_member)` 的成员可按 `sessionId` 或精确会话标题指定（`group_talk_sessions` 返回 id/标题；重复标题报 `session-title-ambiguous` 并列出候选，找不到报 `session-not-found`）。省略 `alias` 时按会话标题生成（非字母/数字/`_`/`-` 连续替换为 `-`、去首尾、32 字符上限、重名/冲突加 `-2`/`-3`、规避 `all` 与 `human`），不可用时回退 `member-N`；省略 `role` 时默认 `Researcher`（中文「研究员」，`DEFAULT_ROLE` 由 Participant 改为 Researcher）。人类面板的新建群聊与拉人表单默认角色也改为「研究员」，选择会话时自动填入标题别名，手工改过别名后不再跟随。
+- **设置界面**：`SettingsModal` 新增「Agent 权限」三开关与提示；`GroupCenter` 读取 `GET` 中的 `agentPermissions`，切换时 POST `setAgentPermissions` 并刷新。`GroupService.setAgentPermissions` / `agentPermissions` 持久化由 `normalizeSettings` 保留。HTTP `setAgentPermissions` 仅人类可调。
+- **测试**：新增 `test/agent-lifecycle.test.mjs`（全局四工具、非成员建群、标题别名去重、默认 Researcher、按标题歧义、owner-only 邀请、set_alias/remove_member、权限持久化与关闭后工具拒绝）；更新 config/host 用例与 client 渲染用例（默认角色、AddMemberModal 标题别名、SettingsModal 三开关）。`npm test`：283 项（282 通过、0 失败、1 项仅 POSIX 用例在 Windows 跳过）。
+
 ## 2.9.1
 
 - **文档版本**（用户 2026-12-29）：给 Agent 的详细使用指南 `docs/AGENT-GUIDE.md` 补上 2.8.0 普通 DSH 会话输入框「优先级 / 要求回复」控件说明（§12.1：按会话生效、仅人类可改、消息被领取时以「【会话消息设置】」动态上下文注入、最多 3 条、默认组合不注入、`turn/end` 清除、与群消息 `priority`/`receipt` 的区别）；版本速查补 2.9.1 / 2.8.0 行；README / README.en / SECURITY 的版本快照更新为 2.9.1。代码与测试未变：278/278。

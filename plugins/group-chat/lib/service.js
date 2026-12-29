@@ -50,6 +50,7 @@ import { chargeSend, dayKey, estimateTextTokens, recordActualUsage, usageView } 
 import { DAILY_LIMIT_FIELDS, normalizeDailyLimitPatch, normalizeStoredLimits } from './limits.js'
 import { Metrics } from './metrics.js'
 import { createDshAdapter } from './adapters.js'
+import { SessionNoticeService } from './notices.js'
 import { redactForExport, scanSecrets } from './secrets.js'
 import { hasPresetRole, roleIdOf, roleMatches } from './roles.js'
 import { closeWindow, dequeueHead, enqueue, openWindow, releaseState, shouldQueue } from './serial.js'
@@ -70,7 +71,7 @@ import {
   trimRelays,
 } from './relay.js'
 
-const DEFAULT_ROLE = 'Participant'
+const DEFAULT_ROLE = 'Researcher'
 const OWNER_ROLE = 'owner'
 /** Role ids allowed to write an audited note / delegate a subagent. */
 const NOTE_ROLE_IDS = new Set(['secretary', 'organizer', 'security'])
@@ -84,7 +85,7 @@ const DELEGATION_WRITE_TOOLS = [
 const DELEGATION_DENY = [
   'group_talk_list', 'group_talk_send', 'group_talk_history', 'group_talk_leave',
   'group_talk_manage', 'group_talk_create', 'group_talk_note', 'group_talk_delegate',
-  'group_talk_relay', 'group_talk_relay_reply',
+  'group_talk_relay', 'group_talk_relay_reply', 'group_talk_sessions', 'group_talk_invite',
 ]
 /** Synthetic member used when the human operator addresses a legacy group. */
 const HUMAN_MEMBER = Object.freeze({ sessionId: HUMAN_SESSION, alias: 'human', role: 'human', roleId: 'custom', duties: '', organizer: true })
@@ -252,6 +253,32 @@ function memberInput(raw, fallbackAlias, fallbackRole = DEFAULT_ROLE) {
   }
 }
 
+/** Derive a valid group alias from a session title (mirrors the panel rule). */
+export function aliasFromSessionTitle(title) {
+  const value = String(title ?? '').trim()
+  if (!value) return ''
+  const cleaned = value
+    .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/-+$/u, '')
+    .slice(0, 32)
+  if (!cleaned || fold(cleaned) === 'all' || fold(cleaned) === 'human') return ''
+  return cleaned
+}
+
+/** Pick a generated alias that does not collide with reserved or existing aliases. */
+function uniqueDefaultAlias(title, takenAliases, fallback) {
+  const base = aliasFromSessionTitle(title) || fallback
+  let candidate = base
+  let suffix = 2
+  while (takenAliases.has(fold(candidate)) || fold(candidate) === 'all' || fold(candidate) === 'human') {
+    const tail = `-${suffix}`
+    candidate = `${base.slice(0, Math.max(1, 32 - tail.length)).replace(/-+$/u, '')}${tail}`
+    suffix += 1
+  }
+  return candidate
+}
+
 /** Split a target into one selector kind and value. */
 export function parseTarget(value) {
   const raw = typeof value === 'string' ? value.trim() : ''
@@ -393,6 +420,13 @@ export class GroupService {
     this.noteHistory = new Map()
     this.metrics = new Metrics({ now })
     this.adapter = adapter ?? createDshAdapter(ctx, { log })
+    this.notices = new SessionNoticeService({
+      store,
+      ctx,
+      sessions: () => this.visibleSessions({ limit: 200 }),
+      log,
+      now,
+    })
     this.deliveryActive = 0
     this.deliveryQueue = []
     // Groups whose serial window is being released right now (single-writer).
@@ -406,6 +440,7 @@ export class GroupService {
       await this.#reconcilePending().catch((error) => this.log('could not reconcile stale pending deliveries', error))
       this.#applyStoredSerial()
       this.#applyStoredSecretScan()
+      this.#applyStoredAgentPermissions()
       await this.#maintenance().catch((error) => this.log('could not run the startup maintenance pass', error))
       // Queues survive a restart: the first window releases as soon as the
       // adapter is ready, otherwise a room could stay silent until a poll.
@@ -437,6 +472,52 @@ export class GroupService {
   #applyStoredSecretScan() {
     const stored = this.store.state?.settings?.secretScan
     if (typeof stored === 'boolean') this.config.secretScan = stored
+  }
+
+  /** Merge persisted agent permission overrides (panel) onto the resolved config. */
+  #applyStoredAgentPermissions() {
+    const stored = this.store.state?.settings?.agentPermissions
+    if (!stored || typeof stored !== 'object') return
+    if (typeof stored.create === 'boolean') this.config.allowAgentCreate = stored.create
+    if (typeof stored.invite === 'boolean') this.config.allowAgentInvite = stored.invite
+    if (typeof stored.manage === 'boolean') this.config.allowAgentManage = stored.manage
+  }
+
+  /** Current model-tool permissions for the settings panel. */
+  agentPermissions() {
+    return {
+      create: this.config.allowAgentCreate === true,
+      invite: this.config.allowAgentInvite === true,
+      manage: this.config.allowAgentManage === true,
+    }
+  }
+
+  /** Toggle agent create/invite/manage permissions from the panel (person only). */
+  async setAgentPermissions(callerSessionId, patch = {}) {
+    if (callerSessionId !== HUMAN_SESSION) {
+      throw new GroupError('human-only', 'Only the human operator can change agent permissions.')
+    }
+    const next = {}
+    for (const key of ['create', 'invite', 'manage']) {
+      if (patch?.[key] !== undefined) {
+        if (typeof patch[key] !== 'boolean') throw new GroupError('bad-request', `agentPermissions.${key} must be a boolean.`)
+        next[key] = patch[key]
+      }
+    }
+    if (Object.keys(next).length === 0) throw new GroupError('bad-request', 'No agent permission was provided.')
+    await this.store.write((draft) => {
+      draft.settings = {
+        ...(draft.settings ?? {}),
+        agentPermissions: { ...(draft.settings?.agentPermissions ?? {}), ...next },
+        updatedAt: this.now(),
+        updatedBy: HUMAN_SESSION,
+      }
+    })
+    if (next.create !== undefined) this.config.allowAgentCreate = next.create
+    if (next.invite !== undefined) this.config.allowAgentInvite = next.invite
+    if (next.manage !== undefined) this.config.allowAgentManage = next.manage
+    this.log(`agent permissions updated: ${Object.keys(next).join(', ')}`)
+    return { agentPermissions: this.agentPermissions() }
   }
 
   /** Toggle the message credential scan from the panel (person only). */
@@ -717,6 +798,7 @@ export class GroupService {
       }
     }
     // A timed-out turn (or a retention trim) may have freed a serial window.
+    await this.notices.tick().catch((error) => this.log('could not run the session-notice pass', error))
     await this.drainQueues().catch((error) => this.log('could not release serial queues', error))
   }
 
@@ -1133,14 +1215,89 @@ export class GroupService {
     return resolveGroupReference(groups, reference)
   }
 
+  /** Read the Host session directory once; returns id -> session item. */
+  async #sessionItems() {
+    if (this.adapter.capabilities().listSessions !== true) return new Map()
+    const value = await this.adapter.listSessions(AbortSignal.timeout(5000))
+    return new Map((Array.isArray(value) ? value : []).map((item) => [String(item.sessionId), item]))
+  }
+
+  /** List visible ordinary sessions for model discovery (id and title only). */
+  async visibleSessions({ query = '', limit = 100 } = {}) {
+    let items
+    try {
+      items = await this.#sessionItems()
+    } catch (error) {
+      this.log('could not list visible sessions', error)
+      return []
+    }
+    const needle = fold(String(query ?? '')).trim()
+    const cap = Math.max(1, Math.min(200, Number.isInteger(limit) ? limit : 100))
+    return [...items.values()]
+      .filter((item) => item && item.sessionId && String(item.sessionId) !== HUMAN_SESSION && item.origin !== 'subagent')
+      .filter((item) => !needle || fold(String(item.title ?? '')).includes(needle) || fold(String(item.sessionId)).includes(needle))
+      .slice(0, cap)
+      .map((item) => ({
+        sessionId: String(item.sessionId),
+        title: typeof item.title === 'string' ? item.title : '',
+      }))
+  }
+
+  /**
+   * Resolve optional sessionTitle selectors and attach session titles so
+   * omitted aliases can default to the invited session's title.
+   */
+  async #expandMemberSelectors(items) {
+    let lookup = new Map()
+    try {
+      lookup = await this.#sessionItems()
+    } catch (error) {
+      this.log('could not list sessions for member defaults', error)
+    }
+    const out = []
+    for (const raw of items) {
+      if (raw === null || typeof raw !== 'object') {
+        out.push({ raw })
+        continue
+      }
+      const rawId = typeof raw.sessionId === 'string' ? raw.sessionId.trim() : ''
+      const title = typeof raw.title === 'string' ? raw.title.trim() : ''
+      if (rawId) {
+        out.push({ raw: { ...raw, sessionId: rawId }, sessionTitle: lookup.get(rawId)?.title })
+        continue
+      }
+      if (!title) {
+        out.push({ raw })
+        continue
+      }
+      const matches = [...lookup.values()].filter((item) => (
+        item && item.sessionId && String(item.sessionId) !== HUMAN_SESSION
+        && item.origin !== 'subagent' && fold(String(item.title ?? '')).trim() === fold(title)
+      ))
+      if (matches.length === 0) {
+        throw new GroupError('session-not-found', `No visible ordinary session is titled "${title}".`, { params: { title } })
+      }
+      if (matches.length > 1) {
+        throw new GroupError(
+          'session-title-ambiguous',
+          `Several sessions are titled "${title}"; pass sessionId instead.`,
+          { detail: matches.slice(0, 8).map((item) => `${item.title ?? title} [${item.sessionId}]`).join(', ') },
+        )
+      }
+      out.push({
+        raw: { ...raw, sessionId: String(matches[0].sessionId) },
+        sessionTitle: matches[0].title ?? title,
+      })
+    }
+    return out
+  }
+
   /** Best-effort visibility check for ids chosen in the UI or by a command. */
   async validateSessions(sessionIds) {
     const unique = [...new Set(sessionIds)].filter((id) => id !== HUMAN_SESSION)
-    if (unique.length === 0) return
-    if (this.adapter.capabilities().listSessions !== true) return
+    if (this.adapter.capabilities().listSessions !== true) return new Map()
     try {
-      const value = await this.adapter.listSessions(AbortSignal.timeout(5000))
-      const items = new Map((Array.isArray(value) ? value : []).map((item) => [String(item.sessionId), item]))
+      const items = await this.#sessionItems()
       const missing = unique.filter((id) => !items.has(id))
       if (missing.length > 0) {
         throw new GroupError(
@@ -1157,11 +1314,13 @@ export class GroupService {
           { params: { session: subagent } },
         )
       }
+      return items
     } catch (error) {
       if (error instanceof GroupError) throw error
       // Listing is an extra guard, not the source of truth. A cold or restricted
       // listing must not make group management impossible.
       this.log('could not verify session visibility', error)
+      return new Map()
     }
   }
 
@@ -1187,12 +1346,13 @@ export class GroupService {
         params: { sensitivity },
       })
     }
-    const requested = Array.isArray(request.members)
-      ? request.members.filter((raw) => !human || String(raw?.sessionId ?? '').trim() !== HUMAN_SESSION)
-      : []
-    const ownerRequested = human ? true : requested.some((raw) => {
+    const expanded = await this.#expandMemberSelectors(Array.isArray(request.members) ? request.members : [])
+    const requested = human
+      ? expanded.filter((entry) => String(entry.raw?.sessionId ?? '').trim() !== HUMAN_SESSION)
+      : expanded
+    const ownerRequested = human ? true : requested.some((entry) => {
       try {
-        return normalizeSessionId(raw?.sessionId) === owner
+        return normalizeSessionId(entry.raw?.sessionId) === owner
       } catch {
         return false
       }
@@ -1206,6 +1366,14 @@ export class GroupService {
     const members = []
     const seenSessions = new Set()
     const seenAliases = new Set()
+    const explicitAliases = new Set()
+    for (const entry of requested) {
+      const alias = typeof entry.raw?.alias === 'string' ? entry.raw.alias.trim() : ''
+      if (!alias) continue
+      try {
+        explicitAliases.add(fold(normalizeAlias(alias)))
+      } catch {}
+    }
 
     const push = (member) => {
       const alias = fold(member.alias)
@@ -1216,23 +1384,36 @@ export class GroupService {
       members.push(member)
     }
 
+    const pushGenerated = (entry, index) => {
+      const raw = entry.raw && typeof entry.raw === 'object' ? entry.raw : {}
+      const explicit = typeof raw.alias === 'string' && raw.alias.trim() !== ''
+      if (explicit) {
+        push(memberInput(raw, `member-${index + 1}`))
+        return
+      }
+      const reserved = new Set([...seenAliases, ...explicitAliases])
+      const alias = uniqueDefaultAlias(entry.sessionTitle, reserved, `member-${index + 1}`)
+      push(memberInput({ ...raw, alias }, alias))
+    }
+
     if (human) {
       // The person is the only ownerless actor: no session becomes "the owner".
       push({ ...HUMAN_MEMBER, joinedAt: Date.now() })
-      for (const [index, raw] of requested.entries()) push(memberInput(raw, `member-${index + 1}`))
+      for (const [index, entry] of requested.entries()) pushGenerated(entry, index)
     } else {
       // The creator is always the owner and always a member.
-      const ownerInput = requested.find((raw) => {
+      const ownerEntry = requested.find((entry) => {
         try {
-          return normalizeSessionId(raw?.sessionId) === owner
+          return normalizeSessionId(entry.raw?.sessionId) === owner
         } catch {
           return false
         }
       })
+      const ownerInput = ownerEntry?.raw
       push({ ...memberInput(ownerInput ?? { sessionId: owner, alias: 'owner' }, 'owner', OWNER_ROLE), roleId: 'owner', organizer: true })
-      for (const [index, raw] of requested.entries()) {
-        if (raw && typeof raw === 'object' && String(raw.sessionId ?? '').trim() === owner) continue
-        push(memberInput(raw, `member-${index + 1}`))
+      for (const [index, entry] of requested.entries()) {
+        if (entry.raw && typeof entry.raw === 'object' && String(entry.raw.sessionId ?? '').trim() === owner) continue
+        pushGenerated(entry, index)
       }
     }
 
@@ -1322,13 +1503,23 @@ export class GroupService {
     if (group.members.length >= this.config.maxMembersPerGroup) {
       throw new GroupError('too-many-members', `A group can have at most ${this.config.maxMembersPerGroup} members.`)
     }
-    const sessionId = normalizeSessionId(request.sessionId)
+    const [entry] = await this.#expandMemberSelectors([request])
+    const raw = entry?.raw && typeof entry.raw === 'object' ? entry.raw : {}
+    if (typeof raw.sessionId !== 'string' || !raw.sessionId.trim()) {
+      throw new GroupError('invalid-member', 'addMember requires sessionId or title.')
+    }
+    const sessionId = normalizeSessionId(raw.sessionId)
     if (group.members.some((member) => member.sessionId === sessionId)) {
       throw new GroupError('duplicate-session', 'That session is already a member.')
     }
+    const explicit = typeof raw.alias === 'string' && raw.alias.trim() !== ''
+    const fallback = `member-${group.members.length + 1}`
+    const alias = explicit
+      ? raw.alias
+      : uniqueDefaultAlias(entry.sessionTitle, new Set(group.members.map((item) => fold(item.alias))), fallback)
     const member = memberInput(
-      { sessionId, alias: request.alias, role: request.role, roleId: request.roleId, duties: request.duties, organizer: request.organizer },
-      `member-${group.members.length + 1}`,
+      { sessionId, alias, role: raw.role, roleId: raw.roleId, duties: raw.duties, organizer: raw.organizer },
+      fallback,
     )
     if (group.members.some((entry) => fold(entry.alias) === fold(member.alias))) {
       throw new GroupError('duplicate-alias', `Alias "@${member.alias}" is already used in this group.`)
@@ -1547,6 +1738,41 @@ export class GroupService {
         action: 'role',
         outcome: 'changed',
         text: `@${target.alias} is now "${nextRole}" (${nextRoleId}${organizer ? ', organizer' : ''}).`,
+      }, this.config.historyLimit, this.now())
+    })
+    return viewOfGroup(this.store.get(group.id), callerSessionId)
+  }
+
+  /** Rename a member's alias. Owner only. */
+  async setAlias(callerSessionId, reference, memberReference, alias) {
+    const group = this.resolveFor(callerSessionId, reference)
+    requireOwner(group, callerSessionId)
+    const member = findMember(group, memberReference)
+    if (!member) throw new GroupError('member-not-found', 'That alias does not belong to this group.')
+    const nextAlias = normalizeAlias(alias)
+    if (member.sessionId !== HUMAN_SESSION && fold(nextAlias) === HUMAN_SESSION) {
+      throw new GroupError('invalid-alias', 'Alias "human" is reserved for the human operator.')
+    }
+    if (fold(nextAlias) === fold(member.alias)) return viewOfGroup(group, callerSessionId)
+    if (group.members.some((entry) => entry.sessionId !== member.sessionId && fold(entry.alias) === fold(nextAlias))) {
+      throw new GroupError('duplicate-alias', `Alias "@${nextAlias}" is already used in this group.`)
+    }
+    await this.store.write((draft) => {
+      const current = draft.groups[group.id]
+      const actor = requireOwner(current, callerSessionId)
+      const target = current.members.find((entry) => entry.sessionId === member.sessionId)
+      if (!target) throw new GroupError('member-not-found', 'That member is no longer in the group.')
+      if (current.members.some((entry) => entry.sessionId !== target.sessionId && fold(entry.alias) === fold(nextAlias))) {
+        throw new GroupError('duplicate-alias', `Alias "@${nextAlias}" is already used in this group.`)
+      }
+      const previous = target.alias
+      target.alias = nextAlias
+      this.system(current, actor.alias, `@${previous} is now called @${nextAlias}.`, this.config.historyLimit, this.now())
+      appendAudit(current, actor.alias, {
+        fromSessionId: callerSessionId,
+        action: 'alias',
+        outcome: 'changed',
+        text: `@${previous} is now called @${nextAlias}.`,
       }, this.config.historyLimit, this.now())
     })
     return viewOfGroup(this.store.get(group.id), callerSessionId)

@@ -11,8 +11,12 @@ import { resolveDataFile } from './store.js'
 export const DEFAULTS = {
   enabled: true,
   dataFile: '',
-  allowAgentCreate: false,
-  allowAgentManage: false,
+  // 2.10.0: agents may create groups, invite members and manage (including
+  // removing members or deleting a group) by default. The settings panel can
+  // switch each capability off at runtime.
+  allowAgentCreate: true,
+  allowAgentInvite: true,
+  allowAgentManage: true,
   allowAgentDelegate: false,
   allowAgentNote: true,
   // 2.9.0: live hand-over tools (rebind a group member's session, move a session
@@ -146,8 +150,9 @@ export function resolveConfig(raw = {}, log = () => {}) {
   const config = raw && typeof raw === 'object' ? raw : {}
   return {
     enabled: config.enabled !== false,
-    allowAgentCreate: config.allowAgentCreate === true,
-    allowAgentManage: config.allowAgentManage === true,
+    allowAgentCreate: config.allowAgentCreate !== false,
+    allowAgentInvite: config.allowAgentInvite !== false,
+    allowAgentManage: config.allowAgentManage !== false,
     allowAgentDelegate: config.allowAgentDelegate === true,
     allowAgentNote: config.allowAgentNote !== false,
     allowAgentHandover: config.allowAgentHandover !== false,

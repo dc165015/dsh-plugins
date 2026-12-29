@@ -179,8 +179,8 @@ window.__ModuleLoader__.load({
 .dsh-group-talk-l-textarea { box-sizing: border-box; width: 100%; min-height: 62px; max-height: 150px; resize: vertical; border: .5px solid var(--dsw-alias-border-l3); border-radius: 9px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; padding: 8px 10px; }
 .dsh-group-talk-l-textarea::placeholder { color: var(--dsw-alias-label-tertiary); }
 .dsh-group-talk-l-textarea:focus { outline: none; border-color: var(--dsw-alias-state-business-primary); }
-.dsh-group-talk-l-incoming-row [class*="bubble"] { border-left: 2px solid var(--dsw-alias-state-business-primary); }
-.dsh-group-talk-l-incoming-badge { align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-bg-layer-2); border: .5px solid var(--dsw-alias-border-l2); border-radius: 999px; padding: 1px 7px; margin-bottom: 2px; font-size: 11px; line-height: 16px; }
+.dsh-group-talk-l-incoming-row [class*="bubble"], .dsh-group-talk-l-category-row [class*="bubble"] { border-left: 2px solid var(--dsw-alias-state-business-primary); }
+.dsh-group-talk-l-incoming-badge, .dsh-group-talk-l-category-badge { align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-bg-layer-2); border: .5px solid var(--dsw-alias-border-l2); border-radius: 999px; padding: 1px 7px; margin-bottom: 2px; font-size: 11px; line-height: 16px; }
 .dsh-group-talk-l-version { display: flex; align-items: center; gap: 6px; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; padding: 6px 2px 0; }
 .dsh-group-talk-l-waiting { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 18px; padding: 4px 2px 0; }
 .dsh-group-talk-l-composer-hint { display: flex; align-items: center; gap: 6px; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; min-width: 0; }
@@ -286,6 +286,7 @@ window.__ModuleLoader__.load({
       title: "群聊",
       loading: "正在加载群聊…",
       loadFailed: "无法加载群聊：",
+      requestTimeout: "请求超时，正在自动重试…",
       retry: "重试",
       panelCrashed: "群聊面板遇到错误",
       panelCrashedHint: "面板已保留，不会把你丢回普通对话。可以重试，或返回对话。",
@@ -345,6 +346,14 @@ window.__ModuleLoader__.load({
       secretScanTitle: "消息凭据审查",
       secretScan: "发送前审查凭据",
       secretScanHint: "开启后，发送群消息、传话、回复、笔记前都会扫描疑似 API Key、Token、UUID 等高熵字符串并拦截；默认关。",
+      agentPermissionsTitle: "Agent 权限",
+      agentPermissionsHint: "控制模型工具是否可建群、邀请成员和管理群聊；只有人类操作者能修改，修改即时生效并持久化。",
+      agentPermissionCreate: "允许 Agent 新建群聊",
+      agentPermissionCreateHint: "开启后任意 Agent 可用群聊工具查看普通会话并新建群聊。",
+      agentPermissionInvite: "允许 Agent 拉人入群",
+      agentPermissionInviteHint: "允许群主 Agent 邀请会话加入自己管理的群聊，并分配默认标题别名和角色。",
+      agentPermissionManage: "允许 Agent 管理群聊（含踢人、解散、删除）",
+      agentPermissionManageHint: "允许群主 Agent 调整角色、移除成员、改名、解散或永久删除群聊。",
       serialJumpTag: "插队",
       presenceWaiting: "等待回复",
       limitHint: "最多 {chars} 字 · {seconds}s 冷却 · 单次最多 {recipients} 位",
@@ -385,7 +394,7 @@ window.__ModuleLoader__.load({
       delivered: "已送达",
       failed: "失败",
       deliveryUnknown: "未确认",
-      roleDefault: "参与者",
+      roleDefault: "研究员",
       roleOwner: "主持人",
       you: "你",
       participantsCount: "{count} 位成员",
@@ -749,6 +758,7 @@ window.__ModuleLoader__.load({
       title: "Group chat",
       loading: "Loading group chats…",
       loadFailed: "Could not load group chats: ",
+      requestTimeout: "Request timed out; retrying automatically…",
       retry: "Retry",
       panelCrashed: "The group panel hit an error",
       panelCrashedHint: "The panel is kept here instead of dropping you into a conversation. Retry, or go back to chat.",
@@ -808,6 +818,14 @@ window.__ModuleLoader__.load({
       secretScanTitle: "Message credential check",
       secretScan: "Screen messages before sending",
       secretScanHint: "When on, group sends, relays, relay replies and notes are scanned for API keys, tokens and high-entropy strings such as UUIDs, and blocked on a match. Off by default.",
+      agentPermissionsTitle: "Agent permissions",
+      agentPermissionsHint: "Controls whether model tools may create groups, invite members and manage rooms. Only the human operator can change these; changes apply at once and persist.",
+      agentPermissionCreate: "Allow agents to create group chats",
+      agentPermissionCreateHint: "When on, any agent can list ordinary sessions and create a group chat.",
+      agentPermissionInvite: "Allow agents to invite members",
+      agentPermissionInviteHint: "Lets an owner agent invite sessions to its own group, with title-derived aliases and default roles.",
+      agentPermissionManage: "Allow agents to manage groups (kick, dissolve, delete)",
+      agentPermissionManageHint: "Lets an owner agent change roles, remove members, rename settings, dissolve or permanently delete groups.",
       serialJumpTag: "Jumped the queue",
       presenceWaiting: "Waiting",
       limitHint: "{chars} chars max · {seconds}s cooldown · {recipients} recipients max",
@@ -848,7 +866,7 @@ window.__ModuleLoader__.load({
       delivered: "Delivered",
       failed: "Failed",
       deliveryUnknown: "Unconfirmed",
-      roleDefault: "Participant",
+      roleDefault: "Researcher",
       roleOwner: "Host",
       you: "You",
       participantsCount: "{count} members",
@@ -1207,6 +1225,12 @@ window.__ModuleLoader__.load({
       composerHelpNote: "Notes and decisions are capped at 1,000 characters; they are audit rows, not chat instructions.",
     }
 
+    function isTimeoutReason(reason) {
+      if (reason?.name === "TimeoutError") return true
+      const message = reason instanceof Error ? reason.message : String(reason)
+      return /signal timed out|timed out|timeout/i.test(message)
+    }
+
     /** Same-origin authenticated request to the Host's exact Fetch route. */
     async function api(method, sessionId, payload, signal, options = {}) {
       const params = new URLSearchParams({ sessionId })
@@ -1214,7 +1238,10 @@ window.__ModuleLoader__.load({
       if (options.limit) params.set("limit", String(options.limit))
       if (options.stats) params.set("stats", "1")
       if (options.compose) params.set("compose", "1")
-      const lifetime = signal ?? AbortSignal.timeout(method === "GET" ? 10000 : 45000)
+      // A busy Host can take a few seconds to answer a panel poll; 10s was
+      // tight enough that a healthy slower response surfaced as "signal timed
+      // out".  Keep POST requests bounded too.
+      const lifetime = signal ?? AbortSignal.timeout(method === "GET" ? 30000 : 45000)
       const init = method === "GET"
         ? {
             method: "GET",
@@ -1334,7 +1361,7 @@ window.__ModuleLoader__.load({
     const HUMAN = "human"
     const PANEL_ID = "group-talk-l"
     /** Client half version; keep in sync with package.json. */
-    const CLIENT_VERSION = "2.9.1"
+    const CLIENT_VERSION = "2.11.0"
 
     /**
      * Group ids a quota field may carry. Host builds today tag fields by scope;
@@ -1941,7 +1968,7 @@ window.__ModuleLoader__.load({
         const suffix = index === 1 ? "" : `-${index}`
         const candidate = `${base.slice(0, 32 - suffix.length).replace(/-+$/u, "")}${suffix}`
         const folded = candidate.toLocaleLowerCase("en-US")
-        if (candidate !== "" && folded !== "all" && !taken.has(folded)) return candidate
+        if (candidate !== "" && folded !== "all" && folded !== "human" && !taken.has(folded)) return candidate
         index += 1
       }
       return ""
@@ -2848,7 +2875,7 @@ window.__ModuleLoader__.load({
       const [topic, setTopic] = useState("")
       const [rules, setRules] = useState("")
       const [selected, setSelected] = useState(() => (preselectId
-        ? { [preselectId]: { alias: "agent-1", defaultAlias: true, role: t("roleDefault"), roleId: "participant", duties: "" } }
+        ? { [preselectId]: { alias: "agent-1", defaultAlias: true, role: t("roleDefault"), roleId: "researcher", duties: "" } }
         : {}))
       const [query, setQuery] = useState("")
       const [localError, setLocalError] = useState(null)
@@ -2911,7 +2938,7 @@ window.__ModuleLoader__.load({
               alias,
               defaultAlias: true,
               role: t("roleDefault"),
-              roleId: "participant",
+              roleId: "researcher",
               duties: "",
             },
           }
@@ -2935,7 +2962,7 @@ window.__ModuleLoader__.load({
           sessionId: id,
           alias: value.alias.trim(),
           role: (value.role ?? "").trim() || t("roleDefault"),
-          roleId: value.roleId ?? "participant",
+          roleId: value.roleId ?? "researcher",
           duties: (value.duties ?? "").trim(),
         }))
         const aliases = new Set()
@@ -3121,8 +3148,9 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = useState("")
       const [picked, setPicked] = useState(null)
       const [alias, setAlias] = useState("")
+      const [aliasAuto, setAliasAuto] = useState(true)
       const [role, setRole] = useState(t("roleDefault"))
-      const [roleId, setRoleId] = useState("participant")
+      const [roleId, setRoleId] = useState("researcher")
       const excluded = useMemo(() => new Set(group.members.map((member) => member.sessionId).concat(sessionId)), [group, sessionId])
       const sessions = useSessionDirectory(useSessions, excluded)
       const filtered = useMemo(() => {
@@ -3134,7 +3162,21 @@ window.__ModuleLoader__.load({
       const choose = (summary) => {
         const id = sessionIdOf(summary)
         setPicked(id)
-        if (!alias || alias.startsWith("member-")) setAlias(`member-${group.members.length}`)
+        if (!aliasAuto) return
+        const taken = new Set(group.members.map((member) => String(member.alias ?? "").trim().toLocaleLowerCase("en-US")))
+        taken.add("human")
+        const generated = defaultAliasOf(summary, taken)
+        if (generated) {
+          setAlias(generated)
+          return
+        }
+        let n = group.members.length
+        let fallback = ""
+        do {
+          n += 1
+          fallback = 'member-' + n
+        } while (taken.has(fallback.toLowerCase()))
+        setAlias(fallback)
       }
 
       return h(Modal, {
@@ -3158,13 +3200,13 @@ window.__ModuleLoader__.load({
             h(Input, {
               value: alias,
               placeholder: t("alias"),
-              onChange: (event) => setAlias(event.target.value),
+              onChange: (event) => { setAlias(event.target.value); setAliasAuto(false) },
               "aria-label": t("alias"),
             }),
             h(Input, {
               value: role,
               placeholder: t("role"),
-              onChange: (event) => setRole(event.target.value),
+              onChange: (event) => { setRole(event.target.value); setRoleId("custom") },
               "aria-label": t("role"),
             })),
           h("div", { className: "dsh-group-talk-l-picker" },
@@ -3505,7 +3547,12 @@ window.__ModuleLoader__.load({
     }
 
     /** Settings/observability: read-only limits, live stats, pause controls. */
-    function SettingsModal({ limits, usage, group, sessionId, lang, capabilities, gate, stats, serial, secretScan, sendDefaults, onClose, onToggleHostPause, onToggleRelayPause, onSetSerial, onSetSecretScan, onSetSendDefaults, onCleanup, onExport, onUnhide, onReload, hiddenCount = 0, busy, t }) {
+    function SettingsModal({ limits, usage, group, sessionId, lang, capabilities, gate, stats, serial, secretScan, agentPermissions, sendDefaults, onClose, onToggleHostPause, onToggleRelayPause, onSetSerial, onSetSecretScan, onSetAgentPermissions, onSetSendDefaults, onCleanup, onExport, onUnhide, onReload, hiddenCount = 0, busy, t }) {
+      const permissions = {
+        create: agentPermissions?.create !== false,
+        invite: agentPermissions?.invite !== false,
+        manage: agentPermissions?.manage !== false,
+      }
       const item = (label, value) => h("div", { className: "dsh-group-talk-l-stat" },
         h("div", { className: "dsh-group-talk-l-stat-value" }, String(value)),
         h("div", { className: "dsh-group-talk-l-stat-label" }, label))
@@ -3746,6 +3793,23 @@ window.__ModuleLoader__.load({
                     label: t("serialAgentJump"),
                   })))
             : null,
+          agentPermissions
+            ? h("div", { className: "dsh-group-talk-l-card dsh-group-talk-l-controls-card dsh-group-talk-l-settings-permissions" },
+                h("div", { className: "dsh-group-talk-l-card-title" }, t("agentPermissionsTitle")),
+                h("div", { className: "dsh-group-talk-l-field-hint" }, t("agentPermissionsHint")),
+                [["create", "agentPermissionCreate", "agentPermissionCreateHint"],
+                  ["invite", "agentPermissionInvite", "agentPermissionInviteHint"],
+                  ["manage", "agentPermissionManage", "agentPermissionManageHint"]].map(([key, labelKey, hintKey]) => h("div", { key, className: "dsh-group-talk-l-control-row" },
+                    h("div", { className: "dsh-group-talk-l-control-text" },
+                      h("div", { className: "dsh-group-talk-l-control-label" }, t(labelKey)),
+                      h("div", { className: "dsh-group-talk-l-field-hint" }, t(hintKey))),
+                    h(Switch, {
+                      checked: permissions[key] === true,
+                      onChange: () => onSetAgentPermissions?.({ ...permissions, [key]: permissions[key] !== true }),
+                      disabled: Boolean(busy),
+                      label: t(labelKey),
+                    }))))
+            : null,
           typeof secretScan === "boolean"
             ? h("div", { className: "dsh-group-talk-l-card dsh-group-talk-l-controls-card" },
                 h("div", { className: "dsh-group-talk-l-card-title" }, t("secretScanTitle")),
@@ -3874,6 +3938,7 @@ window.__ModuleLoader__.load({
       const [gate, setGate] = useState(null)
       const [serial, setSerial] = useState(null)
       const [secretScan, setSecretScan] = useState(null)
+      const [agentPermissions, setAgentPermissions] = useState({ create: true, invite: true, manage: true })
       const [sendDefaults, setSendDefaults] = useState(null)
       const [quotaError, setQuotaError] = useState(false)
       const [relays, setRelays] = useState([])
@@ -3906,6 +3971,7 @@ window.__ModuleLoader__.load({
       const sequence = useRef(0)
       const inflight = useRef(false)
       const etag = useRef(null)
+      const errorTransient = useRef(false)
       const tt = useMemo(() => makeTranslator(t, langPref), [t, langPref])
       const lang = effectiveLang(langPref)
       useEffect(() => { writeFlag(LIST_OPEN_KEY, listOpen) }, [listOpen])
@@ -3927,7 +3993,15 @@ window.__ModuleLoader__.load({
             lang,
             ...(etag.current ? { etag: etag.current } : {}),
           })
-          if (data?.__notModified) return
+          if (data?.__notModified) {
+            // A successful conditional poll proves the Host is reachable
+            // again; drop a timeout message that the previous poll raised.
+            if (errorTransient.current) {
+              errorTransient.current = false
+              setError(null)
+            }
+            return
+          }
           if (sequence.current !== id) return
           if (data?.__etag) etag.current = data.__etag
           const nextGroups = Array.isArray(data?.groups) ? data.groups : []
@@ -3939,22 +4013,37 @@ window.__ModuleLoader__.load({
           setGate(data?.gate ?? null)
           setSerial(data?.serial && typeof data.serial === "object" ? data.serial : null)
           setSecretScan(typeof data?.secretScan === "boolean" ? data.secretScan : null)
+          if (data?.agentPermissions && typeof data.agentPermissions === "object") {
+            setAgentPermissions({
+              create: data.agentPermissions.create !== false,
+              invite: data.agentPermissions.invite !== false,
+              manage: data.agentPermissions.manage !== false,
+            })
+          }
           setSendDefaults(data?.sendDefaults && typeof data.sendDefaults === "object" ? data.sendDefaults : null)
           setRelays(Array.isArray(data?.relays) ? data.relays : [])
           if (data?.stats) setStats(data.stats)
           const nextSeen = readSeen(sessionId)
           if (seedSeen(nextGroups, nextSeen)) writeSeen(sessionId, nextSeen)
           setSeen(nextSeen)
+          if (errorTransient.current) {
+            errorTransient.current = false
+            setError(null)
+          }
         } catch (reason) {
           if (sequence.current !== id) return
-          // Errors persist until the person acts: the 8s poll must not erase a
-          // message they are still reading (#11 / F12).
-          setError(reason instanceof Error ? reason.message : String(reason))
+          // Non-timeout errors persist until the person acts: the 8s poll must
+          // not erase a message they are still reading (#11 / F12).  A timeout
+          // is transient by nature: the poll keeps retrying and clears it once
+          // a response succeeds.
+          const timeout = isTimeoutReason(reason)
+          errorTransient.current = timeout
+          setError(timeout ? t("requestTimeout") : (reason instanceof Error ? reason.message : String(reason)))
         } finally {
           inflight.current = false
           if (sequence.current === id) setLoading(false)
         }
-      }, [sessionId, lang])
+      }, [sessionId, lang, t])
 
       useEffect(() => {
         if (!open) return undefined
@@ -4566,6 +4655,22 @@ window.__ModuleLoader__.load({
         return Boolean(ok)
       }
 
+      const setAgentPermissionsOptions = async (patch) => {
+        const ok = await run("agent-permissions", async () => {
+          const data = await api("POST", sessionId, { action: "setAgentPermissions", agentPermissions: patch }, undefined, { lang })
+          if (data?.agentPermissions && typeof data.agentPermissions === "object") {
+            setAgentPermissions({
+              create: data.agentPermissions.create !== false,
+              invite: data.agentPermissions.invite !== false,
+              manage: data.agentPermissions.manage !== false,
+            })
+          }
+          await load(true)
+          return true
+        })
+        return Boolean(ok)
+      }
+
       const setSendDefaultsOptions = async (patch) => {
         const ok = await run("send-defaults", async () => {
           const data = await api("POST", sessionId, { action: "setSendDefaults", sendDefaults: patch }, undefined, { lang })
@@ -4881,6 +4986,7 @@ window.__ModuleLoader__.load({
           gate,
           serial,
           secretScan,
+          agentPermissions,
           sendDefaults,
           stats,
           onClose: () => setSettingsOpen(false),
@@ -4888,6 +4994,7 @@ window.__ModuleLoader__.load({
           onToggleRelayPause: toggleRelayPause,
           onSetSerial: setSerialOptions,
           onSetSecretScan: setSecretScanOption,
+          onSetAgentPermissions: setAgentPermissionsOptions,
           onSetSendDefaults: setSendDefaultsOptions,
           onCleanup: cleanup,
           onExport: exportChat,
@@ -5160,19 +5267,31 @@ window.__ModuleLoader__.load({
     function installIncomingGroupMarkers() {
       if (typeof document === "undefined" || typeof MutationObserver === "undefined" || !document.body) return () => {}
       const decorate = (row) => {
-        if (!row || row.classList?.contains("dsh-group-talk-l-incoming-row")) return
+        if (!row) return
         const text = row.textContent ?? ""
         // Require the envelope header *and* the payload marker, so an ordinary
         // message that merely starts with the words is not decorated (F31).
         const head = text.trimStart()
-        if (!head.startsWith("【群聊】") && !head.startsWith("【群聊·人类】") && !head.startsWith("【群聊·人类粘贴】") && !head.startsWith("【群聊 / Group chat】")) return
-        if (!text.includes('"group":{"name"')) return
-        row.classList.add("dsh-group-talk-l-incoming-row")
+        let badgeText = null
+        let rowClass = null
+        if (head.startsWith("【群聊】") || head.startsWith("【群聊·人类】") || head.startsWith("【群聊·人类粘贴】") || head.startsWith("【群聊 / Group chat】")) {
+          if (!text.includes('"group":{"name"')) return
+          badgeText = String(document.documentElement?.lang ?? "").toLowerCase().startsWith("zh") ? "群聊 · Group-Talk-L" : "Group chat · Group-Talk-L"
+          rowClass = "dsh-group-talk-l-incoming-row"
+        } else if (head.startsWith("【别的会话发给我的任务】")) {
+          badgeText = String(document.documentElement?.lang ?? "").toLowerCase().startsWith("zh") ? "别的会话发给我的任务" : "Task from another session"
+          rowClass = "dsh-group-talk-l-notice-row"
+        } else if (/^(?:【\s*(?:选题卡|签批|待签批|审批|Topic[ -]?Card)[^】]*】|\[topic[ -]?card\])/i.test(head) || /(?:topic[ _-]?card|选题卡|需要你处理的事项\s*[（(]\s*签批\s*[）)]|待\s*签\s*批)/i.test(head.slice(0, 240))) {
+          badgeText = String(document.documentElement?.lang ?? "").toLowerCase().startsWith("zh") ? "需要你处理的事项（签批）" : "Item for sign-off"
+          rowClass = "dsh-group-talk-l-topic-card-row"
+        } else return
+        if (row.classList?.contains(rowClass)) return
+        row.classList.add(rowClass, "dsh-group-talk-l-category-row")
         const stack = row.querySelector('[class*="userStack"]')
-        if (!stack || stack.querySelector(".dsh-group-talk-l-incoming-badge")) return
+        if (!stack || stack.querySelector(".dsh-group-talk-l-category-badge")) return
         const badge = document.createElement("span")
-        badge.className = "dsh-group-talk-l-incoming-badge"
-        badge.textContent = String(document.documentElement?.lang ?? "").toLowerCase().startsWith("zh") ? "群聊 · Group-Talk-L" : "Group chat · Group-Talk-L"
+        badge.className = "dsh-group-talk-l-incoming-badge dsh-group-talk-l-category-badge"
+        badge.textContent = badgeText
         stack.prepend(badge)
       }
       const inspect = (root) => {
@@ -5189,9 +5308,9 @@ window.__ModuleLoader__.load({
       observer.observe(document.body, { childList: true, subtree: true })
       return () => {
         observer.disconnect()
-        for (const row of document.querySelectorAll(".dsh-group-talk-l-incoming-row")) {
-          row.classList.remove("dsh-group-talk-l-incoming-row")
-          row.querySelector(".dsh-group-talk-l-incoming-badge")?.remove()
+        for (const row of document.querySelectorAll(".dsh-group-talk-l-category-row, .dsh-group-talk-l-incoming-row, .dsh-group-talk-l-notice-row, .dsh-group-talk-l-topic-card-row")) {
+          row.classList.remove("dsh-group-talk-l-category-row", "dsh-group-talk-l-incoming-row", "dsh-group-talk-l-notice-row", "dsh-group-talk-l-topic-card-row")
+          row.querySelector(".dsh-group-talk-l-category-badge")?.remove()
         }
       }
     }
@@ -5294,6 +5413,7 @@ window.__ModuleLoader__.load({
       TextPromptModal,
       RelayModal,
       SettingsModal,
+      AddMemberModal,
       makeTranslator,
       effectiveLang,
       displayRole,
@@ -5303,6 +5423,7 @@ window.__ModuleLoader__.load({
       en,
       CLIENT_VERSION,
       SessionComposeControls,
+      isTimeoutReason,
     }
     return module.exports
   },

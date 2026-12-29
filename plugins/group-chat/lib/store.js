@@ -148,6 +148,7 @@ export function emptyState() {
     gate: emptyGate(),
     settings: emptySettings(),
     sessionCompose: {},
+    notices: {},
   }
 }
 
@@ -312,11 +313,18 @@ function normalizeSettings(raw, issues) {
       sendDefaults.receiptByMs = Math.trunc(raw.sendDefaults.receiptByMs)
     }
   }
+  const agentPermissions = {}
+  if (isRecord(raw.agentPermissions)) {
+    for (const key of ['create', 'invite', 'manage']) {
+      if (typeof raw.agentPermissions[key] === 'boolean') agentPermissions[key] = raw.agentPermissions[key]
+    }
+  }
   return {
     limits,
     ...(Object.keys(serial).length > 0 ? { serial } : {}),
     ...(typeof raw.secretScan === 'boolean' ? { secretScan: raw.secretScan } : {}),
     ...(Object.keys(sendDefaults).length > 0 ? { sendDefaults } : {}),
+    ...(Object.keys(agentPermissions).length > 0 ? { agentPermissions } : {}),
     updatedAt: timeOf(raw.updatedAt, 0),
     updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy.slice(0, 64) : '',
   }
@@ -696,6 +704,15 @@ export function normalizeState(raw, { historyLimit = 100 } = {}) {
     }
   }
   const settings = normalizeSettings(raw.settings, issues)
+  const notices = {}
+  if (isRecord(raw.notices)) {
+    for (const [id, value] of Object.entries(raw.notices)) {
+      if (!isRecord(value) || typeof value.id !== 'string' || value.id !== id) continue
+      if (typeof value.fromSessionId !== 'string' || typeof value.toSessionId !== 'string') continue
+      if (typeof value.text !== 'string') continue
+      notices[id] = value
+    }
+  }
   return {
     state: {
       version: STATE_VERSION,
@@ -705,6 +722,7 @@ export function normalizeState(raw, { historyLimit = 100 } = {}) {
       gate: normalizeGate(raw.gate),
       settings,
       sessionCompose: normalizeSessionCompose(raw.sessionCompose),
+      notices,
     },
     issues,
     lossy,

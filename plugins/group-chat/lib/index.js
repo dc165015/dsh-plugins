@@ -22,6 +22,7 @@ import { createGroupCommand } from './command.js'
 import { errorPayload, normalizeLang } from './i18n.js'
 import { VERSION } from './version.js'
 import { createSessionComposeTracker, SESSION_COMPOSE_CONTEXT, SESSION_COMPOSE_CONTEXT_ORDER } from './compose.js'
+import { NOTICE_DEFAULT_PRIORITY, NOTICE_DEFAULT_RECEIPT_MINUTES, NOTICE_PRIORITY_LABELS } from './notices.js'
 
 export const name = 'group-talk-l'
 export { VERSION }
@@ -144,11 +145,14 @@ function requireAgentPermission(service, key, action) {
   throw new Error(`${action} is disabled for model tools in this profile; ask the user to use the Group chat panel or /group commands.`)
 }
 
-/** Build the six model-facing tools. They are registered in each member scope. */
-export function buildTools(service) {
+/**
+ * Build model-facing tools. Global group-level tools (sessions/create/invite/
+ * manage) are registered once on the Host context; member tools are registered
+ * in each member scope with { global: false }.
+ */
+export function buildTools(service, options = {}) {
+  const includeGlobal = options.global !== false
   const tools = []
-  const allowCreate = service.config.allowAgentCreate === true
-  const allowManage = service.config.allowAgentManage === true
   const allowNote = service.config.allowAgentNote !== false
   const allowDelegate = service.config.allowAgentDelegate === true
   const allowRelay = service.config.allowRelay !== false
@@ -450,30 +454,34 @@ export function buildTools(service) {
     },
   })
 
-  if (allowManage) {
+  if (includeGlobal) {
   tools.push({
     name: 'group_talk_manage',
-    description: 'Owner-only group management: add_member, remove_member, set_role, set_organizer, rename, set_topic, set_rules, pause, resume, sensitivity, redact, cleanup_missing, dissolve, or delete. Disabled for model tools by default; the human can manage from the Group chat panel or /group commands. delete requires confirm=true.',
+    description: 'Owner-only group management: add_member, remove_member, set_role, set_organizer, set_alias, rename, set_topic, set_rules, pause, resume, sensitivity, redact, cleanup_missing, dissolve, or delete. Available to model tools unless the human turns off agent management in the Group chat settings; the human can also manage from the panel or /group commands. add_member accepts sessionId or an exact title (use group_talk_sessions). Omitting alias uses the session title; omitting role uses Researcher. delete requires confirm=true.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         action: {
           type: 'string',
-          description: 'One of add_member, remove_member, set_role, set_organizer, rename, set_topic, set_rules, pause, resume, sensitivity, redact, cleanup_missing, dissolve, delete.',
+          description: 'One of add_member, remove_member, set_role, set_organizer, set_alias, rename, set_topic, set_rules, pause, resume, sensitivity, redact, cleanup_missing, dissolve, delete.',
         },
         group: commonGroup,
         sessionId: {
           type: 'string',
-          description: 'Session id for add_member.',
+          description: 'Session id for add_member (or use title for a unique exact title).',
+        },
+        title: {
+          type: 'string',
+          description: 'Exact session title for add_member; use group_talk_sessions to find titles.',
         },
         alias: {
           type: 'string',
-          description: 'Alias for add_member (defaults to member-N).',
+          description: 'Alias for add_member (defaults to the session title, sanitized and unique) or the new alias for set_alias.',
         },
         member: {
           type: 'string',
-          description: 'Alias or session id of the target member for remove_member/set_role.',
+          description: 'Alias or session id of the target member for remove_member/set_role/set_organizer/set_alias.',
         },
         role: {
           type: 'string',
@@ -522,9 +530,12 @@ export function buildTools(service) {
       const group = typeof args.group === 'string' ? args.group : undefined
       switch (args.action) {
         case 'add_member': {
-          if (typeof args.sessionId !== 'string' || !args.sessionId.trim()) throw new Error('add_member requires sessionId.')
+          if ((typeof args.sessionId !== 'string' || !args.sessionId.trim()) && (typeof args.title !== 'string' || !args.title.trim())) {
+            throw new Error('add_member requires sessionId or title.')
+          }
           const result = await service.addMember(caller, group, {
             sessionId: args.sessionId,
+            title: args.title,
             alias: args.alias,
             role: args.role,
             duties: args.duties,
@@ -545,6 +556,12 @@ export function buildTools(service) {
         case 'set_organizer': {
           if (typeof args.member !== 'string' || !args.member.trim()) throw new Error('set_organizer requires member.')
           const result = await service.setOrganizer(caller, group, args.member, args.granted === true)
+          return { action: args.action, group: summarize(result, caller) }
+        }
+        case 'set_alias': {
+          if (typeof args.member !== 'string' || !args.member.trim()) throw new Error('set_alias requires member.')
+          if (typeof args.alias !== 'string' || !args.alias.trim()) throw new Error('set_alias requires alias.')
+          const result = await service.setAlias(caller, group, args.member, args.alias)
           return { action: args.action, group: summarize(result, caller) }
         }
         case 'rename': {
@@ -602,10 +619,10 @@ export function buildTools(service) {
 
   }
 
-  if (allowCreate) {
+  if (includeGlobal) {
   tools.push({
     name: 'group_talk_create',
-    description: 'Create a new cross-session group owned by this session. Members are existing ordinary session ids with unique aliases. Prefer the Web Group-Talk-L panel when a human is choosing sessions; this tool is for explicit requests to create a group from known session ids. rules lets the creator write this group\'s 发言规范 (speaking rules) up front.',
+    description: 'Create a new cross-session group owned by this session. Any Agent can create a group (unless the human disabled agent creation in settings). Members are existing ordinary sessions selected by sessionId or exact title (use group_talk_sessions first). Omit a member alias to default it to that session\'s title (sanitized, unique, with -2/-3 suffixes on collision); omit role to default to Researcher (研究员). rules lets the creator write this group\'s 发言规范 (speaking rules) up front.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -621,11 +638,12 @@ export function buildTools(service) {
             additionalProperties: false,
             properties: {
               sessionId: { type: 'string' },
+              title: { type: 'string', description: 'Exact session title; alternative to sessionId when unique.' },
               alias: { type: 'string' },
               role: { type: 'string' },
               duties: { type: 'string' },
             },
-            required: ['sessionId'],
+            description: 'Each member needs sessionId or title. Alias defaults to the session title; role defaults to Researcher.',
           },
         },
       },
@@ -644,11 +662,72 @@ export function buildTools(service) {
       })
       return {
         group: summarize(result, caller),
-        usage: 'Members can send with group_talk_send; the human operator manages the room.',
+        usage: 'Discover sessions with group_talk_sessions; add more with group_talk_invite; members send with group_talk_send; manage with group_talk_manage (owner).',
       }
     },
   })
 
+  }
+
+  if (includeGlobal) {
+    tools.push({
+      name: 'group_talk_sessions',
+      description: 'List ordinary DSH sessions (sessionId and title) that can be invited to a group. Use this before group_talk_create, group_talk_invite, or group_talk_manage add_member when only a session title is known. Optional query matches title or sessionId; limit caps rows (1..200, default 100).',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          query: { type: 'string', description: 'Optional substring to match against session title or id.' },
+          limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Maximum rows to return (default 100).' },
+        },
+      },
+      output: OUTPUT,
+      timeoutMs: 15000,
+      async execute(args, exec) {
+        callingSession(exec, 'group_talk_sessions')
+        return {
+          sessions: await service.visibleSessions({ query: args.query, limit: args.limit }),
+          usage: 'Pass a row\'s sessionId or exact title to group_talk_create members, group_talk_invite, or group_talk_manage add_member.',
+        }
+      },
+    })
+  }
+
+  if (includeGlobal) {
+    tools.push({
+      name: 'group_talk_invite',
+      description: 'Invite an existing ordinary DSH session into a group this session owns. Pick the session by sessionId or by unique exact title (see group_talk_sessions). Omit alias to default it to the invited session\'s title, sanitized to letters/numbers/_/- and made unique with -2/-3; omit role to default to Researcher (研究员). Only the group owner can invite. Disabled if the human turned off agent invites in settings.',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          group: commonGroup,
+          sessionId: { type: 'string', description: 'Session id to invite.' },
+          title: { type: 'string', description: 'Exact session title to invite; use instead of sessionId when unique.' },
+          alias: { type: 'string', description: 'Optional member alias; defaults to the invited session title.' },
+          role: { type: 'string', description: 'Optional role label; defaults to Researcher.' },
+          duties: { type: 'string', description: 'Optional role responsibilities.' },
+        },
+      },
+      output: OUTPUT,
+      timeoutMs: 30000,
+      async execute(args, exec) {
+        const caller = callingSession(exec, 'group_talk_invite')
+        requireAgentPermission(service, 'allowAgentInvite', 'group_talk_invite')
+        const group = typeof args.group === 'string' ? args.group : undefined
+        if ((typeof args.sessionId !== 'string' || !args.sessionId.trim()) && (typeof args.title !== 'string' || !args.title.trim())) {
+          throw new Error('group_talk_invite requires sessionId or title.')
+        }
+        const result = await service.addMember(caller, group, {
+          sessionId: args.sessionId,
+          title: args.title,
+          alias: args.alias,
+          role: args.role,
+          duties: args.duties,
+        })
+        return { action: 'invite', group: summarize(result, caller) }
+      },
+    })
   }
 
   if (allowHandover) {
@@ -760,7 +839,90 @@ export function buildTools(service) {
   })
   }
 
+  if (includeGlobal) {
+    tools.push({
+      name: 'session_notice',
+      description: 'Send a direct notice to one other ordinary DSH session. priority 极高 = insert as a next-step steer (highest, jumps an in-flight turn); 高 = insert at the front of the next-turn queue; 中 = insert before low-priority queued work; 低 = normal queue tail; 极低 = hold until the target is idle with both queues empty. receipt defaults to true and asks the target to call session_notice_ack within receiptByMinutes (default 30, max 1440); a timeout nudge goes to the sender. Use session_notice_ack to confirm receipt; the receipt does not mean the task is complete.',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          to: {
+            type: 'string',
+            description: 'Target ordinary session id or unique exact session title (see group_talk_sessions).',
+          },
+          message: {
+            type: 'string',
+            description: 'Notice body; nonblank, up to 12000 characters.',
+          },
+          priority: {
+            type: 'string',
+            enum: NOTICE_PRIORITY_LABELS,
+            description: '极高 / 高 / 中 / 低 / 极低. Omit for 中.',
+          },
+          receipt: {
+            type: 'boolean',
+            description: 'Ask for a receipt; defaults to true. Set false to skip the receipt and timeout nudge.',
+          },
+          receiptByMinutes: {
+            type: 'number',
+            description: `Receipt deadline in minutes (integer 1..1440; default ${NOTICE_DEFAULT_RECEIPT_MINUTES}). Ignored when receipt is false.`,
+          },
+        },
+        required: ['to', 'message'],
+      },
+      output: OUTPUT,
+      timeoutMs: 45000,
+      async execute(args, exec) {
+        const caller = callingSession(exec, 'session_notice')
+        await service.ready()
+        return service.notices.send(caller, {
+          to: args.to,
+          message: args.message,
+          priority: args.priority ?? NOTICE_DEFAULT_PRIORITY,
+          receipt: args.receipt,
+          receiptByMinutes: args.receiptByMinutes,
+        })
+      },
+    })
+    tools.push({
+      name: 'session_notice_ack',
+      description: 'Confirm receipt of a session_notice. Only the target session of the notice may acknowledge it; the sender receives a receipt message immediately. A duplicate acknowledgement returns already-acked without sending another receipt.',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          noticeId: {
+            type: 'string',
+            description: 'The notice id shown in the notice envelope (通知编号).',
+          },
+        },
+        required: ['noticeId'],
+      },
+      output: OUTPUT,
+      timeoutMs: 45000,
+      async execute(args, exec) {
+        const caller = callingSession(exec, 'session_notice_ack')
+        await service.ready()
+        return service.notices.ack(caller, args.noticeId)
+      },
+    })
+  }
+
   return tools
+}
+
+/** Group-level tools registered once on the Host context for every Agent. */
+export function buildGlobalTools(service) {
+  const names = new Set([
+    'group_talk_sessions',
+    'group_talk_create',
+    'group_talk_invite',
+    'group_talk_manage',
+    'session_notice',
+    'session_notice_ack',
+  ])
+  return buildTools(service).filter((tool) => names.has(tool.name))
 }
 
 /** Map a domain failure to an HTTP status. */
@@ -930,6 +1092,7 @@ function registerHttp(ctx, service, log) {
         const payload = () => ({
           version: VERSION,
           capabilities: service.capabilities(),
+          agentPermissions: service.agentPermissions(),
           serial: service.serialOptions(),
           secretScan: service.config.secretScan === true,
           sendDefaults: service.sendDefaults(),
@@ -1136,6 +1299,10 @@ function registerHttp(ctx, service, log) {
           result = await service.setSendDefaults(sessionId, body.sendDefaults ?? {})
           break
         }
+        case 'setAgentPermissions': {
+          result = await service.setAgentPermissions(sessionId, body.agentPermissions ?? {})
+          break
+        }
         case 'setSessionCompose': {
           result = await service.setSessionCompose(sessionId, body.targetSessionId, {
             priority: body.priority,
@@ -1309,14 +1476,15 @@ export function apply(ctx, rawConfig = {}) {
           recentLimit: options.policyRecentMessages,
           maxChars: options.policyMaxChars,
           policyCompact: options.policyCompact,
-          allowAgentCreate: options.allowAgentCreate,
-          allowAgentManage: options.allowAgentManage,
-          allowAgentNote: options.allowAgentNote,
-          allowAgentDelegate: options.allowAgentDelegate,
-          allowRelay: options.allowRelay,
+          allowAgentCreate: service.config.allowAgentCreate === true,
+          allowAgentInvite: service.config.allowAgentInvite === true,
+          allowAgentManage: service.config.allowAgentManage === true,
+          allowAgentNote: service.config.allowAgentNote,
+          allowAgentDelegate: service.config.allowAgentDelegate,
+          allowRelay: service.config.allowRelay,
         }),
       }))
-      for (const definition of buildTools(service)) {
+      for (const definition of buildTools(service, { global: false })) {
         disposers.push(scoped.tools.register(definition))
       }
       installed.set(sessionId, { disposers })
@@ -1347,6 +1515,11 @@ export function apply(ctx, rawConfig = {}) {
     log: (message, error) => warn(message, error),
     onMembershipChanged: (sessionIds) => sync(sessionIds),
   })
+  if (typeof ctx.tools?.register === 'function') {
+    for (const definition of buildGlobalTools(service)) {
+      ctx.effect(() => ctx.tools.register(definition), `group-talk-l: ${definition.name}`)
+    }
+  }
 
   // Ordinary DSH sessions (2.8.0): the composer controls live in the Web UI,
   // while the priority / reply-required guidance is contributed here as one

@@ -1,6 +1,6 @@
 # 群聊 Group-Chat · 会话群聊
 
-[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **278 tests** · DeepSeek Harness Host + Web Client plugin
+[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **291 tests** · DeepSeek Harness Host + Web Client plugin
 
 把 **已经开着的 AI 会话** 拉进一个群，像同事协作一样分工、对话、互相复核。每个会话保留自己的上下文、模型和工作区，**不合并上下文，也不打断正在跑的任务**。
 
@@ -9,6 +9,8 @@
 群聊 Group-Chat（npm 包名 `@dc165015/dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
 
 
+> **2.11.0（新增）：** 跨会话通知工具 `session_notice` / `session_notice_ack`：任意普通 Agent 可向另一个普通会话发通知，五档优先级（极高=steer 插入下一步；高=排在 next-turn 队列最前但保留直接人类消息；中=排在低之前；低=排队末尾；极低=等到目标 idle 且队列清空才投递），默认要求 30 分钟内回执（`receiptByMinutes` 可改，1–1440；`receipt:false` 关闭），通知首行为 `【别的会话发给我的任务】`；仅目标会话能回执，重复回执幂等，超时会向来源会话发一次 `【回执超时】`。队列徽标与群聊已投递消息识别通知/回执/回执超时/旧签批类别标签（通知按优先级排序，旧签批显示为「需要你处理的事项（签批）」）。同时修复面板 GET 超时 10 秒导致「signal timed out」并常驻错误提示的问题：GET 超时放宽到 30 秒，超时显示自动重试提示，后续成功轮询会自动清除。291 项测试。
+> **2.10.0（新增）：** 任意 Agent（不必先在群里）都可用全局工具 `group_talk_sessions` 查普通会话、`group_talk_create` 建群、`group_talk_invite` 拉人入群、`group_talk_manage` 管理自己的群（`add_member`、`remove_member`、`set_role`、`set_alias` 等，含踢人、解散、删除）；`allowAgentCreate` / `allowAgentInvite` / `allowAgentManage` 默认全开，并可在群聊设置的「Agent 权限」卡片中由人类开关（持久化）。建群/拉人时成员别名默认取会话标题（归一化、冲突加 `-2`/`-3`、≤32 字符、规避 `all`），默认角色改为 Researcher / 研究员；成员可按精确会话标题或 sessionId 指定，标题歧义会报错并列出候选。283 项测试。
 > **2.9.1（文档）：** 给 Agent 的详细使用指南 [docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md) 补充 2.8.0 普通 DSH 会话输入框「优先级 / 要求回复」控件说明（§12.1：按会话生效、仅人类可改、消息被领取时以「【会话消息设置】」动态上下文注入、最多 3 条、默认组合不注入、`turn/end` 清除、与群消息 `priority`/`receipt` 的区别），版本速查补 2.9.1 / 2.8.0 行；版本快照更新为 2.9.1，代码与 278 项测试不变。（278 tests）
 > **2.9.0（新增）：** 免重启的实时移交：新增模型工具 `group_talk_handover`（默认随 `allowAgentHandover: true` 开启），含四个动作——`rebind_session`（把成员的旧会话改绑到新会话，保留别名/席位/群主/主答并带走未结回执）、`move_to_workspace`（把本会话移入目标工作区，可排在指定会话之前）、`replace_pinned`（用本会话替换固定会话里的某个会话）、`schedule_involve`（把本会话加入定时任务的 involved 列表，公开接口只增不减）；HTTP 新增 `rebindSession`。`rebind_session` 仅人类、群主或受影响会话本人可用，受影响会话自改时还要 `allowAgentHandover` 开启；工作区树的分组/重排仍由 session-tree 插件负责。（278 tests）
 > **2.8.1（改进）：** 普通会话输入框的优先级下拉左侧加上「优先级」文字标签（英文界面为 Priority）。（274 tests）
@@ -235,12 +237,12 @@
 | 创建群组 | 侧栏「群聊」→「新建」：只选参与者（已有会话），填写别名与角色；不预选当前会话 |
 | 用特定指令符与指定会话对话 | `/group @别名 <消息>`；`/group #角色 <消息>`；`/group * <消息>`；模型侧用 `group_talk_send` |
 | 你与参与者对话 | 你发到 `@参与者` 的消息会作为普通用户消息投递进该会话；参与者用 `group_talk_send` 把回答发回群里 |
-| 被应用的会话知道怎么用 | 加入时向该 Agent scope 注册 `group-talk-l:policy` prompt section 与分级的 group tools（默认 5 个；create/manage/delegate 按配置追加）；prompt 含角色、成员、最近记录、回复方法与安全边界 |
+| 被应用的会话知道怎么用 | 加入时向该 Agent scope 注册 `group-talk-l:policy` prompt section 与成员群工具；任意普通会话另有 4 个全局工具 `group_talk_sessions` / `group_talk_create` / `group_talk_invite` / `group_talk_manage`（受 `allowAgentCreate/Invite/Manage` 开关控制，默认开）；prompt 含角色、成员、最近记录、回复方法与安全边界 |
 | 解散群组 | `/group dissolve` 或面板「解散群组」：冻结成员与记录，保留只读查看 |
 | 删除群组 | `/group delete <群> confirm` 或面板「删除群组」：永久删除群组与记录 |
 | 安排各会话角色 | 建群时逐参与者选择角色；之后可在参与者行编辑；预设：设计师 / 评委 / 研究员 / 实验员，也可自定义 |
 | 参与者退出 | 参与者会话可 `/group leave`；你在面板里直接移除参与者 |
-| 模型管理边界 | 默认 `allowAgentCreate/allowAgentManage=false`：模型不能静默建群/加人；人类面板和命令不受影响 |
+| 模型管理边界 | `allowAgentCreate` / `allowAgentInvite` / `allowAgentManage` 默认 `true`：Agent 可建群、拉人、管理自己的群（含踢人、解散、删除）；人类可在群聊设置「Agent 权限」中逐项关闭；人类面板和命令不受影响 |
 | 未读与等待 | 侧栏红点、群列表未读数（仅存本机 `localStorage`）；等待按 transcript 推导，覆盖 `@`/`#`/`*`，超时后给「催一下」与「打开对方会话」 |
 | 保持 Harness 原有风格 | 原生 `main` 面板与 `sidebar.panellist` 入口、`Button`/`Input`/`Checkbox`/`Tag`/`StateDot`/`Tooltip`、主题 token、zh/en locale、`/group` slash command、scoped tools |
 | 防信息洪水 / Token 滥用 | fan-out 上限、发送冷却、重复抑制、滑动窗口突发上限、每日 Host/发送者/群/目标四层预算、prompt 硬上限、Web/历史响应上限、群数量上限 |
@@ -358,8 +360,10 @@ pnpm add link:"$PLUGIN_DIR"
 | `group_talk_list` | 列出当前会话加入的群、自己的别名/角色、成员、最近记录 |
 | `group_talk_send` | 发群消息；`target` 为 `@别名`、`#角色` 或 `*`；受统一预算约束 |
 | `group_talk_history` | 读取近期群记录；输出有字符上限，超长正文标记 `truncated` |
-| `group_talk_manage` | 模型侧管理（默认关闭）：`add_member`、`remove_member`、`set_role`、`rename`、`set_rules`、`dissolve`、`delete` |
-| `group_talk_create` | 从已知会话 ID 创建群（默认关闭，可带 `rules`）；人工建群用群聊面板 |
+| `group_talk_sessions` | 全局工具（任意会话可用）：查询普通会话的 `sessionId` 与标题，用于建群/拉人 |
+| `group_talk_manage` | 全局工具（默认开，仅群所有者）：`add_member`、`remove_member`、`set_role`、`set_alias`、`set_organizer`、`rename`、`set_topic`、`set_rules`、`pause`、`resume`、`sensitivity`、`redact`、`cleanup_missing`、`dissolve`、`delete`（需 `confirm:true`） |
+| `group_talk_create` | 全局工具（默认开）：建群，成员按 `title`（精确匹配）或 `sessionId` 指定；别名省略取标题、角色省略为 Researcher/研究员；可带 `rules` |
+| `group_talk_invite` | 全局工具（默认开，仅群所有者）：向自己的群拉人，支持 `title` / `sessionId`，默认别名与角色同上 |
 | `group_talk_handover` | 免重启实时移交（默认开，见 `allowAgentHandover`）：`rebind_session`、`move_to_workspace`、`replace_pinned`、`schedule_involve` |
 
 被投递到目标会话的消息：
@@ -482,7 +486,7 @@ Group-Talk-L 把“一个群消息会唤醒多少模型 turn”当作主要成�
 
 另外：
 
-- 模型工具默认不能建群/加人/改角色（`allowAgentCreate/allowAgentManage=false`），人类面板和 `/group` 命令仍可用；
+- 模型工具默认可以建群/拉人/管理群（`allowAgentCreate/allowAgentInvite/allowAgentManage=true`；人类可在群聊设置「Agent 权限」关闭，持久化，仅人类可改）；群管理仅群所有者可用，人类面板和 `/group` 命令仍可用；
 - 非群主可 `/group leave` 或面板退出；笔记限速 10/分、50/天；
 - 非 organizer/owner 发 peer 消息必须带 `purpose`（verify/correct/review/anomaly/question/blocked/handoff）；in-room `@human` 回复豁免；
 - Web 路由只代表人类操作者，拒绝 body/query 里的非 `human` sessionId 与跨站 Origin；
@@ -500,8 +504,9 @@ Group-Talk-L 把“一个群消息会唤醒多少模型 turn”当作主要成�
 | --- | --- | --- | --- |
 | `enabled` | `true` | bool | 关闭后不注册任何 Host 行为 |
 | `dataFile` | `""` | path | 空表示 `$DSH_HOME/group-talk-l/groups.json` |
-| `allowAgentCreate` | `false` | bool | 模型工具不能建群；人类面板与 `/group new` 不受影响 |
-| `allowAgentManage` | `false` | bool | 模型工具不能增删成员/改角色；人类面板与命令不受影响 |
+| `allowAgentCreate` | `true` | bool | 允许任意 Agent 用 `group_talk_create` 建群；可在群聊设置中关闭 |
+| `allowAgentInvite` | `true` | bool | 允许群所有者 Agent 用 `group_talk_invite` 拉人入群；可在群聊设置中关闭 |
+| `allowAgentManage` | `true` | bool | 允许群所有者 Agent 用 `group_talk_manage` 管理群（含加/删成员、改角色/别名、踢人、解散、删除）；可在群聊设置中关闭 |
 | `allowAgentDelegate` | `false` | bool | 是否允许 organizer/owner 通过 `group_talk_delegate` 委派子代理；默认关闭 |
 | `allowAgentNote` | `true` | bool | 是否允许秘书/组织者写 `group_talk_note` 审计记录 |
 | `allowAgentHandover` | `true` | bool | 是否允许受影响会话本人自改绑到新会话（`rebind_session`）；人类、群主与另外三个动作不受影响 |
@@ -623,13 +628,14 @@ node --test test/*.test.mjs
 - **2.5 新增**：串行窗口、复制群聊、三档优先级与默认回执、`historyLimit` 面板化（含 0 = 不限与 5000 默认）、传话/群聊的发送默认值（默认优先级、默认回执、回执最晚回复时间 30 分钟）。
 - **2.6 新增**：群的发言规范（`rules`，建群人撰写，进系统提示段/信封/面板/命令/复制群聊）。
 - **2.8 新增**：普通 DSH 会话输入框的「优先级」（低/中/高，默认低）与「要求回复」（默认开）控件，按会话保存；Agent 处理该消息的回合会收到一条动态说明，默认选择不注入。
+- **2.10 新增**：任意 Agent 可调用全局工具 `group_talk_sessions` / `group_talk_create` / `group_talk_invite` / `group_talk_manage`；`allowAgentCreate/Invite/Manage` 默认开启并可在群聊设置「Agent 权限」中持久化开关（仅人类可改）；创建/拉人默认别名取会话标题（规整、冲突后缀、32 字符上限）、默认角色 Researcher/研究员；成员可用精确标题或 sessionId 指定（重复标题报歧义候选）。
 - **2.9 新增**：免重启的实时移交 `group_talk_handover`（`rebind_session` / `move_to_workspace` / `replace_pinned` / `schedule_involve`）与人类专用 HTTP `rebindSession`。
 
-## 验证状态（2.9.1）
+## 验证状态（2.11.0）
 
 自动化验证（源码，本机）：
 
-- `npm test`：**278/278**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
+- `npm test`：**291/291**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
 - 2.4.9 的面板限额调节、用量清零与主答选择有 service 级用例（`test/limits.test.mjs`）；
 - 2.4.10 的链接/凭据判定有直接用例（`test/security-3.test.mjs`）；
 - 2.4.11 的「放开这一次」与代理不可放开有 service 级用例（`test/limits.test.mjs`）；
@@ -651,7 +657,7 @@ node --test test/*.test.mjs
 
 尚未验证：
 
-- 源码/测试已是 2.4.12；live Host 需要重启一次才会加载 2.4 Host 半。**本轮仍未做 2.4 的实机视觉重走查**：`docs/screenshots/*.jpg` 是 2.2 时代的 1200×777 证据，只作布局参考，不能当 2.4 UI 验收；IM/侧栏的真实视觉请在重启后按 `docs/UI-ACCEPTANCE.md` 复跑；
+- 源码/测试已是 2.11.0；live Host 需要重启一次才会加载 2.11 Host 半。**本轮仍未做实机视觉重走查**：`docs/screenshots/*.jpg` 是 2.2 时代的 1200×777 证据，只作布局参考；IM/侧栏的真实视觉请在重启后按 `docs/UI-ACCEPTANCE.md` 复跑；
 - 子代理委派的真实 provider 仍需要在本机 Harness 重启后、由组织者会话实际执行一次；当前测试使用 fake provider 验证权限、审计、超时与 `dispose`；这是 **实验能力**，默认关闭；
 - 跨进程删群窗口仍不在保证内；`lockFile` 只能把第二个进程变成只读，不做分布式协调；同一 `dataFile` 的重复挂载会被忽略；
 - store 载入时若发现丢失成员/群，会转为只读并返回 503，需人工修复或移走文件；

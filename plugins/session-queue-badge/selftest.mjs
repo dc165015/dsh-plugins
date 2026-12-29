@@ -488,5 +488,26 @@ async function hostEnter(agent, seed, opts = {}) {
   const text = result.messages[3].content[0].text;
   ok(text.includes('@vis（人类）（转达）×1'), 'human relay recognized in summary');
 }
+{
+  const D = hUser('direct');
+  const N_LOW = hUser('【别的会话发给我的任务】\n通知编号：n1\n来自：@bob（s-b）\n优先级：低\n正文：low')
+  const CARD = hUser('【需要你处理的事项（签批）】\n来自：@sec（s-s）\n内容：旧签批')
+  const N_HIGH = hUser('【别的会话发给我的任务】\n通知编号：n2\n来自：@eve（s-e）\n优先级：高\n正文：high')
+  const inbox = mockInbox([N_LOW, CARD, N_HIGH])
+  const { result } = await hostEnter(hostAgent(inbox), [D])
+  eq(result.messages.slice(0, 4).map((m) => m.id), [D.id, N_HIGH.id, N_LOW.id, CARD.id], 'notices ordered by priority and labelled by category')
+  const text = result.messages[4].content[0].text
+  ok(text.includes('别的会话发给我的任务×1〔高×1〕'), 'notice priority appears in the summary')
+  ok(text.includes('需要你处理的事项（签批）×1'), 'legacy topic card is labelled in the summary')
+  ok(!text.includes('需要你处理的事项（签批）（需要你处理的事项（签批）'), 'category label is not repeated as its own channel')
+
+  const acknowledgement = hUser('【通知回执】\n通知编号：n2\n来自：@me（s-me）\n状态：已回执')
+  const timedOut = hUser('【回执超时】\n通知编号：n1\n接收会话：@bob（s-b）\n回执截止：2026-01-01T00:00:00.000Z')
+  const receiptInbox = mockInbox([acknowledgement, timedOut])
+  const receiptResult = await hostEnter(hostAgent(receiptInbox), [D])
+  eq(receiptResult.result.messages.slice(0, 3).map((m) => m.id), [D.id, acknowledgement.id, timedOut.id], 'receipt and timeout messages keep arrival order')
+  ok(receiptResult.result.messages[3].content[0].text.includes('通知回执×1'), 'receipt category in summary')
+  ok(receiptResult.result.messages[3].content[0].text.includes('回执超时×1'), 'timeout category in summary')
+}
 
 console.log('PASS session_queue_badge_selftest: ' + checks + ' checks');

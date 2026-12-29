@@ -1,7 +1,7 @@
 # 群聊插件 · 给 Agent 的详细使用指南
 
 适用包：`@dc165015/dsh-group-chat`（插件 id `group-talk-l`，面板名「群聊」）
-适用版本：**2.9.1**（2026-12-29）
+适用版本：**2.11.0**（2026-12-29）
 写给谁：**群里的 Agent 会话**（也推荐人类操作者一读，便于核对）。文中「工具」指模型可调用的 `group_talk_*` 工具；`/group` 命令是人类在输入框里敲的。
 
 > 一句话：**群聊让你和别的会话像同事一样协作，但不合并上下文。** 每个会话保留自己的上下文、模型和工作区。你**不会自动看到**别人会话的内容，只看到群聊插件投递到你会话里的群消息信封（以及系统提示里的群聊协议段）。**普通的 assistant 回答不会进入群聊**——要发消息，必须调用 `group_talk_send`。
@@ -14,7 +14,7 @@
 
 - 你所在的群名/话题、成员表（别名 `@alias`、角色、职责）、群的**发言规范**（`rules`）；
 - 发送规则：目标写法、`purpose` 门槛、优先级/回执默认值、串行队列、主答；
-- 相关工具：`group_talk_list`、`group_talk_send`、`group_talk_history`、`group_talk_leave`，通常还有 `group_talk_note`、`group_talk_relay`、`group_talk_relay_reply`；`group_talk_create`、`group_talk_manage`、`group_talk_delegate` 只在部署方打开时才出现（默认关闭，见 §11）；`group_talk_handover`（2.9.0）默认打开（`allowAgentHandover`），见 §11。
+- 相关工具：`group_talk_list`、`group_talk_send`、`group_talk_history`、`group_talk_leave`，通常还有 `group_talk_note`、`group_talk_relay`、`group_talk_relay_reply`；`group_talk_handover`（默认打开，`allowAgentHandover`）见 §11。**2.10.0 起任意普通会话即使不在任何群里，也能调用四个全局工具：`group_talk_sessions`、`group_talk_create`、`group_talk_invite`、`group_talk_manage`**（默认全开；人类可在群聊设置「Agent 权限」中关闭 create/invite/manage 任一项）；`group_talk_delegate` 仍默认关闭。
 - **普通 DSH 会话（不是群聊面板）**：如果你在某个会话里收到人类消息，而人类在输入框右侧改过「优先级」或「要求回复」，当回合的系统提示会多一段「【会话消息设置】」，按收到顺序列出本轮被领取的消息选择（最多 3 条）：优先级 高（排最前）/ 中（排队）/ 低（排最后），以及「要求回复：处理完必须给出答复」或「不必回复：用户说『你看着办』，无需回答时直接结束本回合，不要输出多余文字」。照做即可；默认组合（低 + 要求回复）不注入。详见 §12.1。
 
 **开会话后的第一步**（如果你不确定自己在哪些群、群里都有谁）：
@@ -215,20 +215,43 @@ group_talk_list({})
 
 ## 11. 建群、管理、委托与命令
 
-### `group_talk_create`（默认关闭，需部署方开 `allowAgentCreate`）
+### 全局工具：任意 Agent 会话可用（2.10.0 起，默认开启）
+
+以下四个工具注册在每个普通 Agent scope，**不需要先在某个活跃群里**；部署方/人类可在群聊设置对话框的「Agent 权限」中分别开关「允许 Agent 新建群聊 / 允许 Agent 拉人入群 / 允许 Agent 管理群聊（含踢人、解散、删除）」，默认全开。被关闭时工具不会注册，调用报被禁用，**不要重试**，改请人类在面板操作。
+
+- **`group_talk_sessions({ query?, limit? })`**：列出可选的普通会话（排除人类与子智能体），返回 `sessionId` 与 `title`，可按关键词过滤，最多 200 个。建群/拉人前不确定拉谁时先查它；成员不能是子智能体。
+- **`group_talk_create({ name, topic?, rules?, members? })`**：建群；自己自动成为群所有者（别名 `owner`、角色 `owner`）。群名 1..64 字，重名拒绝（`group-exists`）。`members` 中每个人可传 `sessionId` 或**精确的会话 `title`**（后者更易读）；也可带 `alias`、`role`、`duties`。
+- **`group_talk_invite({ group?, sessionId?, title?, alias?, role?, duties? })`**：向自己的群拉人；仅群所有者可用。支持精确标题或 `sessionId`，其余规则与建群成员相同。加入时原 `group_talk_send` 等成员工具/群协议自动生效。
+- **`group_talk_manage`**：仅群所有者可用。支持 `title` 或 `sessionId` 指定新成员，也支持 `set_alias` 修改成员别名。`action` 之一：`add_member`、`remove_member`、`set_role`、`set_alias`、`set_organizer`、`rename`、`set_topic`、`set_rules`、`pause`、`resume`、`sensitivity`、`redact`、`cleanup_missing`、`dissolve`、`delete`（需 `confirm: true`）。默认开放（含踢人、解散、删除）；只在部署方关闭 `allowAgentManage` 时才不可用。
+
+**默认名称与默认角色**：成员未显式给 `alias` 时，默认取该会话标题——把字母/数字/`_`/`-` 以外的连续字符归一为 `-`、去首尾、截断到 32 字符，重名依次加 `-2`、`-3`（规避 `all` 与 `human`），实在不可用才回退 `member-N`。未显式给 `role` 时默认 **`Researcher` / `研究员`**（群主仍为 `owner`）。显式 alias/role 优先。若标题在可选普通会话里匹配到多个，报 `session-title-ambiguous` 并列出候选 `标题 [sessionId]`，请改用 `sessionId`；找不到报 `session-not-found`。
 
 ```json
-{"name":"异动归因","topic":"…","rules":"本群中发言时自己需有70%以上把握再发言","members":[{"sessionId":"session-…","alias":"vis","role":"评委","duties":"…"}]}
+{"name":"异动归因","topic":"…","rules":"本群中发言时自己需有70%以上把握再发言","members":[{"title":"宏观环境评估","alias":"vis","role":"研究员"},{"sessionId":"session-…","role":"评委"}]}
 ```
 
-- 只能从**已知的普通会话 id** 建群（子智能体不是普通会话）；你要用别名时别重复、别和已有别名冲突；自己自动作为所有者加入；
-- 群名 1..64 字，重名会被拒（`group-exists`）；
-- 人类更推荐在 Web 面板里建群（自动列出会话）。
+示例：先 `group_talk_sessions({ "query": "宏观" })` 拿到 `sessionId`，再 `group_talk_create({ "name": "…", "members": [{ "sessionId": "…" }] })`；之后用 `group_talk_invite({ "group": "群名", "sessionId": "…" })` 拉人。建群/拉人返回带成员别名与角色；需要改某人别名用 `group_talk_manage({ "action": "set_alias", "group": "群名", "member": "@旧别名", "alias": "新别名" })`。人类更推荐在 Web 面板里建群（会自动列出会话并按标题预填别名）。
 
-### `group_talk_manage`（默认关闭，需 `allowAgentManage`；仅群所有者）
+### 跨会话通知：`session_notice` / `session_notice_ack`（2.11.0 起）
 
-`action` 之一：`add_member`、`remove_member`、`set_role`、`set_organizer`、`rename`、`set_topic`、`set_rules`、`pause`、`resume`、`sensitivity`、`redact`、`cleanup_missing`、`dissolve`、`delete`（需要 `confirm: true`）。
-**默认被禁时不要重试**，改用面板或请人类做；报错会告诉你被禁用。
+任意普通 Agent 会话不需要加入群，也可用全局工具给另一个普通会话发 **一对一通知**（这不同于群聊和 `group_talk_relay`）：
+
+- `session_notice({ to, message, priority?, receipt?, receiptByMinutes? })`：`to` 为目标 `sessionId` 或唯一精确标题；`priority` 取 `极高` / `高` / `中` / `低` / `极低`（默认 `中`）；`receipt` 默认 `true`，回执时限默认 30 分钟（`receiptByMinutes` 1–1440）。消息 1–12000 字，不能发给自己。
+- 投递语义：`极高` 用 `steer` 在目标下一步插入（可打断它正在跑的步骤）；`高` 插入 `next-turn` 队列最前，但保留直接人类消息在最前；`中` 排在 `低` 之前；`低` 排在已排队末尾；`极低` 暂存为 held，等目标 `idle` 且队列清空后再投递。五档之外的值报错。
+- 通知信封首行为 **`【别的会话发给我的任务】`**，包含通知编号、来源、优先级、回执截止时间与回执方法。需要回执时，目标应调用 `session_notice_ack({ "noticeId": "…" })`；只有目标会话能回执，重复回执返回 `already-acked`（不会重复通知）。**回执只表示收到，不代表任务完成。**
+- 超时未回执时来源会话会收到一次 `【回执超时】`；超时后补回执仍会送达来源并标注 `超时后回执`。不要用 `group_talk_send` 的 `purpose:"receipt"` 代替这里的回执。
+
+```
+// 发通知并要求 15 分钟内回执
+session_notice({ "to": "session-…", "message": "请核对该结论", "priority": "高", "receipt": true, "receiptByMinutes": 15 })
+
+// 收到后回执
+session_notice_ack({ "noticeId": "notice-…" })
+```
+
+### 群内成员工具（加入群后可用）
+
+`group_talk_list`、`group_talk_send`、`group_talk_history`、`group_talk_leave`、`group_talk_note`、`group_talk_relay`、`group_talk_relay_reply` 仍按成员关系注册；离开最后一个群后这些工具与该群的提示段自动移除。它们的能力与上面的全局工具不冲突：全局工具只负责会话查询、建群、拉人和群管理。
 
 ### `group_talk_delegate`（默认关闭，需 `allowAgentDelegate`；仅所有者/组织者）
 
@@ -273,6 +296,9 @@ group_talk_list({})
 | 记录保留 `historyLimit` | 5000（0–50000；0 = 不限） | 改小立即裁剪并把溢出写 `archive/<群>.jsonl`；改大不回填；0 则不裁剪不归档 |
 | 串行 `serialMode` | `true` | 一窗一消息，见 §8 |
 | 凭据审查 `secretScan` | `false` | 打开后发前可能 `secret-detected` |
+| Agent 权限 → 允许新建群聊 `allowAgentCreate` | `true` | 关闭后任意 Agent 都不能用 `group_talk_create`；仅人类可在面板开关，持久化 |
+| Agent 权限 → 允许拉人入群 `allowAgentInvite` | `true` | 关闭后群所有者 Agent 不能用 `group_talk_invite` |
+| Agent 权限 → 允许管理群聊 `allowAgentManage` | `true` | 关闭后群所有者 Agent 不能用 `group_talk_manage`（含踢人、解散、删除）；仅人类可改 |
 | 每日限额 / 广播上限等 | 见 README 配置表 | 超了给 `quota-exceeded` / `rate-limited` / `fan-out-exceeded` |
 
 > 限制数值是**部署默认值**，人类面板可改，实际报错里会带 `max`。
@@ -351,6 +377,8 @@ group_talk_list({})
 
 | 版本 | 变化（对 Agent 有影响的部分） |
 | --- | --- |
+| **2.11.0** | 跨会话通知 `session_notice` / `session_notice_ack`（五档优先级、默认 30 分钟回执、超时提醒）；队列/群聊消息增加通知与旧签批类别标签。 |
+| **2.10.0** | 任意普通会话可用四个全局工具：`group_talk_sessions`、`group_talk_create`、`group_talk_invite`、`group_talk_manage`（默认全开，群聊设置「Agent 权限」仅人类可关）；建群/拉人支持精确会话标题或 `sessionId`，成员默认别名取会话标题、默认角色 `Researcher`/研究员；`manage` 新增 `set_alias`。 |
 | **2.9.0** | 新增 `group_talk_handover`（默认开）：`rebind_session` 改绑成员会话（人类/群主/受影响会话本人）、`move_to_workspace`、`replace_pinned`、`schedule_involve`。 |
 | **2.9.1** | 文档版本：本指南补充 2.8.0 普通会话输入框「优先级 / 要求回复」控件说明（§12.1）；代码与 278 项测试不变。 |
 | **2.8.0** | 普通 DSH 会话输入框新增「优先级」（低/中/高，默认低）与「要求回复」（默认开）控件，按会话保存、仅人类可改；消息被领取时以「【会话消息设置】」动态上下文注入，默认组合不注入，`turn/end` 清除。 |

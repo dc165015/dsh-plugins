@@ -4,16 +4,14 @@
 
 ## 当前状态
 
-- 以下 7 个插件均已发布到公开 npm，并推送源码到 GitHub `https://github.com/dc165015/dsh-plugins`：
-  - `dsh-session-queue-badge@1.2.0`
-  - `dsh-vis-env-strip@0.1.0`
-  - `dsh-rev-patrol-strip@0.1.1`
-  - `dsh-ind-patrol-strip@0.1.0`
+- 当前维护的 5 个包均已发布到公开 npm，源码在 GitHub `https://github.com/dc165015/dsh-plugins`：
+  - `dsh-session-queue-badge@1.3.0`
+  - `dsh-strip-hub@2.1.0`（2026-12-29 全局悬浮巡查窗 + 设置开关 + 去掉 Rev 前缀）
   - `dsh-topic-card@0.1.0`
-  - `@dc165015/dsh-group-chat@2.7.0`
-  - `@dc165015/dsh-session-groups@0.3.0-compat.2`（westformula1 `dsh-session-groups@0.3.0` 的兼容 fork，MIT）
-
-发布副本、`package.json`、`LICENSE`、README 与 `release/awesome-dsh-plugin/` 条目 YAML 已就绪，`node scripts/check-release.mjs` 全部通过。
+  - `@dc165015/dsh-group-chat@2.11.0`
+  - `@dc165015/dsh-session-groups`（westformula1 `dsh-session-groups@0.3.0` 的兼容 fork，MIT）
+- 三个独立巡查条包 `dsh-vis-env-strip`、`dsh-ind-patrol-strip`、`dsh-rev-patrol-strip` 已由 `dsh-strip-hub`（2.0.0 起）取代，不再放在本仓库；历史 npm 版本不再维护，安装只装 `dsh-strip-hub@2.1.0`。
+- 发布副本、`package.json`、`LICENSE`、README 与 `release/awesome-dsh-plugin/` 条目 YAML 已就绪，`node scripts/check-release.mjs` 全部通过。
 
 ## 发布或更新流程
 
@@ -31,13 +29,11 @@ npm 登录账号为 `dc165015`（需要 2FA 或具备发布权限的 access toke
 发布后确认：
 
 ```bash
-npm view dsh-session-queue-badge dist-tags.latest
-npm view dsh-vis-env-strip dist-tags.latest
-npm view dsh-rev-patrol-strip dist-tags.latest
-npm view dsh-ind-patrol-strip dist-tags.latest
-npm view dsh-topic-card dist-tags.latest
-npm view @dc165015/dsh-group-chat dist-tags.latest
-npm view @dc165015/dsh-session-groups dist-tags.latest
+npm view dsh-strip-hub version
+npm view dsh-session-queue-badge version
+npm view dsh-topic-card version
+npm view @dc165015/dsh-group-chat version
+npm view @dc165015/dsh-session-groups version
 ```
 
 ## 提交 awesome-dsh-plugin

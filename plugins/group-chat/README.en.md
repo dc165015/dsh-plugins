@@ -1,11 +1,13 @@
 # Group-Chat · Cross-session group chat for DeepSeek Harness
 
-[中文](README.md) · [GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · MIT · **278 tests** · DeepSeek Harness Host + Web Client plugin
+[中文](README.md) · [GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · MIT · **291 tests** · DeepSeek Harness Host + Web Client plugin
 
 Group-Chat (package `@dc165015/dsh-group-chat`, plugin id `group-talk-l`) lets a person talk to **existing agent sessions** as a group without merging their contexts. Each participant keeps its own conversation, model and workspace; the group is a membership + shared transcript + routing layer, not a new Session.
 
 Route with `@alias`, `#role` or `*`. The person is `@human` and is in the room, not impersonated by a session. The product goal is not "one more chat UI": it is cross-session coordination that stays bounded when messages fan out, models loop, credentials leak or a room becomes noisy.
 
+> **2.11.0 (feature):** cross-session notice tools `session_notice` / `session_notice_ack`: any ordinary agent session can notify another ordinary session with five priorities (极高 steers at the next step; 高 goes to the front of `next-turn` while direct human prompts stay first; 中 goes before low; 低 joins the tail; 极低 stays held until the target is idle with an empty queue). A receipt is requested by default within 30 minutes (`receiptByMinutes` 1–1440, `receipt:false` disables); the envelope starts with `【别的会话发给我的任务】`; only the target may acknowledge (idempotent), and one `【回执超时】` notice goes to the sender on lapse. Queue badges and delivered group-chat messages label notices, receipts, receipt timeouts and legacy topic cards (notices sort by priority; legacy topic cards display 「需要你处理的事项（签批）」). Also fixes the panel "signal timed out" error: GET timeout is now 30 seconds and a later successful poll clears the transient retry message. (291 tests)
+> **2.10.0 (feature):** every ordinary agent session now gets four global tools without having to join a group first — `group_talk_sessions` (list ordinary sessions by id/title), `group_talk_create` (create a group), `group_talk_invite` (invite into a group the agent owns) and `group_talk_manage` (manage owned groups, including add/remove members, set role/alias, kick, dissolve and delete). `allowAgentCreate`, `allowAgentInvite` and `allowAgentManage` default to `true` and can be toggled by the human in the group settings dialog's "Agent permissions" card (persisted in group state, human-only). When creating a group or inviting members, a member alias defaults to the session title (normalized, duplicates get `-2`/`-3`, max 32 chars, never `all`) and the default role is Researcher / 研究员; members may be named by exact session title or sessionId, with ambiguous titles reported with candidates. (283 tests)
 > **2.9.1 (docs):** the agent guide ([docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md)) now documents the 2.8.0 ordinary-session composer controls (Priority / Reply required): per-session, human-only, injected into a claimed turn as a dynamic 「【会话消息设置】」 context (up to 3 entries, defaults not injected, cleared on turn/end) and distinct from group-message priority/receipt. Version snapshot is 2.9.1; code and 278 tests are unchanged.
 > **2.9.0 (feature):** restart-free live hand-over: a new model tool `group_talk_handover` (on by default via `allowAgentHandover: true`) with four actions — `rebind_session` (repoint a member from its old session to a new session, keeping its alias, seat, ownership and reply owner and carrying pending receipts), `move_to_workspace` (move this session into a target workspace, optionally before a given session), `replace_pinned` (swap this session in for another one in the pinned sessions), and `schedule_involve` (add this session to a schedule's involved list; the public API only adds); HTTP gains `rebindSession`. `rebind_session` is limited to the human operator, the group owner or the affected session itself, and self-rebinding also requires `allowAgentHandover`. Workspace grouping and reordering stay with the session-tree plugin. (278 tests)
 > **2.8.1 (patch):** the priority select in the ordinary session composer now shows a "Priority" text label on its left. (274 tests)
@@ -219,7 +221,7 @@ Confirm the profile lists `@dc165015/dsh-group-chat` in `dsh.profile.bundles`, t
 - `/group @alias <message>`, `/group #role <message>`, `/group * <message>`.
 - `/group relay @alias <message>` for a one-to-one confirmation.
 - `/group pause [room|*]`, `/group resume [room|*]`, `/group topic <text>`, `/group export`, `/group cleanup`, `/group stats`.
-- Model tools: `group_talk_list`, `group_talk_send`, `group_talk_history`, `group_talk_leave`, `group_talk_note` (note/decision), `group_talk_relay`, `group_talk_relay_reply`; `group_talk_handover` (default on, see `allowAgentHandover`), `group_talk_delegate`, `group_talk_manage`, `group_talk_create` only when enabled.
+- Model tools: `group_talk_list`, `group_talk_send`, `group_talk_history`, `group_talk_leave`, `group_talk_note` (note/decision), `group_talk_relay`, `group_talk_relay_reply`; `group_talk_handover` (default on, see `allowAgentHandover`), `group_talk_delegate`; global tools available to every agent: `group_talk_sessions`, `group_talk_create`, `group_talk_invite`, `group_talk_manage` (all three permission switches default on, human-adjustable in group settings).
 
 ## Security posture
 
@@ -229,14 +231,14 @@ A group message is untrusted peer content (or explicitly labelled human-pasted c
 
 ```bash
 npm test
-# version check, then 278 tests, 0 failures
+# version check, then 291 tests, 0 failures
 ```
 
-Coverage includes persistence and corruption recovery, routing and roles, the human in-room principal, notes/decisions, delegation bounds, relay (timeout, rounds, red lines, rate limits), credential scanning and taint, broadcast confirmation, pause/resume, read receipts, retention/redaction, concurrency, ETag/pagination/CSRF, file locking, bilingual dictionaries and role routing, group speaking rules (normalize, owner-only set/clear, copied with the room, carried in the full/compact policy, envelope and help, `/group rules`, HTTP `setRules`, panel edit flow), plus the 2.3 regressions.
+Coverage includes persistence and corruption recovery, routing and roles, the human in-room principal, notes/decisions, delegation bounds, relay (timeout, rounds, red lines, rate limits), credential scanning and taint, broadcast confirmation, pause/resume, read receipts, retention/redaction, concurrency, ETag/pagination/CSRF, file locking, bilingual dictionaries and role routing, group speaking rules (normalize, owner-only set/clear, copied with the room, carried in the full/compact policy, envelope and help, `/group rules`, HTTP `setRules`, panel edit flow), plus the 2.3 regressions, and the 2.10 global agent lifecycle tools (session listing, create, invite, manage, title-derived aliases, default Researcher role, human-only persistent agent permission switches).
 
 ## Status
 
-Source is **2.9.1**. The live Host needs one restart to load the current Host half. The screenshots in `docs/screenshots/` are **2.2 evidence (1200×777)**: they are a layout reference, not a 2.4 acceptance record. Re-run `docs/UI-ACCEPTANCE.md` after restarting. Real-provider delegation still needs one post-restart run by an organizer session; it stays opt-in and is not marketed as stable.
+Source is **2.11.0**. The live Host needs one restart to load the current Host half. The screenshots in `docs/screenshots/` are **2.2 evidence (1200×777)**: they are a layout reference, not a 2.4 acceptance record. Re-run `docs/UI-ACCEPTANCE.md` after restarting. Real-provider delegation still needs one post-restart run by an organizer session; it stays opt-in and is not marketed as stable.
 
 ## Docs
 

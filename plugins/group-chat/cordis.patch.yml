@@ -8,9 +8,11 @@
       name: '@dc165015/dsh-group-chat'
       config:
         enabled: true
-        # Human-in-the-loop management: model tools cannot create/add/remove by default.
-        allowAgentCreate: false
-        allowAgentManage: false
+        # Agents may create groups, invite members and manage membership by default.
+        # The human can switch each capability off at runtime in Group chat settings.
+        allowAgentCreate: true
+        allowAgentInvite: true
+        allowAgentManage: true
         # Audited subagent delegation (organizer/owner only); off by default.
         # When enabled, children get no group tools and (with delegationReadOnly)
         # lose mutating/network tools.

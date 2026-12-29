@@ -1933,3 +1933,172 @@ test('the ordinary session composer offers priority and reply-required controls 
   walk(tree, (item) => { if (item.type === 'input' && item.props.type === 'checkbox') checkbox = item })
   assert.equal(checkbox.props.checked, true, 'the toggle is saved and reflected')
 })
+
+test('AddMemberModal defaults to a title-derived alias and Researcher, and keeps manual edits', async () => {
+  const React = fakeReact({ stateful: true, runEffects: true })
+  const { internals } = loadClientModule(React, dialogPrimitives())
+  const translate = internals.makeTranslator(null, 'zh')
+  const useSessions = (selector) => selector({
+    ids: ['session-c', 'session-d'],
+    byId: {
+      'session-c': { sessionId: 'session-c', id: 'session-c', title: 'Release review', updatedAt: 2 },
+      'session-d': { sessionId: 'session-d', id: 'session-d', title: 'Dup Title', updatedAt: 1 },
+    },
+    phase: 'ready',
+  })
+  const added = []
+  const node = React.createElement(internals.AddMemberModal, {
+    group: detailGroup(),
+    sessionId: 'human',
+    useSessions,
+    onAdd: (value) => added.push(value),
+    onClose: () => {},
+    busy: '',
+    error: null,
+    t: translate,
+  })
+  const pick = (tree, title) => {
+    let found = null
+    walk(tree, (item) => {
+      if (item.type === 'button' && item.props?.className?.startsWith('dsh-group-talk-l-row') && stringsIn(item).includes(title)) found = item
+    })
+    return found
+  }
+  const field = (tree, label) => {
+    let found = null
+    walk(tree, (item) => { if (item.type === 'InputMarker' && item.props?.['aria-label'] === label) found = item })
+    return found
+  }
+  let tree = rerender(React, node)
+  assert.ok(pick(tree, 'Release review'), 'the candidate session row renders')
+  pick(tree, 'Release review').props.onClick()
+  tree = rerender(React, node)
+  assert.equal(field(tree, translate('alias'))?.props?.value, 'Release-review', 'the alias starts as the sanitized session title')
+  assert.equal(field(tree, translate('role'))?.props?.value, '研究员', 'the default role is Researcher / 研究员')
+  field(tree, translate('alias')).props.onChange({ target: { value: 'my-custom-name' } })
+  tree = rerender(React, node)
+  pick(tree, 'Dup Title').props.onClick()
+  tree = rerender(React, node)
+  assert.equal(field(tree, translate('alias'))?.props?.value, 'my-custom-name', 'a manually edited alias survives picking another session')
+  let add = null
+  walk(tree, (item) => { if (!add && item.type === 'ButtonMarker' && item.props.children === '添加') add = item })
+  assert.ok(add, 'the add button renders')
+  await add.props.onClick()
+  assert.equal(added.length, 1)
+  assert.equal(added[0].sessionId, 'session-d')
+  assert.equal(added[0].alias, 'my-custom-name')
+  assert.equal(added[0].role, '研究员')
+  assert.equal(added[0].roleId, 'researcher')
+})
+
+test('CreateForm submits the Researcher role with the title alias by default', async () => {
+  const React = fakeReact({ stateful: true, runEffects: true })
+  const { internals } = loadClientModule(React, {
+    ...dialogPrimitives(),
+    Checkbox: (props) => ({ type: 'CheckboxMarker', props: { ...props }, children: [] }),
+  })
+  const translate = internals.makeTranslator(null, 'zh')
+  const useSessions = (selector) => selector({
+    ids: ['session-b'],
+    byId: { 'session-b': { sessionId: 'session-b', id: 'session-b', title: 'Release review', updatedAt: 2 } },
+    phase: 'ready',
+  })
+  const created = []
+  const node = React.createElement(internals.CreateForm, {
+    sessionId: 'session-a',
+    useSessions,
+    onCreate: (value) => { created.push(value); return Promise.resolve() },
+    onCancel: () => {},
+    busy: '',
+    error: null,
+    t: translate,
+  })
+  let tree = rerender(React, node)
+  let box = null
+  walk(tree, (item) => { if (!box && item.type === 'CheckboxMarker') box = item })
+  box.props.onChange()
+  tree = rerender(React, node)
+  let roleSelect = null
+  walk(tree, (item) => { if (!roleSelect && item.type === 'select' && item.props?.['aria-label'] === translate('roleLabel')) roleSelect = item })
+  assert.ok(roleSelect, 'the role selector renders for the picked member')
+  assert.equal(roleSelect.props.value, 'researcher', 'Researcher is preselected')
+  let nameInput = null
+  walk(tree, (item) => { if (!nameInput && item.type === 'InputMarker' && item.props.placeholder === translate('namePlaceholder')) nameInput = item })
+  nameInput.props.onChange({ target: { value: 'Release room' } })
+  tree = rerender(React, node)
+  let create = null
+  walk(tree, (item) => { if (!create && item.type === 'ButtonMarker' && item.props.children === translate('createAction')) create = item })
+  assert.ok(create, 'the create button renders')
+  await create.props.onClick()
+  assert.equal(created.length, 1)
+  assert.equal(created[0].name, 'Release room')
+  assert.equal(created[0].members[0].alias, 'Release-review')
+  assert.equal(created[0].members[0].role, '研究员')
+  assert.equal(created[0].members[0].roleId, 'researcher')
+})
+
+test('the settings dialog exposes the three agent permission switches and calls back with patches', () => {
+  const React = fakeReact()
+  const { internals } = loadClientModule(React, markerPrimitives())
+  const translate = internals.makeTranslator(null, 'zh')
+  const calls = []
+  const tree = render(React.createElement(internals.SettingsModal, {
+    limits: null,
+    usage: null,
+    group: detailGroup(),
+    sessionId: 'session-a',
+    lang: 'zh',
+    capabilities: { version: '2.10.0' },
+    gate: null,
+    stats: null,
+    agentPermissions: { create: true, invite: false, manage: true },
+    onSetAgentPermissions: (patch) => calls.push(patch),
+    onClose: () => {},
+    onToggleHostPause: () => {},
+    onToggleRelayPause: () => {},
+    onCleanup: () => {},
+    onExport: () => {},
+    onUnhide: () => {},
+    onReload: () => {},
+    hiddenCount: 0,
+    busy: '',
+    t: translate,
+  }), React.Fragment)
+  const switches = []
+  walk(tree, (node) => { if (node.type === 'SwitchMarker') switches.push(node.props) })
+  const permissionSwitches = switches.filter((props) => ['允许 Agent 新建群聊', '允许 Agent 拉人入群', '允许 Agent 管理群聊（含踢人、解散、删除）'].includes(props.label))
+  assert.equal(permissionSwitches.length, 3, 'create, invite and manage each have a switch')
+  assert.deepEqual(permissionSwitches.map((props) => props.checked), [true, false, true], 'switches reflect the Host state')
+  permissionSwitches[0].onChange()
+  permissionSwitches[1].onChange()
+  permissionSwitches[2].onChange()
+  assert.equal(JSON.stringify(calls), JSON.stringify([
+    { create: false, invite: false, manage: true },
+    { create: true, invite: true, manage: true },
+    { create: true, invite: false, manage: false },
+  ]))
+  const strings = stringsIn(tree)
+  assert.ok(strings.includes('Agent 权限'), 'the permissions card is titled')
+  const english = internals.makeTranslator(null, 'en')
+  const enTree = render(React.createElement(internals.SettingsModal, {
+    limits: null, usage: null, group: detailGroup(), sessionId: 'session-a', lang: 'en',
+    capabilities: { version: '2.10.0' }, gate: null, stats: null,
+    agentPermissions: { create: true, invite: true, manage: true },
+    onSetAgentPermissions: () => {}, onClose: () => {}, onToggleHostPause: () => {},
+    onToggleRelayPause: () => {}, onCleanup: () => {}, onExport: () => {}, onUnhide: () => {},
+    onReload: () => {}, hiddenCount: 0, busy: '', t: english,
+  }), React.Fragment)
+  assert.ok(stringsIn(enTree).includes('Allow agents to manage groups (kick, dissolve, delete)'))
+  assert.equal(english('roleDefault'), 'Researcher')
+  assert.equal(translate('roleDefault'), '研究员')
+})
+
+test('timeout failures are recognized so a later successful poll can clear the notice', () => {
+  const React = fakeReact()
+  const { internals } = loadClientModule(React, markerPrimitives())
+  const timeout = Object.assign(new Error('signal timed out'), { name: 'TimeoutError' })
+  assert.equal(internals.isTimeoutReason(timeout), true)
+  assert.equal(internals.isTimeoutReason(new Error('signal timed out')), true)
+  assert.equal(internals.isTimeoutReason(new Error('boom')), false)
+  assert.equal(internals.isTimeoutReason('network timeout'), true)
+})
