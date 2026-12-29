@@ -9,6 +9,9 @@ window.__ModuleLoader__.load({
     const ReactDOM = require('react-dom');
     const h = React.createElement;
     const NS = 'topic-card';
+    const POLL_TIMEOUT_MS = 15000;
+    const SUBMIT_TIMEOUT_MS = 12000;
+    const SUBMIT_MODE_KEY = 'dsh.topic-card.submit-mode';
 
     const DICT = {
       zh: {
@@ -28,6 +31,10 @@ window.__ModuleLoader__.load({
         queued: '还有 {n} 张待处理',
         invalidOption: '请先选择一个选项',
         submitFailed: '提交失败，请重试',
+        submitTimeout: '提交超时，请重试',
+        submitFailedDetail: '提交失败（{code}），请重试',
+        dismiss: '关闭（不作答）',
+        dismissHint: '关闭表示不作答；出题者会收到「已关闭」的提示',
         expiredNotice: '这张卡已超时或已被处理',
       },
       en: {
@@ -47,6 +54,10 @@ window.__ModuleLoader__.load({
         queued: '{n} more card(s) waiting',
         invalidOption: 'Choose an option first',
         submitFailed: 'Submit failed; please try again',
+        submitTimeout: 'Submit timed out; please try again',
+        submitFailedDetail: 'Submit failed ({code}); please try again',
+        dismiss: 'Close (no answer)',
+        dismissHint: 'Closing means no answer; the requester will be told the card was closed',
         expiredNotice: 'This card has expired or was already handled',
       },
     };
@@ -80,7 +91,10 @@ window.__ModuleLoader__.load({
       '.tc-submit{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 16px;border:1px solid var(--dsw-alias-state-business-primary);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-state-business-primary);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;}',
       '.tc-submit:hover:not(:disabled){background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-layer-2);}',
       '.tc-submit:disabled{opacity:.5;cursor:default;}',
-      '.tc-submit:focus-visible,.tc-option:focus-within{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px;}',
+      '.tc-dismiss{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:13px;cursor:pointer;}',
+      '.tc-dismiss:hover:not(:disabled){color:var(--dsw-alias-label-primary);}',
+      '.tc-dismiss:disabled{opacity:.5;cursor:default;}',
+      '.tc-submit:focus-visible,.tc-dismiss:focus-visible,.tc-option:focus-within{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px;}',
     ].join('\n');
 
     function installStyles() {
@@ -92,6 +106,40 @@ window.__ModuleLoader__.load({
         if (typeof style.remove === 'function') style.remove();
         else if (style.parentNode) style.parentNode.removeChild(style);
       };
+    }
+
+    function readSubmitMode() {
+      try { return window.localStorage.getItem(SUBMIT_MODE_KEY) === 'GET' ? 'GET' : 'POST'; } catch { return 'POST'; }
+    }
+
+    function rememberSubmitMode(mode) {
+      try { window.localStorage.setItem(SUBMIT_MODE_KEY, mode === 'GET' ? 'GET' : 'POST'); } catch {}
+    }
+
+    async function callCard(pathname, method, body, timeoutMs) {
+      try {
+        let res;
+        if (method === 'POST') {
+          res = await fetch(pathname, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(timeoutMs),
+          });
+        } else {
+          const query = Object.keys(body || {})
+            .filter((key) => body[key] !== undefined && body[key] !== null && body[key] !== '')
+            .map((key) => encodeURIComponent(key) + '=' + encodeURIComponent(String(body[key])))
+            .join('&');
+          res = await fetch(pathname + (query ? '?' + query : ''), { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });
+        }
+        let payload = null;
+        try { payload = await res.json(); } catch {}
+        return { status: res.status, ok: res.ok && !!(payload && payload.ok), code: payload && payload.error ? String(payload.error) : '', payload };
+      } catch (error) {
+        const nm = error && error.name;
+        return { status: 0, ok: false, code: nm === 'TimeoutError' || nm === 'AbortError' ? 'timeout' : 'network', payload: null };
+      }
     }
 
     function clock(seconds) {
@@ -116,7 +164,7 @@ window.__ModuleLoader__.load({
 
       const refresh = React.useCallback(async () => {
         try {
-          const res = await fetch('/api/topic-card/pending', { cache: 'no-store' });
+          const res = await fetch('/api/topic-card/pending', { cache: 'no-store', signal: AbortSignal.timeout(POLL_TIMEOUT_MS) });
           if (!res.ok) return;
           const data = await res.json();
           if (alive.current && data && data.ok && Array.isArray(data.cards)) setCards(data.cards);
@@ -184,24 +232,35 @@ window.__ModuleLoader__.load({
         if (!selected) { setError(t('invalidOption')); return; }
         setBusy(true);
         setError('');
+        const body = { id: active.id, selected, custom: custom.trim() };
         try {
-          const res = await fetch('/api/topic-card/respond', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ id: active.id, selected, custom: custom.trim() }),
-          });
-          let payload = null;
-          try { payload = await res.json(); } catch {}
-          if (!res.ok || !payload || !payload.ok) {
-            const code = payload && payload.error;
-            if (code === 'expired-or-answered') { setError(t('expiredNotice')); await refresh(); }
-            else if (code === 'invalid-option') setError(t('invalidOption'));
-            else setError(t('submitFailed'));
-            return;
+          let used = readSubmitMode();
+          let out = await callCard('/api/topic-card/respond', used, body, SUBMIT_TIMEOUT_MS);
+          if (!out.ok && out.code !== 'expired-or-answered' && out.code !== 'invalid-option') {
+            used = used === 'POST' ? 'GET' : 'POST';
+            out = await callCard('/api/topic-card/respond', used, body, SUBMIT_TIMEOUT_MS);
           }
-          await refresh();
-        } catch {
-          setError(t('submitFailed'));
+          if (out.ok) { rememberSubmitMode(used); await refresh(); return; }
+          if (out.code === 'expired-or-answered') { setError(t('expiredNotice')); await refresh(); return; }
+          if (out.code === 'invalid-option') { setError(t('invalidOption')); return; }
+          if (out.code === 'timeout') { setError(t('submitTimeout')); return; }
+          setError(t('submitFailedDetail', { code: out.code || ('HTTP ' + out.status) }));
+        } finally {
+          if (alive.current) setBusy(false);
+        }
+      }
+
+      async function dismiss() {
+        if (busy) return;
+        setBusy(true);
+        setError('');
+        const body = { id: active.id };
+        try {
+          let out = await callCard('/api/topic-card/dismiss', 'POST', body, SUBMIT_TIMEOUT_MS);
+          if (!out.ok && out.code !== 'expired-or-answered') out = await callCard('/api/topic-card/dismiss', 'GET', body, SUBMIT_TIMEOUT_MS);
+          if (out.ok || out.code === 'expired-or-answered') { await refresh(); return; }
+          if (out.code === 'timeout') { setError(t('submitTimeout')); return; }
+          setError(t('submitFailedDetail', { code: out.code || ('HTTP ' + out.status) }));
         } finally {
           if (alive.current) setBusy(false);
         }
@@ -270,6 +329,14 @@ window.__ModuleLoader__.load({
           error ? h('div', { className: 'tc-error', role: 'alert' }, error) : null,
           h('div', { className: 'tc-actions' },
             h('span', { className: 'tc-hint' }, t('timeoutHint', { minutes })),
+            h('button', {
+              type: 'button',
+              className: 'tc-dismiss',
+              disabled: busy,
+              title: t('dismissHint'),
+              'aria-label': t('dismissHint'),
+              onClick: dismiss,
+            }, t('dismiss')),
             h('button', {
               type: 'button',
               className: 'tc-submit',

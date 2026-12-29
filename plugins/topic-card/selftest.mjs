@@ -50,7 +50,7 @@ async function main() {
   eq(ctx.toolDefs.length, 1, 'one tool registered');
   eq(ctx.toolDefs[0].name, 'topic_card', 'tool name');
   ok(ctx.toolDefs[0].description.includes('group_talk_relay') && ctx.toolDefs[0].description.includes('sec'), 'tool description guides relay');
-  ok(ctx.routes.has('/api/topic-card/pending') && ctx.routes.has('/api/topic-card/respond'), 'both routes registered');
+  ok(ctx.routes.has('/api/topic-card/pending') && ctx.routes.has('/api/topic-card/respond') && ctx.routes.has('/api/topic-card/dismiss'), 'all routes registered');
   const pendingRoute = ctx.routes.get('/api/topic-card/pending');
   const respondRoute = ctx.routes.get('/api/topic-card/respond');
   const ac = new AbortController();
@@ -87,6 +87,51 @@ async function main() {
   eq(after.cards.length, 0, 'answered card removed');
   const duplicate = await respondRoute.fetch(new Request('http://local/api/topic-card/respond', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: card.id, selected: '维持' }) }));
   eq(duplicate.status, 409, 'second answer rejected');
+
+  // GET respond, dismiss, malformed bodies
+  const gctx = contextWithTool();
+  apply(gctx, {});
+  const gpending = gctx.toolDefs[0].execute({
+    proposer: 'ind', matter: 'GET 提交', background: '背景', options: [{ label: '同意' }, { label: '拒绝' }],
+  }, {});
+  const gcard = (await (await gctx.routes.get('/api/topic-card/pending').fetch(new Request('http://local/x'))).json()).cards[0];
+  const getQuery = '?id=' + encodeURIComponent(gcard.id) + '&selected=' + encodeURIComponent('同意') + '&custom=' + encodeURIComponent('查询 提交');
+  const gget = await gctx.routes.get('/api/topic-card/respond').fetch(new Request('http://local/api/topic-card/respond' + getQuery));
+  eq(gget.status, 200, 'GET answer accepted');
+  const gres = await gpending;
+  eq(gres.status, 'answered', 'GET answer resolves tool');
+  eq(gres.selected, '同意', 'GET selected returned');
+  eq(gres.custom, '查询 提交', 'GET custom returned');
+  const gdup = await gctx.routes.get('/api/topic-card/respond').fetch(new Request('http://local/api/topic-card/respond' + getQuery));
+  eq(gdup.status, 409, 'GET duplicate answer rejected');
+
+  const dctx = contextWithTool();
+  apply(dctx, {});
+  const dpending = dctx.toolDefs[0].execute({ proposer: 'vis', matter: '关闭测试', background: '背景', options: [{ label: 'A' }] }, {});
+  const dcard = (await (await dctx.routes.get('/api/topic-card/pending').fetch(new Request('http://local/x'))).json()).cards[0];
+  const dismissResponse = await dctx.routes.get('/api/topic-card/dismiss').fetch(new Request('http://local/api/topic-card/dismiss', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: dcard.id }),
+  }));
+  eq(dismissResponse.status, 200, 'dismiss accepted');
+  const dres = await dpending;
+  eq(dres.status, 'dismissed', 'tool returns dismissed');
+  ok(dres.instruction.includes('sec'), 'dismiss instruction guides follow-up');
+  const dlist = await (await dctx.routes.get('/api/topic-card/pending').fetch(new Request('http://local/x'))).json();
+  eq(dlist.cards.length, 0, 'dismissed card removed');
+  const ddismiss = await dctx.routes.get('/api/topic-card/dismiss').fetch(new Request('http://local/api/topic-card/dismiss?id=' + encodeURIComponent(dcard.id)));
+  eq(ddismiss.status, 409, 'second dismiss rejected');
+
+  const mctx = contextWithTool();
+  apply(mctx, { timeoutSeconds: 0.05 });
+  const mpending = mctx.toolDefs[0].execute({ proposer: 'p', matter: 'malformed', background: 'b', options: [{ label: 'A' }] }, {});
+  const mrespond = mctx.routes.get('/api/topic-card/respond');
+  const missing = await mrespond.fetch(new Request('http://local/api/topic-card/respond', { method: 'POST', headers: { 'content-type': 'application/json' } }));
+  eq(missing.status, 400, 'missing body rejected');
+  eq((await missing.json()).error, 'missing-body', 'missing body code');
+  const badjson = await mrespond.fetch(new Request('http://local/api/topic-card/respond', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{not-json' }));
+  eq(badjson.status, 400, 'malformed JSON rejected');
+  eq((await badjson.json()).error, 'invalid-json', 'malformed JSON code');
+  eq((await mpending).status, 'timeout', 'malformed card expires by timeout');
 
   // timeout flow
   const tctx = contextWithTool();

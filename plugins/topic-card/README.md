@@ -9,6 +9,7 @@ DeepSeek Harness 的页内签批插件：各线需要人类签批或拍板时，
 - 来龙去脉说明（`background`，保留换行）
 - 选项列表（`options`：`label`、可选 `description`、`recommended`），默认选中推荐项，并显示「推荐」标记
 - 可选补充说明文本框，随选择一起返回给调用方
+- 「关闭（不作答）」按钮：关闭即不以选项作答，调用方收到 `dismissed` 并移除该卡
 - 倒计时（默认 10 分钟 = 600 秒）；到期未答则 Host 工具返回 `timeout`，并要求调用方立即用 `group_talk_relay` 请 sec 转告人类（超时不等于同意）
 
 ## 工具
@@ -28,6 +29,7 @@ DeepSeek Harness 的页内签批插件：各线需要人类签批或拍板时，
 返回：
 
 - `{ status: 'answered', cardId, selected, custom?, waitedSeconds, timeoutSeconds }`
+- `{ status: 'dismissed', cardId, waitedSeconds, timeoutSeconds, instruction }`
 - `{ status: 'timeout', cardId, waitedSeconds, timeoutSeconds, instruction }`
 
 工具调用会阻塞到人类选择或 10 分钟到期；同一时刻多张卡按创建时间排队显示，页面顶部会标明还有几张待处理。
@@ -38,8 +40,9 @@ DeepSeek Harness 的页内签批插件：各线需要人类签批或拍板时，
 
 ## 客户端与路由
 
-- 客户端注册 `shell.overlay`（id `topic-card`、order 80），每秒轮询同源 `GET /api/topic-card/pending`；有卡时显示模态对话框，提交走 `POST /api/topic-card/respond`（`{ id, selected, custom? }`）。
-- 两条路由都通过 DSH `ctx.connection.fetch.register` 注册，沿用宿主的同源鉴权；不暴露跨源接口。
+- 客户端注册 `shell.overlay`（id `topic-card`、order 80），每 500ms 轮询同源 `GET /api/topic-card/pending`；有卡时显示模态对话框（portal 到 body），提交优先 `POST /api/topic-card/respond`（`{ id, selected, custom? }`），失败回退 `GET /api/topic-card/respond?id=&selected=&custom=`；「关闭」走 `POST|GET /api/topic-card/dismiss`。
+- 三条路由都通过 DSH `ctx.connection.fetch.register` 注册，沿用宿主的同源鉴权；不暴露跨源接口。轮询与提交都带 AbortSignal 超时（提交 12s、轮询 15s），出错显示 HTTP 状态与错误码（`missing-body`、`invalid-json`、`invalid-option`、`expired-or-answered`）。
+- 诊断：`/api/topic-card/respond`、`/api/topic-card/dismiss` 的每个请求以及卡片数量变化都会向 `%TEMP%/dsh-topic-card-diag.log` 追加一行 JSON。
 - 状态只保存在 Host 进程内存：DSH 重启后未完成的卡丢失，调用中的工具会收到错误。
 
 ## 限制

@@ -1,10 +1,21 @@
+import { appendFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import os from 'node:os'
+import path from 'node:path'
 
 export const name = 'topic-card'
 export const inject = ['tools', 'connection']
 export const DEFAULT_TIMEOUT_SECONDS = 600
 const MAX_OPTIONS = 12
 const LIMITS = { proposer: 120, matter: 400, background: 8000, label: 160, description: 800, custom: 1500 }
+
+const DIAG_PATH = path.join(os.tmpdir(), 'dsh-topic-card-diag.log')
+
+function diag(event, data) {
+  try {
+    appendFileSync(DIAG_PATH, JSON.stringify({ time: new Date().toISOString(), event, ...data }) + '\n')
+  } catch {}
+}
 
 function cleanText(value, max) {
   if (typeof value !== 'string') return ''
@@ -131,7 +142,7 @@ export function apply(ctx, config = {}) {
 
   const tool = {
     name: 'topic_card',
-    description: '向人类弹出页内选题卡（签批对话框），显示在 DSH 页面顶层。需要人类签批、拍板或选择时使用。对话框显示出题者、所需批签事项、来龙去脉和选项，默认选中 recommended 的选项，并倒计时 10 分钟。返回 answered（含 selected 和可选 custom 补充说明）或 timeout；timeout 表示 10 分钟内未答，此时立即用 group_talk_relay 请 sec 转告人类，超时不等于同意。',
+    description: '向人类弹出页内选题卡（签批对话框），显示在 DSH 页面顶层。需要人类签批、拍板或选择时使用。对话框显示出题者、所需批签事项、来龙去脉和选项，默认选中 recommended 的选项，并倒计时 10 分钟。返回 answered（含 selected 和可选 custom 补充说明）、dismissed（用户主动关闭、未作答）或 timeout；timeout 表示 10 分钟内未答，此时立即用 group_talk_relay 请 sec 转告人类，超时不等于同意。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -167,38 +178,104 @@ export function apply(ctx, config = {}) {
 
   ctx.effect(() => ctx.tools.register(tool), 'topic-card: tool')
 
+  let pendingSignature = ''
   async function pendingHandler() {
     const cards = [...pending.values()]
       .filter((card) => !card.done)
       .sort((a, b) => a.createdAt - b.createdAt)
       .map(publicCard)
+    const signature = cards.map((card) => card.id).join(',')
+    if (signature !== pendingSignature) {
+      pendingSignature = signature
+      diag('pending', { cards: cards.length })
+    }
     return json({ ok: true, serverNow: Date.now(), cards })
   }
 
+  function queryOf(request) {
+    try { return new URL(request.url, 'http://local').searchParams } catch { return new URLSearchParams() }
+  }
+
+  async function readInput(request) {
+    const method = String(request.method || 'GET').toUpperCase()
+    if (method === 'GET') {
+      const params = queryOf(request)
+      return { method, bytes: 0, input: { id: params.get('id') || '', selected: params.get('selected') || '', custom: params.get('custom') || '' } }
+    }
+    let text = ''
+    try { text = await request.text() } catch { return { method, bytes: 0, error: 'unreadable-body' } }
+    if (!text) return { method, bytes: 0, error: 'missing-body' }
+    try {
+      const parsed = JSON.parse(text)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { method, bytes: text.length, error: 'invalid-json' }
+      return { method, bytes: text.length, input: parsed }
+    } catch {
+      return { method, bytes: text.length, error: 'invalid-json' }
+    }
+  }
+
   async function respondHandler(request) {
-    let body = null
-    try { body = await request.json() } catch {}
-    if (!body || typeof body !== 'object') return json({ ok: false, error: 'invalid-json' }, 400)
+    const read = await readInput(request)
+    if (read.error) {
+      diag('respond', { method: read.method, bytes: read.bytes, error: read.error })
+      return json({ ok: false, error: read.error }, 400)
+    }
+    const body = read.input
     const id = typeof body.id === 'string' ? body.id : ''
     const card = pending.get(id)
-    if (!card || card.done) return json({ ok: false, error: 'expired-or-answered' }, 409)
+    if (!card || card.done) {
+      diag('respond', { method: read.method, bytes: read.bytes, id, error: 'expired-or-answered' })
+      return json({ ok: false, error: 'expired-or-answered' }, 409)
+    }
     const selected = cleanText(body.selected, LIMITS.label)
-    if (!card.options.some((option) => option.label === selected)) return json({ ok: false, error: 'invalid-option' }, 400)
+    if (!card.options.some((option) => option.label === selected)) {
+      diag('respond', { method: read.method, bytes: read.bytes, id, error: 'invalid-option' })
+      return json({ ok: false, error: 'invalid-option' }, 400)
+    }
     const custom = cleanText(body.custom, LIMITS.custom)
     if (!answerCard(id, selected, custom)) return json({ ok: false, error: 'expired-or-answered' }, 409)
+    diag('respond', { method: read.method, bytes: read.bytes, id, ok: true })
     return json({ ok: true, cardId: id, selected })
   }
 
+  async function dismissHandler(request) {
+    const read = await readInput(request)
+    if (read.error) {
+      diag('dismiss', { method: read.method, bytes: read.bytes, error: read.error })
+      return json({ ok: false, error: read.error }, 400)
+    }
+    const id = typeof read.input.id === 'string' ? read.input.id : ''
+    const card = pending.get(id)
+    if (!card || card.done) {
+      diag('dismiss', { method: read.method, bytes: read.bytes, id, error: 'expired-or-answered' })
+      return json({ ok: false, error: 'expired-or-answered' }, 409)
+    }
+    const waitedSeconds = Math.max(0, Math.round((Date.now() - card.createdAt) / 1000))
+    card.settle({
+      status: 'dismissed',
+      cardId: card.id,
+      waitedSeconds,
+      timeoutSeconds: card.timeoutSeconds,
+      instruction: '用户关闭了选题卡，没有作答。不要在无新指示时反复弹卡；如仍需答复，可稍后重问或请 sec 转告人类。',
+    })
+    diag('dismiss', { method: read.method, bytes: read.bytes, id, ok: true })
+    return json({ ok: true, cardId: id })
+  }
+
   ctx.effect(() => {
-    const disposePending = ctx.connection.fetch.register({
-      path: '/api/topic-card/pending', methods: ['GET'], requestBody: 'buffered', fetch: pendingHandler,
-    })
-    const disposeRespond = ctx.connection.fetch.register({
-      path: '/api/topic-card/respond', methods: ['POST'], requestBody: 'buffered', fetch: respondHandler,
-    })
+    const disposers = [
+      ctx.connection.fetch.register({
+        path: '/api/topic-card/pending', methods: ['GET'], requestBody: 'buffered', fetch: pendingHandler,
+      }),
+      ctx.connection.fetch.register({
+        path: '/api/topic-card/respond', methods: ['POST', 'GET'], requestBody: 'buffered', fetch: respondHandler,
+      }),
+      ctx.connection.fetch.register({
+        path: '/api/topic-card/dismiss', methods: ['POST', 'GET'], requestBody: 'buffered', fetch: dismissHandler,
+      }),
+    ]
     return () => {
-      if (typeof disposePending === 'function') disposePending()
-      if (typeof disposeRespond === 'function') disposeRespond()
+      for (const dispose of disposers) if (typeof dispose === 'function') dispose()
     }
   }, 'topic-card: routes')
 
