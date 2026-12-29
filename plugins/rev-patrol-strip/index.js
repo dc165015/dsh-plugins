@@ -63,9 +63,9 @@ export function buildSnapshot(input, now = new Date()) {
   const t = row && row.tags && typeof row.tags === 'object' ? row.tags : {}
   const tags = {
     zt: num(t['涨停']),
-    dt: num(t['跌停']),
+    dt: num(t['炸板']),
     big_up: num(t['大涨']),
-    big_down: num(t['大跌']),
+    big_down: num(t['急拉']),
   }
 
   const errorsRaw = row && Array.isArray(row.errors) ? row.errors : []
