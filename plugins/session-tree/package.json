@@ -9,7 +9,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/dc165015/dsh-plugins.git",
+    "url": "git+https://github.com/dc165015/dsh-plugins.git",
     "directory": "plugins/session-tree"
   },
   "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree#readme",
@@ -66,6 +66,6 @@
     }
   },
   "bin": {
-    "session-tree": "./bin/session-tree.mjs"
+    "session-tree": "bin/session-tree.mjs"
   }
 }
