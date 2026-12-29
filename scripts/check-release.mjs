@@ -52,6 +52,8 @@ for (const [dir, name, category] of plugins) {
 }
 const selftest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'session-queue-badge', 'selftest.mjs')], { encoding: 'utf8' });
 check(selftest.status === 0 && selftest.stdout.includes('PASS session_queue_badge_selftest'), 'session-queue-badge selftest');
+const revTest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'rev-patrol-strip', 'selftest.mjs')], { encoding: 'utf8' });
+check(revTest.status === 0 && revTest.stdout.includes('PASS rev_patrol_selftest'), 'rev-patrol-strip selftest');
 const topicTest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'topic-card', 'selftest.mjs')], { encoding: 'utf8' });
 check(topicTest.status === 0 && topicTest.stdout.includes('PASS topic_card_selftest'), 'topic-card selftest');
 const stTest = spawnSync(process.execPath, [path.join(rootDir, 'plugins', 'session-tree', 'selftest.mjs')], { encoding: 'utf8' });
