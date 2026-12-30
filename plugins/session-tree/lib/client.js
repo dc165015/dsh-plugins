@@ -5031,18 +5031,26 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
         .catch(() => deliverCopyResult(false, menus));
     }
 
-    function activeSessionHeaderId(menus) {
+    // DSH 0.4.0 uses two menu targets for sessions: "session" (sidebar row menu and
+    // row context menu) and "sessionHeader" (conversation header menu). Both point at
+    // the "Copy Session ID" item, so the copy shortcut must accept either kind.
+    function activeCopyMenuTarget(menus) {
       try {
         const active = menus && menus.active && typeof menus.active.getSnapshot === "function"
           ? menus.active.getSnapshot()
           : null;
-        if (active && active.kind === "sessionHeader" && active.value && active.value.sessionId) {
-          return active.value.sessionId;
+        if (active && (active.kind === "session" || active.kind === "sessionHeader") && active.value && active.value.sessionId) {
+          return active;
         }
       } catch {
         /* the menu service is optional */
       }
       return null;
+    }
+
+    function activeSessionHeaderId(menus) {
+      const active = activeCopyMenuTarget(menus);
+      return active ? active.value.sessionId : null;
     }
 
     function mainViewSessionId() {
@@ -5264,17 +5272,23 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
             ? menus.active.getSnapshot()
             : null;
           rawKind = snapshot && snapshot.kind ? String(snapshot.kind) : null;
-          if (snapshot && snapshot.kind === "sessionHeader" && snapshot.value && snapshot.value.sessionId) active = snapshot;
+          active = activeCopyMenuTarget(menus);
         } catch {
           active = null;
         }
-        diag.active = active ? "sessionHeader" : rawKind === null ? "null" : rawKind;
+        diag.active = active ? String(active.kind) : rawKind === null ? "null" : rawKind;
         if (!active) {
           removeAllHints();
           copyDiagBox(diag);
           return;
         }
         const expected = copyShortcutLabel();
+        // Fallback labels keep the decoration working when the workspace locale
+        // lookup is unavailable; when it resolves, only its label is matched.
+        const localeLabel = copyWorkspaceText("menu.sessionId");
+        const expectedLabels = localeLabel
+          ? (expected && expected !== localeLabel ? [expected, localeLabel] : [localeLabel])
+          : ["复制 Session ID", "Copy Session ID"];
         const entry = copyMenuCatalogEntry();
         const matching = new Set();
         let menuNodes = [];
@@ -5297,7 +5311,7 @@ body[data-ds-dark-theme] .dsh-st-btn:not(.dsh-st-btn-primary):not(.dsh-st-btn-da
             rowCount += 1;
             const label = copyButtonLabel(button);
             if (label && seenLabels.length < 8 && !seenLabels.includes(label)) seenLabels.push(label);
-            if (label !== expected) continue;
+            if (!expectedLabels.includes(label)) continue;
             matching.add(button);
           }
         }

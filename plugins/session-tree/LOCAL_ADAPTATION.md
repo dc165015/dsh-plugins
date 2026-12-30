@@ -1,4 +1,4 @@
-# LOCAL_ADAPTATION — @dc165015/dsh-session-groups 0.3.0-compat.5
+# LOCAL_ADAPTATION — @dc165015/dsh-session-groups
 
 ## 上游来源与校验
 - 上游包：`dsh-session-groups@0.3.0`，作者 westformula1。
@@ -73,3 +73,22 @@
 - 内容：文档与发布同步，无功能改动。npm 发布包首次完整包含 compat.4 的会话生命周期/批量整理代码（lib、bin）、`docs/AGENT_GUIDE.md`、test、assets；指南加「适用版本」行；README 安装命令改为 compat.5。
 - 测试：`selftest.mjs` 308、`test/test-core.mjs` 172、`test/test-host-cli.mjs` 292 全部通过。
 - 发布与安装：npm `@dc165015/dsh-session-groups@0.3.0-compat.5`；profile dependency 由 `link:D:/股票/股评/session_tree_plugin` 改为 `0.3.0-compat.5`。
+
+## 0.3.0-compat.7（2026-12-29）
+- 需求：修复会话重新绑定后移入分组失败（原记录 `D:/股票/学习/_tmp/me_to_IT_20261229.md`：`session_not_in_workspace`，手工改 workspace.json 后 Host 内存不刷新，只能重启）；理想情况无需重启 DSH。
+- 根因：tree `state.json` 中有会话的组归属，但 DSH 工作区 `sessionIds` 已不含该会话；tree-core 严格校验因此拒绝，且 `workspaceRegistry` 无公开的重新绑定调用。
+- 修复：Host `runtimeFromScope` 封装 DSH `workspaceRegistry.get(id).attachSession(sessionId)`（持久化并推送工作区列表，无需重启）；`lib/index.js` 对单会话 `session move/remove/rename/archive/unarchive` 与侧栏 `session.assign` / `session.order` / `group.create(assignSessionId)`，先用预览成员集预演原命令（失败不 attach），再补登记并提交树状态（`ensureSessionAccounted` / `previewSessionIds`）。仅在发生补登记的成功结果附加 `workspaceAttached:true`。
+- 边界：跨工作区会话抛 `session_in_other_workspace` 并带原 owner；未知会话仍 `session_not_in_workspace`；无 attachSession API 抛 `workspace_attach_unavailable`；attach 后仍不在列表抛 `workspace_attach_failed`；无变更 no-op、未知、预演失败、批量与只读不补登记；不改 `state.json` version 1 格式/路径。
+- 测试：`selftest.mjs` 308、`test/test-core.mjs` 172、`test/test-host-cli.mjs` 421 全部通过；host-cli 新增模拟 workspace `get/attachSession`（更新内存列表、跨区 owner、未知、API 缺失/补登记后不可见）及 CLI/RPC 各场景。
+- 发布与安装：`@dc165015/dsh-session-groups@0.3.0-compat.7` 从公开 npm 安装到 desktop profile；升级前备份 profile package.json/pnpm-lock/cordis.patch（见验收目录）。回退：`dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.6-diag.1` 或恢复备份后重新 pnpm install；不删除 `$DSH_HOME/storages/dsh-session-tree/state.json`。
+- 历史诊断：`0.3.0-compat.6-diag.1` 为复制 Session ID 快捷键问题的临时诊断预发布（页面左下角 `copy-diag`），正式 compat.7 不包含该临时诊断条。
+
+## 0.3.0-compat.8（2026-12-30）
+- 需求（用户 m14543，2026-12-29）：「会话标题的...菜单中的复制Session ID一项没有标注快捷键」。
+- 诊断：compat.6-diag.1 的 copy-diag 截图（菜单打开）显示 `active:"session"`、`menus:0`、`rows:0`、`expected:null`；查 DSH 0.4.0 asar 源码确认侧栏行菜单/右键菜单 target kind=`session`（ui-workspace session-actions/context-menus.tsx 注册 `session.id`，无 commandId），仅会话标题菜单为 `sessionHeader`。
+- 修复：`lib/client.js` 新增 `activeCopyMenuTarget(menus)` 接受 `session`/`sessionHeader`，`decorate()` 与 `resolveCopySessionId` 共用；locale 无 `menu.sessionId` 时回退双语标签。
+- 测试：`selftest.mjs` 312、`test/test-core.mjs` 172、`test/test-host-cli.mjs` 421 通过。
+- 发布与安装：`npm publish` `@dc165015/dsh-session-groups@0.3.0-compat.8`；`dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.8`；刷新页面生效（不改 Host，无需重启）。回退：`dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.7`。
+- 临时诊断条 copy-diag 本版仍在，验收通过后下一版移除。
+- 更正：compat.7 实际仍含 copyDiagBox（诊断条，用户截图可见），上方 compat.7 注记「不含」有误。
+

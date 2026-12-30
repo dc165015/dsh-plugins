@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.3.0-compat.8 — 2026-12-30
+
+### Fixed
+- **「复制 Session ID」菜单项不显示快捷键标注 / 快捷键不认侧栏菜单目标**（DSH 0.4.0）：左侧会话行「…」菜单与右键菜单的 context menu target kind 为 `session`（`ui-workspace` 的 `session-actions/context-menus.tsx` 以 `session.id` 注册复制项，无 commandId），会话标题「…」菜单才是 `sessionHeader`。`lib/client.js` 的 `decorate()` 与快捷键解析此前只认 `sessionHeader`，遇到 `session` 直接提前返回，因此 copy-diag 显示 `active:"session"` 而 `menus/rows/matched` 仍为 0。现新增 `activeCopyMenuTarget(menus)` 同时接受两种 kind（均带 `value.sessionId`），`decorate()` 与 `resolveCopySessionId` 共用它；其它 kind（如 `workspace`）仍清提示。当 `workspace` locale 查不到 `menu.sessionId` 时，标签匹配回退到内置双语标签「复制 Session ID」/「Copy Session ID」；locale 可用时仍只匹配其返回值（避免错配其它菜单项）。
+
+### Changed
+- 诊断条 `copy-diag`（左下角）与 `diag.*` 字段保留在本版供验收；验收通过后下一版移除。
+- 版本号 `0.3.0-compat.8`；不改 `state.json` 格式、存储路径或 Host/CLI 协议。
+
+### Tests
+- `selftest.mjs` 312 项（原 308：把「session 菜单不装饰」改为装饰断言，新增 kind `session` 装饰、kind `workspace` 清提示、`session` 目标在 editable/sidebar 上下文下优先复制菜单会话 id）、`test/test-core.mjs` 172 项、`test/test-host-cli.mjs` 421 项全部通过。
+
+## 0.3.0-compat.7 — 2026-12-29
+
+### Fixed
+- **孤儿会话移动失败（无需重启）**：当会话已被 DSH 重新绑定、不在当前工作区 `sessionIds` 中，但 session-tree 的分组 `state.json` 仍保留其归类时，`session move` 等命令原先直接返回 `session_not_in_workspace`；手工改 `workspace.json` 后 Host 内存不刷新，只能重启。现 Host 保留 tree-core 的严格成员校验：单会话 `move/remove/rename/archive/unarchive` 与侧栏 UI 命令（`session.assign`、`session.order`、带 `assignSessionId` 的 `group.create`）先预演校验分组、目标与位置，通过后调用 DSH 工作区 `attachSession(sessionId)` 持久化补登记归属，再以最新工作区成员执行树命令；成功后仅在本次发生补登记时返回 `workspaceAttached:true`。跨工作区会话拒绝并返回 `session_in_other_workspace`（`details.ownerId` / 可用 `details.owner.title`）；未知会话、失败预演、无变更 no-op、批量与只读操作不补登记。DSH API 缺失返回 `workspace_attach_unavailable`，补登记后仍不可见返回 `workspace_attach_failed`，均不写树状态。
+
+### Changed
+- `lib/index.js`：`runtimeFromScope` 封装工作区 `attachSession` 与错误映射；`ensureSessionAccounted` / `previewSessionIds` 复用于 CLI 与 UI 命令。运行时技能 `session-tree` 的描述、whenToUse 与 `docs/AGENT_GUIDE.md` 补充自动补登记、错误码与边界说明；README、LOCAL_ADAPTATION 同步至 compat.7。
+- 版本号 `0.3.0-compat.7`；不改变 `state.json` 的 `version: 1` 格式、存储路径或工作区外数据。
+
+### Tests
+- `selftest.mjs` 308 项、`test/test-core.mjs` 172 项、`test/test-host-cli.mjs` 421 项全部通过（新增 workspace mock `get/attachSession` 及孤儿 move/rename/archive/unarchive/remove、UI RPC、跨工作区拒绝、API 缺失、补登记后不可见、预演失败/no-op/批量不补登记等覆盖）。
+
 ## 0.3.0-compat.6-diag.1 — 2026-12-29
 
 ### Added

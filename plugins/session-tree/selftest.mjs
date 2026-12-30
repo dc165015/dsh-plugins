@@ -785,9 +785,19 @@ const drain = () => new Promise((resolve) => setImmediate(resolve));
   eq(cmd.resolve({ region: 'page', modal: null, target: null }), 'pass');
   h.sessionsState.byId = savedSessions;
 
+  // Both DSH 0.4.0 session menu kinds resolve to the menu target: the sidebar row
+  // menu ("session") and the conversation header menu ("sessionHeader").
   activeStore.set({ kind: 'session', value: { sessionId: 's2', displayTitle: 'other' } });
   h.flushFrames();
-  eq(cmd.resolve({ region: 'editable', modal: null, target: null }), 'pass', 'non-header menu active still respects editable');
+  notices.length = 0;
+  clip.writes.length = 0;
+  menus.closeCalls = 0;
+  const rowMenuDecision = cmd.resolve({ region: 'editable', modal: 'sidebar', target: null });
+  eq(rowMenuDecision.status, 'handled', 'session (sidebar row menu) target wins even in editable/modal');
+  rowMenuDecision.run();
+  await drain();
+  eq(clip.writes, ['s2'], 'session row menu target id copied');
+  eq(menus.closeCalls, 1);
   activeStore.set(null);
   h.flushFrames();
 
@@ -1039,10 +1049,15 @@ const drain = () => new Promise((resolve) => setImmediate(resolve));
   h.flushFrames();
   eq(h.frames.length, 0);
 
-  // non-sessionHeader active target removes header hints (sidebar menu stays undecorated)
+  // session (sidebar row menu) target is decorated just like the header target;
+  // any other context-menu kind removes the hints.
   activeStore.set({ kind: 'session', value: { sessionId: 's1', displayTitle: 'sidebar' } });
   h.flushFrames();
-  eq(hintsFor(copyButton).length, 0, 'sidebar-style target is not decorated');
+  eq(hintsFor(copyButton).length, 1, 'session row menu target is decorated');
+  eq(copyButton.getAttribute('aria-keyshortcuts'), 'Control+Shift+C');
+  activeStore.set({ kind: 'workspace', value: { workspaceId: 'w-1' } });
+  h.flushFrames();
+  eq(hintsFor(copyButton).length, 0, 'non-session target is not decorated');
   eq(hintsFor(copyButton2).length, 0);
   eq(copyButton.getAttribute('aria-keyshortcuts'), null);
   eq(copyButton.getAttribute(BOUND_ATTR), null);

@@ -1,6 +1,6 @@
 # @dc165015/dsh-session-groups
 
-> **兼容 fork 公开发行版**：本包基于 westformula1 的 MIT 项目 [dsh-session-groups](https://github.com/westformula1/dsh-session-groups)（0.3.0），以 `@dc165015/dsh-session-groups@0.3.0-compat.5` 公开发布。0.3.0-compat.3 将分组数据改为由 DSH Host 唯一写入、串行提交命令；新增 `session-tree` CLI 与运行时技能 `session-tree`，供任何有 shell 的 Agent 查看分组、移入/移出已有分组或在组内换位。0.3.0-compat.4 增加真实会话生命周期与批量整理：单个/组内新建会话、单会话与整组批量改名（前后缀或编号序列，带预览）、单会话和组内批量归档/取消归档（运行中会话须显式确认停止）；操作说明见 [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md)。0.3.0-compat.5 为文档与发布同步：npm 发布包首次完整包含 compat.4 的生命周期/批量整理代码、Agent 操作手册 `docs/AGENT_GUIDE.md`、`bin/` 与 `test/`，并给指南标注适用版本。侧栏所有编辑改走同一命令层，Host 不可用时只读。兼容 0.3/0.4 系列（在 DeepSeek Harness Desktop 0.4.0-rc.1 验证）。已有分组数据键与文件格式保持不变；改动与回滚见 [LOCAL_ADAPTATION.md](LOCAL_ADAPTATION.md)。源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
+> **兼容 fork 公开发行版**：本包基于 westformula1 的 MIT 项目 [dsh-session-groups](https://github.com/westformula1/dsh-session-groups)（0.3.0），以 `@dc165015/dsh-session-groups@0.3.0-compat.8` 公开发布。0.3.0-compat.3 将分组数据改为由 DSH Host 唯一写入、串行提交命令；新增 `session-tree` CLI 与运行时技能 `session-tree`，供任何有 shell 的 Agent 查看分组、移入/移出已有分组或在组内换位。0.3.0-compat.4 增加真实会话生命周期与批量整理：单个/组内新建会话、单会话与整组批量改名（前后缀或编号序列，带预览）、单会话和组内批量归档/取消归档（运行中会话须显式确认停止）；操作说明见 [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md)。0.3.0-compat.5 为文档与发布同步：npm 发布包首次完整包含 compat.4 的生命周期/批量整理代码、Agent 操作手册 `docs/AGENT_GUIDE.md`、`bin/` 与 `test/`，并给指南标注适用版本。0.3.0-compat.7 修复会话被重新绑定后不在工作区 `sessionIds` 却仍留在分组树时移动失败的问题：单会话/侧栏命令预演通过后自动调用 DSH `attachSession` 修复归属，无需重启或手改 `workspace.json`；跨工作区会话拒绝并返回原归属。侧栏所有编辑改走同一命令层，Host 不可用时只读。兼容 0.3/0.4 系列（在 DeepSeek Harness Desktop 0.4.0-rc.1 验证）。已有分组数据键与文件格式保持不变；0.3.0-compat.8 修复 DSH 0.4.0 下「复制 Session ID」菜单项不显示快捷键标注的问题：侧栏会话行菜单与右键菜单的 context menu target kind 为 session，插件此前只接受会话标题菜单的 sessionHeader；现两种 kind 都触发装饰，快捷键也按菜单所指会话复制（仅当快捷键已绑定且菜单项可匹配时）。另有临时诊断条 copy-diag 保留在本版用于验收，确认后移除。改动与回滚见 [LOCAL_ADAPTATION.md](LOCAL_ADAPTATION.md)。源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
 
 在 DSH 桌面端（Web GUI）的左侧会话列表里，为**每个工作区内部**增加一层可嵌套的“会话分组”树。
 
@@ -53,7 +53,7 @@ DSH 原生的层级是：
 - 分组和归类关系由 DSH Host 唯一写入并落盘到 DSH 主目录（原子写入并保留 `.bak` 备份）；浏览器 `localStorage` 只作为只读缓存
 - 支持导出 / 导入分组数据：导入对话框可选 **替换**（现行为，合法空文件经确认后清空）或 **合并**（按分组 id 幂等合并、同名自动去重，并预览“新增 N 组 / 更新 M 组 / 归类变更 K 条”）
 - 侧栏约每 2.5 秒从 Host 检查修订，窗口回到前台时立即检查；其他窗口或 Agent 的改动会自动刷新，并清空当前侧栏的撤销历史；Host 不可用时侧栏只读并提示
-- **Agent 管理现有分组与会话生命周期**：运行时技能 `session-tree` 或 `node bin/session-tree.mjs` 可列分组、查看成员、搜索会话，把会话移入指定分组、在组内定位或移出到未分组；还可新建会话（可直接入组）、单会话改名、归档/取消归档，以及整组批量改名（前后缀或编号序列，带预览）、批量归档/取消归档（默认含子分组；运行中会话须 `--stop-activity` 才停止并归档）。不开放分组创建/删除、会话删除或跨工作区移动。命令统一由 Host 串行校验，输出稳定 JSON
+- **Agent 管理现有分组与会话生命周期**：运行时技能 `session-tree` 或 `node bin/session-tree.mjs` 可列分组、查看成员、搜索会话，把会话移入指定分组、在组内定位或移出到未分组；还可新建会话（可直接入组）、单会话改名、归档/取消归档，以及整组批量改名（前后缀或编号序列，带预览）、批量归档/取消归档（默认含子分组；运行中会话须 `--stop-activity` 才停止并归档）。不开放分组创建/删除、会话删除或跨工作区移动。若会话不在当前工作区 `sessionIds` 但仍在分组中，单会话命令预演通过后 Host 自动补登记工作区归属（`workspaceAttached:true`）；跨工作区明确拒绝，批量/只读不补登记。命令统一由 Host 串行校验，输出稳定 JSON
 - **侧栏会话操作菜单**：会话右键菜单增加「重命名会话…」「归档会话/取消归档」；分组右键菜单增加「批量重命名会话…」「归档组内会话…」「取消归档组内会话」。批量改名对话框支持前后缀/编号序列、起始编号与位数、包含子分组与已归档会话，先预览再应用；批量归档/取消归档先确认，遇到运行中工作会单独确认停止并归档。
 - 工作区右键菜单增加：新建会话、新建分组、显示全部会话、展开全部分组、折叠全部分组、管理分组、自动展开会话、清空分组、导出分组数据、导入分组数据
 - **自动展开策略可配置**：工作区右键 → 自动展开会话 → 总是 / 仅当分组会话被隐藏时 / 从不（“从不”时会一次性提示被隐藏的会话数量）
@@ -103,7 +103,7 @@ DSH 原生的层级是：
 ## 安装
 
 ```powershell
-dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.5
+dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.8
 ```
 
 或在 DSH 的插件市场 / 插件管理界面里安装。安装后刷新 Web GUI（Ctrl+R）即可加载。
@@ -196,10 +196,11 @@ window.__DSH_SESSION_TREE__.importJson(text)  // 打开导入对话框（替换 
 - 撤销历史是侧栏内存快照栈（`workspaces` 的 JSON 快照，最多 50 条），不落盘、不跨窗口；撤销/重做通过 Host 的 `state.restore` 命令写入，`revision` 继续单调递增；其他窗口/Agent 改动同步到达时清空历史，Agent 改动不进入侧栏 Ctrl+Z。
 - 组内拖拽排序使用插件私有 MIME `application/x-dsh-session-tree-session`，官方 `text/plain` payload 保持不动；悬停到会话行时接管插入位置，悬停到工作区空白处时投放为“未分组”。
 - 深色主题以 `body[data-ds-dark-theme]` 为准（DSH 主题运行时在浅/深/系统三种偏好下都会设置该属性），不用 `prefers-color-scheme` 猜测，避免“显式浅色偏好 + 深色系统”被误判。
-- Host 半侧通过 `ctx.webServer` 注册已认证的 `/session-tree` 前缀路由（`load` / `command`），用官方 Connection 的 `requestRejection` 校验浏览器凭证；旧整份 `save` 已禁用并返回 `use_command`。网络路由只接受 UI 命令白名单，Agent 写命令只走 CLI 队列。
+- Host 半侧通过 `ctx.webServer` 注册已认证的 `/session-tree` 前缀路由（`load` / `command` / `lifecycle`），用官方 Connection 的 `requestRejection` 校验浏览器凭证；旧整份 `save` 已禁用并返回 `use_command`。网络路由只接受 UI 命令与生命周期白名单，Agent 建/改/归档命令走 CLI 队列。
 - 状态操作集中在纯模块 `lib/tree-core.js`（`applyCommand`），校验工作区归属、分组存在性、锚点同组与位置合法性；名、父链、归类关系等加载时由 `sanitizeState` 安全降级。Host 串行队列基于最新状态做 `expectedRevision` 比较并交换；读文件前先 `stat` 检查大小，损坏时优先读 `.bak`，两者都坏则 `storage_corrupt` 零写入。
 - Host 启动时在 `ctx.skills` 可用的情况下注册运行时技能 `session-tree`（`source: "runtime"`；注册失败只警告，不影响侧栏/CLI），正文取自 `docs/AGENT_GUIDE.md` 并附带 CLI 绝对路径与当前 Electron 运行时路径/回退说明。不新增 Host 工具，也不依赖或修改 `ops-ptc`、`pinnedHostTools`、`ops-tools.user.json` 或任何 dsh-ops 配置。
 - 宿主路由重复注册（例如重载时旧实例仍挂载）会识别为“已挂载”并跳过新队列/技能；其他注册失败以 error 级别记录，客户端进入只读。Connection 服务不可用（例如非 Web combo）时只允许回环地址访问。
+- 工作区归属修复（compat.7）：Host 的 `runtimeFromScope` 封装 `workspaceRegistry.get(id).attachSession(sessionId)`；`session move/remove/rename/archive/unarchive` 与侧栏 `session.assign` / `session.order` / `group.create(assignSessionId)` 先按目标工作区预演命令，通过后才补登记孤儿会话并重新读取工作区列表提交。不存在/未知仍按 `session_not_in_workspace`；已被其他工作区拥有返回 `session_in_other_workspace`（带 `details.ownerId`）；API 不可用/attach 后仍不可见分别返回 `workspace_attach_unavailable` / `workspace_attach_failed`，且不写树状态。成功后仅在本次发生补登记时返回 `workspaceAttached:true`。
 
 ## 兼容性
 
@@ -226,5 +227,5 @@ window.__DSH_SESSION_TREE__.importJson(text)  // 打开导入对话框（替换 
 - 分组数据落在 `$DSH_HOME` 下；同一台机器、同一个 DSH 主目录的多个 profile 共用一份文件，不同主目录不共享，也不会跨设备同步。
 - 不支持跨工作区移动会话或分组：拖拽到其他工作区时会给出提示并拒绝；跨区需求应通过“在目标工作区新建会话”完成，而不是移动。
 - 落盘依赖 `webServer` 路由和 Connection 认证；`connection` 缺失时只允许回环地址访问。Host 未运行或不可用时，侧栏只读并提示，CLI 以结构化错误退出，不做本地写入。
-- Agent 管理边界：只允许把工作区内已有会话移入已有分组、在组内换位或移出到未分组；不支持 Agent 创建/删除/改名分组、移动或删除会话、跨工作区移动。这些操作仍只由用户在侧栏完成。
+- Agent 管理边界：可查看工作区分组/会话，把会话移入已有分组、组内换位或移出到未分组，以及新建会话、单会话改名、归档/取消归档、组内批量改名/归档/恢复；不支持 Agent 创建/删除/改名分组、删除会话或跨工作区移动。跨工作区的会话不会被自动补登记。
 - 插件通过 DOM 增强官方列表，不提供官方 API 级别的替换；如果 DSH 改变侧边栏 DOM 结构，需要适配。
