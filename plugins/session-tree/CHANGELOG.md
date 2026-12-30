@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0-compat.9 — 2026-12-30
+
+### Changed
+- 验收通过后移除临时诊断条 `copy-diag`（`copyDiagBox()`、`const diag`、`diag.*` 字段、`seenLabels`/`rowCount` 计数、注入回调诊断与 `window.__DSH_ST_COPY_DEBUG__`）；`activeCopyMenuTarget`、`session`/`sessionHeader` 装饰、locale 回退标签与 `resolveCopySessionId` 保持不变。
+- 版本号 `0.3.0-compat.9`；不改 `state.json` 格式、存储路径、Host/CLI 协议或快捷键行为。
+
+### Tests
+- `selftest.mjs` 312 项、`test/test-core.mjs` 172 项、`test/test-host-cli.mjs` 421 项全部通过。
+
 ## 0.3.0-compat.8 — 2026-12-30
 
 ### Fixed

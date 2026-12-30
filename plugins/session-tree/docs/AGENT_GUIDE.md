@@ -2,7 +2,7 @@
 
 适用：DSH Desktop 的左侧工作区会话树插件 session-tree。Agent 用带 shell 的命令行工具查看/整理已有分组内的会话归类，并按用户明确要求新建会话、重命名会话、归档/取消归档，以及对组内会话批量改名、批量归档/恢复。不需要 ops-ptc，不依赖 DSH Host 工具或 MCP。技能正文开头的「本机路径」会给出 CLI 绝对路径与 DSH 自带运行时（Electron 可执行文件，设置环境变量 `ELECTRON_RUN_AS_NODE=1` 后可当 Node 使用）。推荐优先执行 PATH 中的 `node`；若 PATH 中没有 `node`，设 `ELECTRON_RUN_AS_NODE=1` 后用该运行时执行 CLI。手工阅读时，CLI 是插件目录下的 `bin/session-tree.mjs`。下面用 `node "<CLI>"` 代称，实际执行替换成该绝对路径。
 
-> 适用版本：`@dc165015/dsh-session-groups@0.3.0-compat.8`（2026-12-30 npm 发布；插件 id `session-tree`；兼容 DSH 0.3/0.4 系列，在 Desktop 0.4.0-rc.1 验证）。本指南描述的全部分组/会话生命周期命令在此版本可用。
+> 适用版本：`@dc165015/dsh-session-groups@0.3.0-compat.9`（2026-12-30 npm 发布；插件 id `session-tree`；兼容 DSH 0.3/0.4 系列，在 Desktop 0.4.0-rc.1 验证）。本指南描述的全部分组/会话生命周期命令在此版本可用。
 
 > 侧栏分组只是界面元数据：分组归类本身不改变会话的工作目录、工作区、日志、归档状态、权限、模型或通信关系。但 `session create/rename/archive/unarchive` 与 `group rename-sessions/archive-sessions/unarchive-sessions` 是真实的会话生命周期操作，会创建会话、改标题、归档（可能停止运行中的工作）或取消归档；仅在用户明确要求时使用。
 

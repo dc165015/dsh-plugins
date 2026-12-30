@@ -1,6 +1,6 @@
 # @dc165015/dsh-session-groups
 
-> **兼容 fork 公开发行版**：本包基于 westformula1 的 MIT 项目 [dsh-session-groups](https://github.com/westformula1/dsh-session-groups)（0.3.0），以 `@dc165015/dsh-session-groups@0.3.0-compat.8` 公开发布。0.3.0-compat.3 将分组数据改为由 DSH Host 唯一写入、串行提交命令；新增 `session-tree` CLI 与运行时技能 `session-tree`，供任何有 shell 的 Agent 查看分组、移入/移出已有分组或在组内换位。0.3.0-compat.4 增加真实会话生命周期与批量整理：单个/组内新建会话、单会话与整组批量改名（前后缀或编号序列，带预览）、单会话和组内批量归档/取消归档（运行中会话须显式确认停止）；操作说明见 [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md)。0.3.0-compat.5 为文档与发布同步：npm 发布包首次完整包含 compat.4 的生命周期/批量整理代码、Agent 操作手册 `docs/AGENT_GUIDE.md`、`bin/` 与 `test/`，并给指南标注适用版本。0.3.0-compat.7 修复会话被重新绑定后不在工作区 `sessionIds` 却仍留在分组树时移动失败的问题：单会话/侧栏命令预演通过后自动调用 DSH `attachSession` 修复归属，无需重启或手改 `workspace.json`；跨工作区会话拒绝并返回原归属。侧栏所有编辑改走同一命令层，Host 不可用时只读。兼容 0.3/0.4 系列（在 DeepSeek Harness Desktop 0.4.0-rc.1 验证）。已有分组数据键与文件格式保持不变；0.3.0-compat.8 修复 DSH 0.4.0 下「复制 Session ID」菜单项不显示快捷键标注的问题：侧栏会话行菜单与右键菜单的 context menu target kind 为 session，插件此前只接受会话标题菜单的 sessionHeader；现两种 kind 都触发装饰，快捷键也按菜单所指会话复制（仅当快捷键已绑定且菜单项可匹配时）。另有临时诊断条 copy-diag 保留在本版用于验收，确认后移除。改动与回滚见 [LOCAL_ADAPTATION.md](LOCAL_ADAPTATION.md)。源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
+> **兼容 fork 公开发行版**：本包基于 westformula1 的 MIT 项目 [dsh-session-groups](https://github.com/westformula1/dsh-session-groups)（0.3.0），以 `@dc165015/dsh-session-groups@0.3.0-compat.9` 公开发布。0.3.0-compat.3 将分组数据改为由 DSH Host 唯一写入、串行提交命令；新增 `session-tree` CLI 与运行时技能 `session-tree`，供任何有 shell 的 Agent 查看分组、移入/移出已有分组或在组内换位。0.3.0-compat.4 增加真实会话生命周期与批量整理：单个/组内新建会话、单会话与整组批量改名（前后缀或编号序列，带预览）、单会话和组内批量归档/取消归档（运行中会话须显式确认停止）；操作说明见 [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md)。0.3.0-compat.5 为文档与发布同步：npm 发布包首次完整包含 compat.4 的生命周期/批量整理代码、Agent 操作手册 `docs/AGENT_GUIDE.md`、`bin/` 与 `test/`，并给指南标注适用版本。0.3.0-compat.7 修复会话被重新绑定后不在工作区 `sessionIds` 却仍留在分组树时移动失败的问题：单会话/侧栏命令预演通过后自动调用 DSH `attachSession` 修复归属，无需重启或手改 `workspace.json`；跨工作区会话拒绝并返回原归属。侧栏所有编辑改走同一命令层，Host 不可用时只读。兼容 0.3/0.4 系列（在 DeepSeek Harness Desktop 0.4.0-rc.1 验证）。已有分组数据键与文件格式保持不变；0.3.0-compat.8 修复 DSH 0.4.0 下「复制 Session ID」菜单项不显示快捷键标注的问题：侧栏会话行菜单与右键菜单的 context menu target kind 为 session，插件此前只接受会话标题菜单的 sessionHeader；现两种 kind 都触发装饰，快捷键也按菜单所指会话复制（仅当快捷键已绑定且菜单项可匹配时）。另有临时诊断条 copy-diag 保留在本版用于验收，确认后移除。0.3.0-compat.9 验收通过后移除临时诊断条 copy-diag 及其调试字段（`activeCopyMenuTarget`、`session`/`sessionHeader` 装饰、locale 回退标签与快捷键解析逻辑均不变）。改动与回滚见 [LOCAL_ADAPTATION.md](LOCAL_ADAPTATION.md)。源码：https://github.com/dc165015/dsh-plugins/tree/main/plugins/session-tree
 
 在 DSH 桌面端（Web GUI）的左侧会话列表里，为**每个工作区内部**增加一层可嵌套的“会话分组”树。
 
@@ -103,7 +103,7 @@ DSH 原生的层级是：
 ## 安装
 
 ```powershell
-dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.8
+dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.9
 ```
 
 或在 DSH 的插件市场 / 插件管理界面里安装。安装后刷新 Web GUI（Ctrl+R）即可加载。

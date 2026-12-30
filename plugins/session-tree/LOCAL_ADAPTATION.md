@@ -83,6 +83,12 @@
 - 发布与安装：`@dc165015/dsh-session-groups@0.3.0-compat.7` 从公开 npm 安装到 desktop profile；升级前备份 profile package.json/pnpm-lock/cordis.patch（见验收目录）。回退：`dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.6-diag.1` 或恢复备份后重新 pnpm install；不删除 `$DSH_HOME/storages/dsh-session-tree/state.json`。
 - 历史诊断：`0.3.0-compat.6-diag.1` 为复制 Session ID 快捷键问题的临时诊断预发布（页面左下角 `copy-diag`），正式 compat.7 不包含该临时诊断条。
 
+## 0.3.0-compat.9（2026-12-30）
+- 需求：验收通过（用户「都过了」m17718）后移除 compat.6-diag.1 起遗留的临时诊断条 `copy-diag` 与 `diag.*` 调试字段。验收结果：F12 不再出现 dsh-agent-teams `state` 400；菜单项带 `Ctrl+Shift+C` 标注、`copy-diag matched:1`、快捷键可复制。
+- 改动：`lib/client.js` 删除 `copyDiagBox()`、`const diag = {...}`、`diag.*` 赋值、`seenLabels`/`rowCount` 计数、注入/安装回调里的诊断调用与 `window.__DSH_ST_COPY_DEBUG__`；`activeCopyMenuTarget`、`decorate()` 对 `session`/`sessionHeader` 的装饰、locale 回退标签与 `resolveCopySessionId` 逻辑不变。
+- 测试：`selftest.mjs` 312、`test/test-core.mjs` 172、`test/test-host-cli.mjs` 421 全部通过；`node --check lib/client.js` 通过。
+- 发布与安装：`npm publish --tag latest` `@dc165015/dsh-session-groups@0.3.0-compat.9`；`dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.9`；刷新页面生效（不改 Host，无需重启）。回退：`dsh plugin --profile desktop add @dc165015/dsh-session-groups@0.3.0-compat.8`。
+
 ## 0.3.0-compat.8（2026-12-30）
 - 需求（用户 m14543，2026-12-29）：「会话标题的...菜单中的复制Session ID一项没有标注快捷键」。
 - 诊断：compat.6-diag.1 的 copy-diag 截图（菜单打开）显示 `active:"session"`、`menus:0`、`rows:0`、`expected:null`；查 DSH 0.4.0 asar 源码确认侧栏行菜单/右键菜单 target kind=`session`（ui-workspace session-actions/context-menus.tsx 注册 `session.id`，无 commandId），仅会话标题菜单为 `sessionHeader`。
