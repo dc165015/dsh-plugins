@@ -17,8 +17,8 @@ import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { roleIdOf } from './roles.js'
 import { normalizeStoredLimits } from './limits.js'
 
-/** 2 adds sensitivity/pause/read receipts/taint/relay-aware deliveries. */
-export const STATE_VERSION = 2
+/** 3 adds the five-level per-session composer priority (2.12.0). */
+export const STATE_VERSION = 3
 
 /** Reserved sender id for the human operator. Session ids never look like this. */
 export const HUMAN_SESSION = 'human'
@@ -64,11 +64,22 @@ export const SEND_DEFAULT_RECEIPT_BY_MS = 30 * 60 * 1000
 export const RECEIPT_BY_MIN_MS = 60 * 1000
 export const RECEIPT_BY_MAX_MS = 24 * 60 * 60 * 1000
 /**
- * Defaults for one ordinary DSH session's composer controls (2.8.0): a low
- * priority message and a reply requirement. A session without a stored choice
- * behaves exactly like this and injects no prompt text at all.
+ * Per-session composer priority levels (2.12.0, five levels modelled on DSH
+ * session_notice): highest is steered in for the next step, high sits at the
+ * front of the next turn, medium goes before low-priority queued prompts, low
+ * is the tail of the normal queue and lowest waits until the session is idle.
+ * Separate from the group-message PRIORITY_LEVELS (low/medium/high).
  */
-export const SESSION_COMPOSE_DEFAULT_PRIORITY = 'low'
+export const SESSION_COMPOSE_PRIORITY_LEVELS = ['lowest', 'low', 'medium', 'high', 'highest']
+/** Pre-2.12.0 three-level composer priorities, mapped onto the five levels on state load. */
+export const LEGACY_SESSION_COMPOSE_PRIORITY = { low: 'lowest', medium: 'medium', high: 'highest' }
+/**
+ * Defaults for one ordinary DSH session's composer controls (2.8.0; lowest
+ * since 2.12.0): the lowest priority and a reply requirement. A session
+ * without a stored choice behaves exactly like this and injects no prompt
+ * text at all.
+ */
+export const SESSION_COMPOSE_DEFAULT_PRIORITY = 'lowest'
 export const SESSION_COMPOSE_DEFAULT_REQUIRE_REPLY = true
 /** How many per-session composer choices are kept (oldest dropped first). */
 export const SESSION_COMPOSE_LIMIT = 500
@@ -76,7 +87,7 @@ export const SESSION_COMPOSE_LIMIT = 500
 export function normalizeSessionComposeEntry(raw) {
   if (!isRecord(raw)) return undefined
   return {
-    priority: PRIORITY_LEVELS.includes(raw.priority) ? raw.priority : SESSION_COMPOSE_DEFAULT_PRIORITY,
+    priority: SESSION_COMPOSE_PRIORITY_LEVELS.includes(raw.priority) ? raw.priority : SESSION_COMPOSE_DEFAULT_PRIORITY,
     requireReply: typeof raw.requireReply === 'boolean' ? raw.requireReply : SESSION_COMPOSE_DEFAULT_REQUIRE_REPLY,
     updatedAt: timeOf(raw.updatedAt, 0),
   }
@@ -93,6 +104,21 @@ export function normalizeSessionCompose(raw) {
   }
   entries.sort((a, b) => b[1].updatedAt - a[1].updatedAt)
   return Object.fromEntries(entries.slice(0, SESSION_COMPOSE_LIMIT))
+}
+/** Map a pre-2.12.0 composer priority (low/medium/high) onto the five levels. */
+export function migrateSessionComposePriority(value) {
+  return LEGACY_SESSION_COMPOSE_PRIORITY[value] ?? value
+}
+/** Rewrite a stored composer map from the three-level scale onto the five levels. */
+export function migrateSessionCompose(raw) {
+  if (!isRecord(raw)) return raw
+  const migrated = {}
+  for (const [sessionId, value] of Object.entries(raw)) {
+    migrated[sessionId] = isRecord(value)
+      ? { ...value, priority: migrateSessionComposePriority(value.priority) }
+      : value
+  }
+  return migrated
 }
 /** Effective send defaults from a stored or incoming settings object. */
 export function normalizeSendDefaults(raw) {
@@ -674,6 +700,9 @@ export function normalizeState(raw, { historyLimit = 100 } = {}) {
     return { state: emptyState(), issues: ['state document is not an object with a groups map'], lossy: true }
   }
   let lossy = false
+  // 2.12.0 raised the composer priority from three levels to five: the old
+  // default low meant "last", which is now lowest. Migrate before normalizing.
+  const legacyCompose = typeof raw.version === 'number' ? raw.version < STATE_VERSION : true
   const groups = {}
   const evictedGroups = []
   for (const [id, value] of Object.entries(raw.groups)) {
@@ -721,7 +750,7 @@ export function normalizeState(raw, { historyLimit = 100 } = {}) {
       relays,
       gate: normalizeGate(raw.gate),
       settings,
-      sessionCompose: normalizeSessionCompose(raw.sessionCompose),
+      sessionCompose: normalizeSessionCompose(legacyCompose ? migrateSessionCompose(raw.sessionCompose) : raw.sessionCompose),
       notices,
     },
     issues,

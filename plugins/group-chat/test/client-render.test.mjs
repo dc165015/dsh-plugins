@@ -1904,7 +1904,7 @@ test('the ordinary session composer offers priority and reply-required controls 
   assert.ok(select !== null && checkbox !== null, 'both controls render beside the composer submit action')
   assert.equal(select.props.value, 'medium', 'the saved priority is shown')
   assert.equal(checkbox.props.checked, false, 'the saved reply choice is shown')
-  assert.deepEqual(options, ['low', 'medium', 'high'])
+  assert.deepEqual(options, ['highest', 'high', 'medium', 'low', 'lowest'])
   assert.ok(stringsIn(tree).includes(translate('composeReplyLabel')), 'the reply switch is labelled')
   assert.ok(stringsIn(tree).includes('中'), 'the select names the current level')
   let labelNode = null
@@ -1912,22 +1912,30 @@ test('the ordinary session composer offers priority and reply-required controls 
   assert.ok(labelNode !== null, 'the priority select has a text label')
   assert.ok(stringsIn(labelNode).includes('优先级'), 'the label reads 优先级')
 
-  select.props.onChange({ target: { value: 'high' } })
+  select.props.onChange({ target: { value: 'low' } })
   tree = await draw()
-  const post = requests.find((item) => item.method === 'POST' && item.body?.action === 'setSessionCompose')
+  const postLow = requests.filter((item) => item.method === 'POST' && item.body?.action === 'setSessionCompose').at(-1)
+  assert.equal(postLow.body.priority, 'low', 'the fourth level is saved as given')
+  assert.deepEqual(steered, [], 'levels below highest do not steer queued prompts')
+
+  select = null
+  walk(tree, (item) => { if (item.type === 'select') select = item })
+  select.props.onChange({ target: { value: 'highest' } })
+  tree = await draw()
+  const post = requests.filter((item) => item.method === 'POST' && item.body?.action === 'setSessionCompose').at(-1)
   assert.ok(post, 'the choice is sent to the Host')
   assert.equal(post.body.targetSessionId, 'session-x')
-  assert.equal(post.body.priority, 'high')
+  assert.equal(post.body.priority, 'highest')
   assert.equal(post.body.requireReply, false, 'the server always receives the whole choice')
   assert.match(post.url, /sessionId=human/u)
-  assert.deepEqual(steered, [['m1', 'steer'], ['m2', 'steer']], 'high moves this session\'s queued prompts ahead')
+  assert.deepEqual(steered, [['m1', 'steer'], ['m2', 'steer']], 'highest moves this session\'s queued prompts ahead')
 
   checkbox = null
   walk(tree, (item) => { if (item.type === 'input' && item.props.type === 'checkbox') checkbox = item })
   checkbox.props.onChange({ target: { checked: true } })
   tree = await draw()
   const second = requests.filter((item) => item.method === 'POST' && item.body?.action === 'setSessionCompose').at(-1)
-  assert.equal(second.body.priority, 'high')
+  assert.equal(second.body.priority, 'highest')
   assert.equal(second.body.requireReply, true)
   checkbox = null
   walk(tree, (item) => { if (item.type === 'input' && item.props.type === 'checkbox') checkbox = item })

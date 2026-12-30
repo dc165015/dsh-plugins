@@ -39,6 +39,7 @@ import {
   resolveGroupReference,
   SESSION_COMPOSE_DEFAULT_PRIORITY,
   SESSION_COMPOSE_DEFAULT_REQUIRE_REPLY,
+  SESSION_COMPOSE_PRIORITY_LEVELS,
   SENSITIVITIES,
   trimTranscript,
   viewOfGroup,
@@ -627,8 +628,9 @@ export class GroupService {
 
   /**
    * Change one session's composer choices from its own composer controls
-   * (2.8.0; person only). A session gets a stored record only once it asks
-   * for a non-default choice; absence means low priority + reply required.
+   * (2.8.0; five priority levels since 2.12.0; person only). A session gets a
+   * stored record only once it asks for a non-default choice; absence means
+   * the lowest priority + reply required.
    */
   async setSessionCompose(callerSessionId, targetSessionId, patch = {}) {
     if (callerSessionId !== HUMAN_SESSION) {
@@ -642,8 +644,8 @@ export class GroupService {
     }
     const next = {}
     if (patch?.priority !== undefined) {
-      if (!PRIORITY_LEVELS.includes(patch.priority)) {
-        throw new GroupError('bad-request', 'sessionCompose.priority must be low, medium or high.')
+      if (!SESSION_COMPOSE_PRIORITY_LEVELS.includes(patch.priority)) {
+        throw new GroupError('bad-request', 'sessionCompose.priority must be lowest, low, medium, high or highest.')
       }
       next.priority = patch.priority
     }

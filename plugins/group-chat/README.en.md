@@ -1,11 +1,12 @@
 # Group-Chat · Cross-session group chat for DeepSeek Harness
 
-[中文](README.md) · [GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · MIT · **293 tests** · DeepSeek Harness Host + Web Client plugin
+[中文](README.md) · [GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · MIT · **294 tests** · DeepSeek Harness Host + Web Client plugin
 
 Group-Chat (package `@dc165015/dsh-group-chat`, plugin id `group-talk-l`) lets a person talk to **existing agent sessions** as a group without merging their contexts. Each participant keeps its own conversation, model and workspace; the group is a membership + shared transcript + routing layer, not a new Session.
 
 Route with `@alias`, `#role` or `*`. The person is `@human` and is in the room, not impersonated by a session. The product goal is not "one more chat UI": it is cross-session coordination that stays bounded when messages fan out, models loop, credentials leak or a room becomes noisy.
 
+> **2.12.0 (improvement):** the ordinary-session composer "Priority" select now has **five levels** modelled on `session_notice`: **Highest / High / Medium / Low / Lowest** (default **Lowest**). Lowest waits until the session is idle with no earlier queued prompt; Low is the queue tail; Medium goes ahead of Low-priority queued prompts; High is the front of the next turn; Highest inserts at the next step (saving Highest also turns this session's already-queued prompts into `steer`, the other four levels never touch the queue). Stored low/medium/high choices from before schema 3 migrate to Lowest/Medium/Highest; group-message and `session_notice` priorities are unchanged. (294 tests)
 > **2.11.1 (improvement):** the group-chat settings dialog can be resized by dragging its four edges and four corners (8 pointer-event handles): the opposite edge stays fixed, the dialog is clamped to the available viewport and minimum size, the header/footer stay visible and settings scroll inside the dialog; closing and reopening restores the default layout. (293 tests)
 > **2.11.0 (feature):** cross-session notice tools `session_notice` / `session_notice_ack`: any ordinary agent session can notify another ordinary session with five priorities (极高 steers at the next step; 高 goes to the front of `next-turn` while direct human prompts stay first; 中 goes before low; 低 joins the tail; 极低 stays held until the target is idle with an empty queue). A receipt is requested by default within 30 minutes (`receiptByMinutes` 1–1440, `receipt:false` disables); the envelope starts with `【别的会话发给我的任务】`; only the target may acknowledge (idempotent), and one `【回执超时】` notice goes to the sender on lapse. Queue badges and delivered group-chat messages label notices, receipts, receipt timeouts and legacy topic cards (notices sort by priority; legacy topic cards display 「需要你处理的事项（签批）」). Also fixes the panel "signal timed out" error: GET timeout is now 30 seconds and a later successful poll clears the transient retry message. (291 tests)
 > **2.10.0 (feature):** every ordinary agent session now gets four global tools without having to join a group first — `group_talk_sessions` (list ordinary sessions by id/title), `group_talk_create` (create a group), `group_talk_invite` (invite into a group the agent owns) and `group_talk_manage` (manage owned groups, including add/remove members, set role/alias, kick, dissolve and delete). `allowAgentCreate`, `allowAgentInvite` and `allowAgentManage` default to `true` and can be toggled by the human in the group settings dialog's "Agent permissions" card (persisted in group state, human-only). When creating a group or inviting members, a member alias defaults to the session title (normalized, duplicates get `-2`/`-3`, max 32 chars, never `all`) and the default role is Researcher / 研究员; members may be named by exact session title or sessionId, with ambiguous titles reported with candidates. (283 tests)
@@ -232,14 +233,14 @@ A group message is untrusted peer content (or explicitly labelled human-pasted c
 
 ```bash
 npm test
-# version check, then 293 tests, 0 failures
+# version check, then 294 tests, 0 failures
 ```
 
 Coverage includes persistence and corruption recovery, routing and roles, the human in-room principal, notes/decisions, delegation bounds, relay (timeout, rounds, red lines, rate limits), credential scanning and taint, broadcast confirmation, pause/resume, read receipts, retention/redaction, concurrency, ETag/pagination/CSRF, file locking, bilingual dictionaries and role routing, group speaking rules (normalize, owner-only set/clear, copied with the room, carried in the full/compact policy, envelope and help, `/group rules`, HTTP `setRules`, panel edit flow), plus the 2.3 regressions, and the 2.10 global agent lifecycle tools (session listing, create, invite, manage, title-derived aliases, default Researcher role, human-only persistent agent permission switches).
 
 ## Status
 
-Source is **2.11.1**. The live Host needs one restart to load the current Host half (this patch changes only the Web client). The screenshots in `docs/screenshots/` are **2.2 evidence (1200×777)**: they are a layout reference, not a 2.4 acceptance record. Re-run `docs/UI-ACCEPTANCE.md` after restarting. Real-provider delegation still needs one post-restart run by an organizer session; it stays opt-in and is not marketed as stable.
+Source is **2.12.0**. The live Host needs one restart to load the current Host half (this patch changes only the Web client). The screenshots in `docs/screenshots/` are **2.2 evidence (1200×777)**: they are a layout reference, not a 2.4 acceptance record. Re-run `docs/UI-ACCEPTANCE.md` after restarting. Real-provider delegation still needs one post-restart run by an organizer session; it stays opt-in and is not marketed as stable.
 
 ## Docs
 

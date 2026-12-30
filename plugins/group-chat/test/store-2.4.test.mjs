@@ -75,13 +75,13 @@ test('a stale lock is reclaimed and released on dispose', async () => {
   await reloaded.dispose()
 })
 
-test('persisted state carries schema 2 and the new ledgers', async () => {
+test('persisted state carries schema 3 and the new ledgers (2.12.0)', async () => {
   const dir = await workspace()
   const file = join(dir, 'groups.json')
   const store = new GroupStore({ file })
   await store.write((draft) => { draft.groups.grp_x = group('grp_x') })
   const disk = JSON.parse(await readFile(file, 'utf8'))
-  assert.equal(disk.version, 2)
+  assert.equal(disk.version, 3)
   assert.deepEqual(disk.relays, {})
   assert.equal(disk.gate.paused, false)
   assert.equal(disk.gate.relayPaused, false)

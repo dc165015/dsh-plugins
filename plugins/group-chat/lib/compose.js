@@ -7,8 +7,8 @@
  * the agent's inbox (`agent/inbox/inserted`), marked active when the agent
  * claims that prompt (`agent/inbox/claimed`), and contributes one dynamic
  * system-prompt context while the claimed prompt's turn runs. The default
- * choice (low priority, reply required) contributes nothing, so a session the
- * person never touched keeps the stock DSH behaviour.
+ * choice (lowest priority since 2.12.0, reply required) contributes nothing,
+ * so a session the person never touched keeps the stock DSH behaviour.
  */
 import {
   normalizeSessionComposeEntry,
@@ -25,10 +25,14 @@ export const SESSION_COMPOSE_PENDING_LIMIT = 2000
 /** How many claimed prompts one turn's guidance lists (plan: at most three). */
 export const SESSION_COMPOSE_GUIDANCE_LIMIT = 3
 
+// Five levels modelled on DSH session_notice (2.12.0). The wording tells the
+// agent where this prompt sits; only "highest" also steers queued prompts.
 const PRIORITY_PHRASES = {
-  high: '优先级 高（排最前）：在安全的前提下优先处理这条消息',
-  medium: '优先级 中（排队）：按正常次序处理这条消息',
-  low: '优先级 低（排最后）：按正常节奏处理这条消息即可',
+  highest: '优先级 最高（下一步插入）：在下一步立即插入当前回合，优先处理这条消息',
+  high: '优先级 高（下一回合队首）：排在下一回合的最前面处理这条消息',
+  medium: '优先级 中（排在低优先级之前）：排在其他低优先级排队消息之前处理这条消息',
+  low: '优先级 低（普通队尾）：按正常排队次序处理这条消息',
+  lowest: '优先级 最低（空闲时送达）：等本会话空闲、没有更早的排队消息时再处理这条消息',
 }
 const REPLY_REQUIRED = '要求回复：处理完必须给出答复，不要静默结束。'
 const REPLY_NOT_REQUIRED = '不必回复：用户说「你看着办」，无需回答时直接结束本回合，不要输出多余文字。'
@@ -41,7 +45,7 @@ export function isDefaultSessionCompose(entry) {
 
 /** One message's settings as a single guidance line. */
 export function sessionComposeLine(entry) {
-  const priority = PRIORITY_PHRASES[entry?.priority] ?? PRIORITY_PHRASES.low
+  const priority = PRIORITY_PHRASES[entry?.priority] ?? PRIORITY_PHRASES.lowest
   const reply = entry?.requireReply === false ? REPLY_NOT_REQUIRED : REPLY_REQUIRED
   return `${priority}；${reply}`
 }

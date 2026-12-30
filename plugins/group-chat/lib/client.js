@@ -481,10 +481,12 @@ window.__ModuleLoader__.load({
       composerReceipt: "要求回执",
       composerReceiptHint: "收件方先回一条回执确认；关闭则只作通知，不要求确认",
       composePriority: "优先级",
-      composePriorityHint: "低：排最后；中：排队；高：排最前",
-      composePriorityLow: "低",
-      composePriorityMedium: "中",
+      composePriorityHint: "最高：插入下一步；高：下一回合队首；中：排在低优先级之前；低：普通队尾；最低（默认）：等会话空闲时送达。选「最高」会把本会话已排队的消息改为 steer",
+      composePriorityHighest: "最高",
       composePriorityHigh: "高",
+      composePriorityMedium: "中",
+      composePriorityLow: "低",
+      composePriorityLowest: "最低",
       composeReplyLabel: "要求回复",
       composeReplyHint: "打开：必须回我；关闭：你看着办，可不回",
       composeSaveFailed: "保存失败，请重试",
@@ -953,10 +955,12 @@ window.__ModuleLoader__.load({
       composerReceipt: "Request receipt",
       composerReceiptHint: "Recipients acknowledge first with a brief receipt; turn off for a plain notice",
       composePriority: "Priority",
-      composePriorityHint: "Low: last; medium: queued; high: first",
-      composePriorityLow: "Low",
-      composePriorityMedium: "Medium",
+      composePriorityHint: "Highest: next step; high: front of next turn; medium: ahead of low-priority queued; low: queue tail; lowest (default): when idle. Highest also steers this session's queued prompts",
+      composePriorityHighest: "Highest",
       composePriorityHigh: "High",
+      composePriorityMedium: "Medium",
+      composePriorityLow: "Low",
+      composePriorityLowest: "Lowest",
       composeReplyLabel: "Reply required",
       composeReplyHint: "On: reply me; off: your call, no reply needed",
       composeSaveFailed: "Could not save; try again",
@@ -1381,7 +1385,7 @@ window.__ModuleLoader__.load({
     const HUMAN = "human"
     const PANEL_ID = "group-talk-l"
     /** Client half version; keep in sync with package.json. */
-    const CLIENT_VERSION = "2.11.1"
+    const CLIENT_VERSION = "2.12.0"
 
     /**
      * Group ids a quota field may carry. Host builds today tag fields by scope;
@@ -5177,7 +5181,7 @@ window.__ModuleLoader__.load({
      * read back so every window of this session shows the same values.
      */
     function SessionComposeControls({ sessionId, useSession, useProjection, updateQueue, t }) {
-      const [choice, setChoice] = useState({ priority: "low", requireReply: true })
+      const [choice, setChoice] = useState({ priority: "lowest", requireReply: true })
       const [ready, setReady] = useState(false)
       const [saving, setSaving] = useState(false)
       const [failed, setFailed] = useState(false)
@@ -5194,7 +5198,7 @@ window.__ModuleLoader__.load({
             if (!alive) return
             const entry = data?.sessionCompose?.[sessionId]
             setChoice({
-              priority: entry?.priority === "medium" || entry?.priority === "high" ? entry.priority : "low",
+              priority: ["lowest", "low", "medium", "high", "highest"].includes(entry?.priority) ? entry.priority : "lowest",
               requireReply: entry?.requireReply !== false,
             })
           })
@@ -5203,7 +5207,7 @@ window.__ModuleLoader__.load({
         return () => { alive = false }
       }, [sessionId])
 
-      // High means "first": move this session's own queued prompts ahead once.
+      // Highest means "next step": steer this session's own queued prompts once.
       const steerQueued = () => {
         if (!running || typeof updateQueue !== "function") return Promise.resolve()
         const mine = queued.filter((row) => row?.id && row?.source?.kind === "user" && typeof row?.source?.rpcId === "string")
@@ -5220,7 +5224,7 @@ window.__ModuleLoader__.load({
           targetSessionId: sessionId,
           priority: next.priority,
           requireReply: next.requireReply,
-        }).then(() => (next.priority === "high" ? steerQueued() : undefined))
+        }).then(() => (next.priority === "highest" ? steerQueued() : undefined))
           .catch(() => setFailed(true))
           .finally(() => setSaving(false))
       }
@@ -5235,9 +5239,11 @@ window.__ModuleLoader__.load({
           disabled: !ready || saving,
           onChange: (event) => save({ ...choice, priority: event.target.value }),
         },
-          h("option", { value: "low" }, tr("composePriorityLow")),
+          h("option", { value: "highest" }, tr("composePriorityHighest")),
+          h("option", { value: "high" }, tr("composePriorityHigh")),
           h("option", { value: "medium" }, tr("composePriorityMedium")),
-          h("option", { value: "high" }, tr("composePriorityHigh"))),
+          h("option", { value: "low" }, tr("composePriorityLow")),
+          h("option", { value: "lowest" }, tr("composePriorityLowest"))),
         h("label", { className: "dsh-group-talk-l-compose-reply", title: tr("composeReplyHint") },
           h("input", {
             type: "checkbox",

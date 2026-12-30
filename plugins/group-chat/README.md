@@ -1,6 +1,6 @@
 # 群聊 Group-Chat · 会话群聊
 
-[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **293 tests** · DeepSeek Harness Host + Web Client plugin
+[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **294 tests** · DeepSeek Harness Host + Web Client plugin
 
 把 **已经开着的 AI 会话** 拉进一个群，像同事协作一样分工、对话、互相复核。每个会话保留自己的上下文、模型和工作区，**不合并上下文，也不打断正在跑的任务**。
 
@@ -9,6 +9,7 @@
 群聊 Group-Chat（npm 包名 `@dc165015/dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
 
 
+> **2.12.0（改进）：** 普通 DSH 会话输入框的「优先级」由三档改为**五档**（参照 `session_notice` 的极高/高/中/低/极低）：选项为**最高 / 高 / 中 / 低 / 最低**（默认**最低**）。最低=等会话空闲且没有更早的排队消息时才处理；低=普通队尾；中=排在低优先级之前；高=下一回合队首；最高=下一步插入当前回合（保存「最高」时把本会话已排队的消息改为 `steer`，其余四档不改队列）。旧存档（schema 3 之前）的 `low/medium/high` 自动迁移为 `最低/中/最高`；群消息与 `session_notice` 的优先级不受影响。294 项测试。
 > **2.11.1（改进）：** 群聊设置弹窗支持拖住四边和四角调整大小（8 个热区、Pointer Events）：保持对边不动、限制在可用视口内并设最小尺寸；标题和底部按钮保持可见，设置内容在弹窗内滚动；关闭重开恢复默认布局。293 项测试。
 > **2.11.0（新增）：** 跨会话通知工具 `session_notice` / `session_notice_ack`：任意普通 Agent 可向另一个普通会话发通知，五档优先级（极高=steer 插入下一步；高=排在 next-turn 队列最前但保留直接人类消息；中=排在低之前；低=排队末尾；极低=等到目标 idle 且队列清空才投递），默认要求 30 分钟内回执（`receiptByMinutes` 可改，1–1440；`receipt:false` 关闭），通知首行为 `【别的会话发给我的任务】`；仅目标会话能回执，重复回执幂等，超时会向来源会话发一次 `【回执超时】`。队列徽标与群聊已投递消息识别通知/回执/回执超时/旧签批类别标签（通知按优先级排序，旧签批显示为「需要你处理的事项（签批）」）。同时修复面板 GET 超时 10 秒导致「signal timed out」并常驻错误提示的问题：GET 超时放宽到 30 秒，超时显示自动重试提示，后续成功轮询会自动清除。291 项测试。
 > **2.10.0（新增）：** 任意 Agent（不必先在群里）都可用全局工具 `group_talk_sessions` 查普通会话、`group_talk_create` 建群、`group_talk_invite` 拉人入群、`group_talk_manage` 管理自己的群（`add_member`、`remove_member`、`set_role`、`set_alias` 等，含踢人、解散、删除）；`allowAgentCreate` / `allowAgentInvite` / `allowAgentManage` 默认全开，并可在群聊设置的「Agent 权限」卡片中由人类开关（持久化）。建群/拉人时成员别名默认取会话标题（归一化、冲突加 `-2`/`-3`、≤32 字符、规避 `all`），默认角色改为 Researcher / 研究员；成员可按精确会话标题或 sessionId 指定，标题歧义会报错并列出候选。283 项测试。
@@ -629,14 +630,15 @@ node --test test/*.test.mjs
 - **2.5 新增**：串行窗口、复制群聊、三档优先级与默认回执、`historyLimit` 面板化（含 0 = 不限与 5000 默认）、传话/群聊的发送默认值（默认优先级、默认回执、回执最晚回复时间 30 分钟）。
 - **2.6 新增**：群的发言规范（`rules`，建群人撰写，进系统提示段/信封/面板/命令/复制群聊）。
 - **2.8 新增**：普通 DSH 会话输入框的「优先级」（低/中/高，默认低）与「要求回复」（默认开）控件，按会话保存；Agent 处理该消息的回合会收到一条动态说明，默认选择不注入。
+- **2.12 新增**：普通 DSH 会话输入框「优先级」改为五档（最高/高/中/低/最低，默认最低），仅「最高」把本会话已排队消息改为 steer；旧存档 low/medium/high 自动迁移为 最低/中/最高。
 - **2.10 新增**：任意 Agent 可调用全局工具 `group_talk_sessions` / `group_talk_create` / `group_talk_invite` / `group_talk_manage`；`allowAgentCreate/Invite/Manage` 默认开启并可在群聊设置「Agent 权限」中持久化开关（仅人类可改）；创建/拉人默认别名取会话标题（规整、冲突后缀、32 字符上限）、默认角色 Researcher/研究员；成员可用精确标题或 sessionId 指定（重复标题报歧义候选）。
 - **2.9 新增**：免重启的实时移交 `group_talk_handover`（`rebind_session` / `move_to_workspace` / `replace_pinned` / `schedule_involve`）与人类专用 HTTP `rebindSession`。
 
-## 验证状态（2.11.1）
+## 验证状态（2.12.0）
 
 自动化验证（源码，本机）：
 
-- `npm test`：**293/293**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
+- `npm test`：**294/294**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
 - 2.4.9 的面板限额调节、用量清零与主答选择有 service 级用例（`test/limits.test.mjs`）；
 - 2.4.10 的链接/凭据判定有直接用例（`test/security-3.test.mjs`）；
 - 2.4.11 的「放开这一次」与代理不可放开有 service 级用例（`test/limits.test.mjs`）；
@@ -647,6 +649,7 @@ node --test test/*.test.mjs
 - 2.6.0 的发言规范：`normalizeRules`、建群/群主 setRules/清除/owner-only 拒绝/人类可设、复制群聊携带规则、全量与紧凑策略段及投递信封/帮助文本含发言规范、`/group rules` 解析执行、HTTP `setRules` / `create` 带规则 / 超长 `invalid-rules`、面板详情显示与「编辑发言规范」提交流程，均有 service / HTTP / 渲染用例；
 - 2.7.1 的成员信封去掉不可信告警行（群协议/策略仍保留不可信提醒）、`group_talk_send` 的 `receiptByMinutes` 1–1440 覆盖单条回执时限（`receipt:false` 时忽略、越界/非整数报 `bad-request`）与工具 schema、policy 含 `receiptByMinutes` 文案，均有 policy / send-defaults / host / security 用例；
 - 2.8.0 的普通会话输入框「优先级 / 要求回复」控件：`sessionCompose` 归一/上限/持久化/仅人类可改/局部合并，compose 追踪（inserted→claimed→引导→turn/end 清除、默认不注入、丢弃、会话隔离、最多 3 条），HTTP `compose=1` 与 `setSessionCompose`，以及 client 控件渲染与提交（高优先级把本会话已排队消息 steer），均有 service / HTTP / 渲染用例；
+- 2.12.0 的普通会话输入框五档优先级：默认「最低」、五档全部接受、`low` 仍合法、五档短语文案、最低为默认不注入、旧存档 `low/medium/high` 迁移、控件选项顺序与仅「最高」触发 steer，均有 service / store / 渲染用例；
 - 2.9.0 的实时移交：`rebindMemberSession` 的校验（同会话、human 席位、非群主/非本人、重复成员、目标会话不可见、`allowAgentHandover` 关闭时自改被拒）、改绑后别名/席位/群主/主答/未结回执与回合迁移、`group_talk_handover` 四动作（工作区迁移与同区重排、固定会话替换、定时任务 involved、开关关闭时工具不注册）、HTTP `rebindSession` 的 human-only 拒绝，均有 service / host / HTTP 用例；
 - 2.7.2 的建群成员默认别名取自会话标题（非法字符归一为 `-`、重名加 `-2`/`-3` 后缀、32 字符截断、规避 `all`、手工改名后不再跟随标题变化、预选成员同规则）有渲染用例；
 - 2.7.0 的默认不限（`maxGroupsPerSession`/`maxGroupsTotal`/`maxRecipientsPerSend`/`maxBroadcastRecipients` 为 0 时建多群与全群广播均通过）、`uiMessageLimit` 默认 100、消息间距 CSS、以及群/传话信封中文单语（旧双语与免责文案不出现）均有 config / service / CSS / 渲染用例；
@@ -658,7 +661,7 @@ node --test test/*.test.mjs
 
 尚未验证：
 
-- 源码/测试已是 2.11.1；live Host 需要重启一次才会加载新的 Host 半（本次只有 Web Client 改动）。**本轮仍未做实机视觉重走查**：`docs/screenshots/*.jpg` 是 2.2 时代的 1200×777 证据，只作布局参考；IM/侧栏的真实视觉请在重启后按 `docs/UI-ACCEPTANCE.md` 复跑；
+- 源码/测试已是 2.12.0；live Host 需要重启一次才会加载新的 Host 半（本次只有 Web Client 改动）。**本轮仍未做实机视觉重走查**：`docs/screenshots/*.jpg` 是 2.2 时代的 1200×777 证据，只作布局参考；IM/侧栏的真实视觉请在重启后按 `docs/UI-ACCEPTANCE.md` 复跑；
 - 子代理委派的真实 provider 仍需要在本机 Harness 重启后、由组织者会话实际执行一次；当前测试使用 fake provider 验证权限、审计、超时与 `dispose`；这是 **实验能力**，默认关闭；
 - 跨进程删群窗口仍不在保证内；`lockFile` 只能把第二个进程变成只读，不做分布式协调；同一 `dataFile` 的重复挂载会被忽略；
 - store 载入时若发现丢失成员/群，会转为只读并返回 503，需人工修复或移走文件；

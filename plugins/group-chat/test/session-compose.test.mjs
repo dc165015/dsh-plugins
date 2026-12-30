@@ -17,6 +17,7 @@ import {
   HUMAN_SESSION,
   normalizeSessionCompose,
   normalizeSessionComposeEntry,
+  normalizeState,
   SESSION_COMPOSE_DEFAULT_PRIORITY,
   SESSION_COMPOSE_DEFAULT_REQUIRE_REPLY,
   SESSION_COMPOSE_LIMIT,
@@ -77,10 +78,14 @@ async function harness(overrides = {}) {
 const messageOf = (rpcId) => ({ role: 'user', content: '', source: { kind: 'user', rpcId } })
 const agent = { id: 'session-x' }
 
-test('composer choices default to low priority with reply required, only the human sets them, and they persist (2.8.0)', async () => {
+test('composer choices default to the lowest priority with reply required, only the human sets them, and they persist (2.12.0)', async () => {
   const h = await harness()
   assert.deepEqual(h.service.sessionCompose(), {})
+  assert.equal(SESSION_COMPOSE_DEFAULT_PRIORITY, 'lowest')
   assert.equal(normalizeSessionComposeEntry(undefined), undefined)
+  for (const priority of ['lowest', 'low', 'medium', 'high', 'highest']) {
+    assert.equal(normalizeSessionComposeEntry({ priority, requireReply: false }).priority, priority)
+  }
   assert.equal(normalizeSessionComposeEntry({ priority: 'high', requireReply: false }).priority, 'high')
 
   await assert.rejects(
@@ -126,6 +131,7 @@ test('stored composer choices drop unusable sessions, default bad fields, and st
     'session-empty': null,
     'session-number': 5,
   })
+  assert.equal(normalizeSessionCompose({ 'session-low': { priority: 'low', requireReply: true, updatedAt: 1 } })['session-low'].priority, 'low', 'the fourth level low stays valid')
   assert.deepEqual(Object.keys(normalized).sort(), ['session-good', 'session-odd'])
   assert.deepEqual(normalized['session-odd'], {
     priority: SESSION_COMPOSE_DEFAULT_PRIORITY,
@@ -165,7 +171,7 @@ test('composer guidance follows each prompt from inbox entry to claim to its own
     guidance,
     `【会话消息设置】用户在本会话输入框选择了（按收到顺序）：\n1. ${sessionComposeLine({ priority: 'high', requireReply: false })}`,
   )
-  assert.match(guidance, /优先级 高（排最前）/u)
+  assert.match(guidance, /优先级 高（下一回合队首）/u)
   assert.match(guidance, /不必回复/u)
   // Another turn's end leaves it alone; its own turn end clears it.
   tracker.observeSessionEvent({ id: 'session-x' }, { type: 'turn/end', data: { turn: 1 } })
@@ -176,7 +182,7 @@ test('composer guidance follows each prompt from inbox entry to claim to its own
   // A claim with no captured entry falls back to the stored choice.
   await h.service.setSessionCompose(HUMAN_SESSION, 'session-x', { priority: 'medium', requireReply: true })
   tracker.observeClaimed({ agent, message: messageOf('r3'), turn: 3 })
-  assert.match(tracker.guidanceFor('session-x'), /优先级 中（排队）/u)
+  assert.match(tracker.guidanceFor('session-x'), /优先级 中（排在低优先级之前）/u)
   assert.equal(tracker.guidanceFor('session-y'), '', 'another session is untouched')
 
   // A discarded prompt does not carry a captured choice into a later claim.
@@ -205,8 +211,32 @@ test('a turn lists at most three composer choices and ignores duplicates (2.8.0)
   assert.equal(tracker.guidanceFor('session-x').split('\n').length, 1 + SESSION_COMPOSE_GUIDANCE_LIMIT)
 
   assert.equal(renderSessionComposeGuidance([]), '')
-  assert.equal(renderSessionComposeGuidance([{ priority: 'low', requireReply: true }]), '')
-  assert.equal(sessionComposeLine({ priority: 'low', requireReply: true }), '优先级 低（排最后）：按正常节奏处理这条消息即可；要求回复：处理完必须给出答复，不要静默结束。')
+  assert.equal(renderSessionComposeGuidance([{ priority: 'lowest', requireReply: true }]), '')
+  assert.match(renderSessionComposeGuidance([{ priority: 'low', requireReply: true }]), /优先级 低（普通队尾）/u)
+  assert.equal(sessionComposeLine({ priority: 'lowest', requireReply: true }), '优先级 最低（空闲时送达）：等本会话空闲、没有更早的排队消息时再处理这条消息；要求回复：处理完必须给出答复，不要静默结束。')
+})
+
+test('a 2.x store migrates composer priority low/medium/high onto the five levels (2.12.0)', () => {
+  const legacy = {
+    version: 2,
+    groups: {},
+    sessionCompose: {
+      'session-a': { priority: 'low', requireReply: false, updatedAt: 3 },
+      'session-b': { priority: 'medium', requireReply: true, updatedAt: 2 },
+      'session-c': { priority: 'high', requireReply: true, updatedAt: 1 },
+    },
+  }
+  const { state } = normalizeState(legacy)
+  assert.equal(state.version, 3)
+  assert.equal(state.sessionCompose['session-a'].priority, 'lowest')
+  assert.equal(state.sessionCompose['session-b'].priority, 'medium')
+  assert.equal(state.sessionCompose['session-c'].priority, 'highest')
+  const current = normalizeState({
+    ...legacy,
+    version: 3,
+    sessionCompose: { 'session-b': { priority: 'low', requireReply: true, updatedAt: 2 } },
+  })
+  assert.equal(current.state.sessionCompose['session-b'].priority, 'low', 'a v3 document keeps low as the fourth level')
 })
 
 async function mountHttp() {

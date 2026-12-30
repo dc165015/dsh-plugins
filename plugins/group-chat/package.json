@@ -1,6 +1,6 @@
 {
   "name": "@dc165015/dsh-group-chat",
-  "version": "2.11.1",
+  "version": "2.12.0",
   "type": "module",
   "description": "群聊 Group-Chat (Group-Talk-L): a full-area cross-session group chat for DeepSeek Harness. The person talks to existing sessions through @alias, #role or * routing, with role grants, human priority, group speaking rules (发言规范), three-level priority (low/medium/high) and default receipt with a deadline, send defaults, audited notes and decisions, bounded subagent delegation, one-to-one relay with priority/receipt/deadline, credential scanning, pause/emergency-stop, per-group sensitivity, dedupe, fan-out caps, retention and daily token budgets. Each session keeps its own context, model and workspace. Since 2.10.0 every agent session can call four global tools (group_talk_sessions, group_talk_create, group_talk_invite, group_talk_manage) without joining a group first; member aliases default to the session title, the default member role is Researcher (研究员), and human-only switches for agent create/invite/manage live in the group settings dialog.",
   "icon": "./icon.svg",
