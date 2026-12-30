@@ -20,6 +20,14 @@ window.__ModuleLoader__.load({
         matter: '所需批签事项',
         background: '来龙去脉',
         options: '选项',
+        attachments: '附件',
+        attachmentOpenHint: '点击在卡内预览（再点一次收起）',
+        previewClose: '收起预览',
+        previewLoading: '加载中…',
+        previewFailed: '附件加载失败（{code}）',
+        previewUnsupported: '此类型无法在卡内预览，可下载后在本地打开',
+        download: '下载',
+        textTruncated: '…（内容过长，只显示前 200000 字）',
         recommended: '推荐',
         note: '补充说明（可选）',
         notePlaceholder: '可在这里写下你的选择理由或其它要求',
@@ -43,6 +51,14 @@ window.__ModuleLoader__.load({
         matter: 'Approval requested',
         background: 'Context',
         options: 'Options',
+        attachments: 'Attachments',
+        attachmentOpenHint: 'Click to preview inside the card (click again to close)',
+        previewClose: 'Close preview',
+        previewLoading: 'Loading…',
+        previewFailed: 'Failed to load attachment ({code})',
+        previewUnsupported: 'This type cannot be previewed here; download it and open locally',
+        download: 'Download',
+        textTruncated: '… (truncated; only the first 200000 characters are shown)',
         recommended: 'Recommended',
         note: 'Note (optional)',
         notePlaceholder: 'Why you chose this, or any other instruction',
@@ -74,7 +90,22 @@ window.__ModuleLoader__.load({
       '.tc-title{margin:0;font-size:18px;line-height:1.4;font-weight:600;}',
       '.tc-section{display:flex;flex-direction:column;gap:6px;}',
       '.tc-label{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary);}',
-      '.tc-background{white-space:pre-wrap;overflow-wrap:anywhere;}',
+      '.tc-background{white-space:pre-wrap;overflow-wrap:anywhere;max-height:min(40vh,360px);min-height:48px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;box-sizing:border-box;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-base);}',
+      '.tc-attachments{display:flex;flex-direction:column;gap:6px;}',
+      '.tc-attachment{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:7px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;text-align:left;cursor:pointer;}',
+      '.tc-attachment:hover{border-color:var(--dsw-alias-state-business-primary);}',
+      '.tc-attachment.is-active{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 1px var(--dsw-alias-state-business-primary);}',
+      '.tc-attachment-name{font-weight:500;overflow-wrap:anywhere;}',
+      '.tc-attachment-meta{font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;font-variant-numeric:tabular-nums;}',
+      '.tc-attachment-note{flex:1 1 240px;min-width:0;font-size:12px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}',
+      '.tc-preview{display:flex;flex-direction:column;gap:6px;margin-top:4px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-base);}',
+      '.tc-preview-head{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);}',
+      '.tc-preview-close{margin-left:auto;height:26px;padding:0 10px;font-size:12px;}',
+      '.tc-preview-body{max-height:min(46vh,420px);overflow:auto;overscroll-behavior:contain;}',
+      '.tc-preview-body img{display:block;max-width:100%;height:auto;}',
+      '.tc-preview-body iframe{width:100%;height:min(46vh,420px);border:0;background:#fff;}',
+      '.tc-preview-body pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;}',
+      '.tc-preview-link{color:var(--dsw-alias-state-business-primary);font-weight:600;}',
       '.tc-options{display:flex;flex-direction:column;gap:8px;}',
       '.tc-option{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-base);cursor:pointer;}',
       '.tc-option.is-selected{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 1px var(--dsw-alias-state-business-primary);}',
@@ -94,7 +125,7 @@ window.__ModuleLoader__.load({
       '.tc-dismiss{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:13px;cursor:pointer;}',
       '.tc-dismiss:hover:not(:disabled){color:var(--dsw-alias-label-primary);}',
       '.tc-dismiss:disabled{opacity:.5;cursor:default;}',
-      '.tc-submit:focus-visible,.tc-dismiss:focus-visible,.tc-option:focus-within{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px;}',
+      '.tc-submit:focus-visible,.tc-dismiss:focus-visible,.tc-attachment:focus-visible,.tc-option:focus-within{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px;}',
     ].join('\n');
 
     function installStyles() {
@@ -142,6 +173,15 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function formatBytes(size) {
+      const n = Number(size);
+      if (!Number.isFinite(n) || n < 0) return '';
+      if (n < 1024) return n + ' B';
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+      if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+      return (n / 1024 / 1024 / 1024).toFixed(1) + ' GB';
+    }
+
     function clock(seconds) {
       const safe = Math.max(0, Math.ceil(seconds));
       const mm = String(Math.floor(safe / 60)).padStart(2, '0');
@@ -154,6 +194,7 @@ window.__ModuleLoader__.load({
       const [cards, setCards] = React.useState([]);
       const [selected, setSelected] = React.useState('');
       const [custom, setCustom] = React.useState('');
+      const [preview, setPreview] = React.useState(null);
       const [error, setError] = React.useState('');
       const [busy, setBusy] = React.useState(false);
       const [now, setNow] = React.useState(() => Date.now());
@@ -208,12 +249,16 @@ window.__ModuleLoader__.load({
         const id = setInterval(() => setNow(Date.now()), 500);
         return () => clearInterval(id);
       }, []);
+      React.useEffect(() => () => {
+        if (preview && preview.url) { try { URL.revokeObjectURL(preview.url); } catch {} }
+      }, [preview && preview.url]);
       React.useEffect(() => {
-        if (!active) { setSelected(''); setCustom(''); setError(''); return; }
+        if (!active) { setSelected(''); setCustom(''); setError(''); setPreview(null); return; }
         const recommended = active.options.find((option) => option.recommended) || active.options[0];
         setSelected(recommended ? recommended.label : '');
         setCustom('');
         setError('');
+        setPreview(null);
       }, [activeId]);
       React.useEffect(() => {
         if (activeId && dialogRef.current && typeof dialogRef.current.focus === 'function') dialogRef.current.focus();
@@ -267,6 +312,62 @@ window.__ModuleLoader__.load({
       }
 
       const options = Array.isArray(active.options) ? active.options : [];
+      const attachments = Array.isArray(active.attachments) ? active.attachments : [];
+
+      function closePreview() { setPreview(null); }
+
+      async function openAttachment(item) {
+        if (preview && preview.index === item.index) { closePreview(); return; }
+        const base = { index: item.index, name: item.name, kind: item.kind };
+        setPreview({ ...base, state: 'loading' });
+        let res;
+        try {
+          res = await fetch('/api/topic-card/attachment?card=' + encodeURIComponent(active.id) + '&index=' + encodeURIComponent(String(item.index)), {
+            cache: 'no-store', signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
+          });
+        } catch (error) {
+          const nm = error && error.name;
+          setPreview({ ...base, state: 'error', code: nm === 'TimeoutError' || nm === 'AbortError' ? 'timeout' : 'network' });
+          return;
+        }
+        if (!res.ok) {
+          let code = 'HTTP ' + res.status;
+          try { const payload = await res.json(); if (payload && payload.error) code = String(payload.error); } catch {}
+          setPreview({ ...base, state: 'error', code });
+          return;
+        }
+        let blob;
+        try { blob = await res.blob(); } catch { setPreview({ ...base, state: 'error', code: 'network' }); return; }
+        if (item.kind === 'text') {
+          let text = '';
+          try { text = await blob.text(); } catch { setPreview({ ...base, state: 'error', code: 'network' }); return; }
+          const truncated = text.length > 200000;
+          setPreview({ ...base, state: 'ready', text: truncated ? text.slice(0, 200000) : text, truncated });
+          return;
+        }
+        let url = '';
+        try { url = URL.createObjectURL(blob); } catch { url = ''; }
+        if (!url) { setPreview({ ...base, state: 'error', code: 'blob-failed' }); return; }
+        setPreview({ ...base, state: 'ready', url });
+      }
+
+      const previewBox = preview
+        ? h('div', { className: 'tc-preview', 'data-topic-card-preview': String(preview.index) },
+            h('div', { className: 'tc-preview-head' },
+              h('span', null, preview.name),
+              h('button', { type: 'button', className: 'tc-dismiss tc-preview-close', onClick: closePreview }, t('previewClose')),
+            ),
+            preview.state === 'loading' ? h('div', { className: 'tc-desc' }, t('previewLoading'))
+            : preview.state === 'error' ? h('div', { className: 'tc-error', role: 'alert' }, t('previewFailed', { code: preview.code }))
+            : preview.kind === 'image' ? h('div', { className: 'tc-preview-body' }, h('img', { src: preview.url, alt: preview.name }))
+            : preview.kind === 'pdf' ? h('div', { className: 'tc-preview-body' }, h('iframe', { src: preview.url, title: preview.name }))
+            : preview.kind === 'text' ? h('div', { className: 'tc-preview-body' }, h('pre', null, preview.text + (preview.truncated ? '\n' + t('textTruncated') : '')))
+            : h('div', { className: 'tc-preview-body' },
+                h('div', { className: 'tc-desc' }, t('previewUnsupported')),
+                h('a', { className: 'tc-preview-link', href: preview.url, download: preview.name }, t('download')),
+              ),
+          )
+        : null;
       return ReactDOM.createPortal(h('div', { className: 'tc-layer', 'data-topic-card-layer': '' },
         h('div', {
           className: 'tc-dialog',
@@ -291,6 +392,25 @@ window.__ModuleLoader__.load({
             h('div', { className: 'tc-label' }, t('background')),
             h('div', { className: 'tc-background' }, active.background),
           ),
+          attachments.length > 0 ? h('div', { className: 'tc-section' },
+            h('div', { className: 'tc-label' }, t('attachments') + ' · ' + attachments.length),
+            h('div', { className: 'tc-attachments' },
+              attachments.map((item) => h('button', {
+                key: String(item.index),
+                type: 'button',
+                className: 'tc-attachment' + (preview && preview.index === item.index ? ' is-active' : ''),
+                title: item.note || item.path || item.name,
+                'aria-pressed': preview && preview.index === item.index ? 'true' : 'false',
+                'aria-label': item.name + ' — ' + t('attachmentOpenHint'),
+                onClick: () => { openAttachment(item); },
+              },
+                h('span', { className: 'tc-attachment-name' }, item.name),
+                h('span', { className: 'tc-attachment-meta' }, formatBytes(item.size)),
+                item.note ? h('span', { className: 'tc-attachment-note' }, item.note) : null,
+              )),
+            ),
+            previewBox,
+          ) : null,
           h('div', { className: 'tc-section' },
             h('div', { className: 'tc-label' }, t('options')),
             h('div', { className: 'tc-options', role: 'radiogroup', 'aria-label': t('options') },

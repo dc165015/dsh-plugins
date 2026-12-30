@@ -1,6 +1,9 @@
 // Self-test for dsh-topic-card Host behavior without DSH or a browser.
 import assert from 'node:assert/strict';
-import { apply, normalizeOptions } from './index.js';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { apply, normalizeAttachments, normalizeOptions } from './index.js';
 
 let checks = 0;
 function ok(value, message) { assert.ok(value, message); checks += 1; }
@@ -158,6 +161,66 @@ async function main() {
   // input validation
   await assert.rejects(Promise.resolve().then(() => actx.toolDefs[0].execute({ proposer: '', matter: 'm', background: 'b', options: [{ label: 'A' }] }, {})), /non-empty proposer/); checks += 1;
   await assert.rejects(Promise.resolve().then(() => actx.toolDefs[0].execute({ proposer: 'p', matter: 'm', background: 'b', options: [] }, {})), /at least one option/); checks += 1;
+  // attachments: validation, pending metadata, serving, settle retention
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'topic-card-selftest-'));
+  try {
+    const noteFile = path.join(tmp, '说明.md');
+    const pngFile = path.join(tmp, '图.png');
+    const otherFile = path.join(tmp, 'data.bin');
+    writeFileSync(noteFile, '# 说明\n第一行\n');
+    writeFileSync(pngFile, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]));
+    writeFileSync(otherFile, Buffer.from([0x00, 0x01, 0x02]));
+    eq(normalizeAttachments(undefined).length, 0, 'no attachments by default');
+    const normalizedAttachments = normalizeAttachments([{ path: noteFile, note: ' 先看这段 ' }, pngFile, { path: noteFile }]);
+    eq(normalizedAttachments.length, 2, 'duplicate attachment path dropped');
+    eq(normalizedAttachments[0].name, '说明.md', 'attachment name defaults to basename');
+    eq(normalizedAttachments[0].note, '先看这段', 'attachment note trimmed');
+    eq(normalizedAttachments[0].kind, 'text', 'markdown attachment kind');
+    eq(normalizedAttachments[0].mime, 'text/markdown; charset=utf-8', 'markdown attachment mime');
+    eq(normalizedAttachments[1].kind, 'image', 'png attachment kind');
+    eq(normalizedAttachments[1].mime, 'image/png', 'png attachment mime');
+    assert.throws(() => normalizeAttachments([path.join(tmp, 'missing.txt')]), /attachment not found/); checks += 1;
+    assert.throws(() => normalizeAttachments([{ path: tmp }]), /not a regular file/); checks += 1;
+    assert.throws(() => normalizeAttachments(Array.from({ length: 13 }, (_, i) => ({ path: path.join(tmp, 'x' + i) }))), /at most 12 attachments/); checks += 1;
+
+    const attctx = contextWithTool();
+    apply(attctx, {});
+    const ahandle = attctx.toolDefs[0].execute({
+      proposer: 'sec', matter: '带附件的卡', background: '背景',
+      options: [{ label: '同意' }, { label: '拒绝' }],
+      attachments: [{ path: noteFile, note: '先看这段' }, { path: pngFile, name: '截图.png' }, { path: otherFile }],
+    }, {});
+    const acard = (await (await attctx.routes.get('/api/topic-card/pending').fetch(new Request('http://local/x'))).json()).cards[0];
+    eq(acard.attachments.map((a) => [a.index, a.name, a.kind]), [[0, '说明.md', 'text'], [1, '截图.png', 'image'], [2, 'data.bin', 'other']], 'pending card lists attachments');
+    ok(acard.attachments[1].size === 6, 'attachment size recorded');
+    eq(acard.attachments[0].note, '先看这段', 'attachment note in pending card');
+    eq(acard.attachments[0].path, noteFile, 'attachment path exposed');
+    const attachRoute = attctx.routes.get('/api/topic-card/attachment');
+    ok(!!attachRoute, 'attachment route registered');
+    const textRes = await attachRoute.fetch(new Request('http://local/api/topic-card/attachment?card=' + encodeURIComponent(acard.id) + '&index=0'));
+    eq(textRes.status, 200, 'text attachment served');
+    eq(textRes.headers.get('content-type'), 'text/markdown; charset=utf-8', 'text attachment content-type');
+    eq(await textRes.text(), '# 说明\n第一行\n', 'text attachment body');
+    ok(String(textRes.headers.get('content-disposition')).includes("inline; filename*=UTF-8''"), 'attachment served inline with filename');
+    eq(textRes.headers.get('cache-control'), 'no-store', 'attachment not cached');
+    const pngRes = await attachRoute.fetch(new Request('http://local/api/topic-card/attachment?card=' + encodeURIComponent(acard.id) + '&index=1'));
+    eq(pngRes.headers.get('content-type'), 'image/png', 'image attachment content-type');
+    eq((await pngRes.arrayBuffer()).byteLength, 6, 'image attachment bytes');
+    const binRes = await attachRoute.fetch(new Request('http://local/api/topic-card/attachment?card=' + encodeURIComponent(acard.id) + '&index=2'));
+    eq(binRes.headers.get('content-type'), 'application/octet-stream', 'other attachment content-type');
+    eq((await attachRoute.fetch(new Request('http://local/api/topic-card/attachment?card=' + encodeURIComponent(acard.id) + '&index=9'))).status, 404, 'invalid attachment index rejected');
+    eq((await attachRoute.fetch(new Request('http://local/api/topic-card/attachment?card=nope&index=0'))).status, 404, 'unknown card rejected');
+    eq((await attachRoute.fetch(new Request('http://local/api/topic-card/attachment?card=' + encodeURIComponent(acard.id) + '&index=-1'))).status, 404, 'negative index rejected');
+    const attRespondRes = await attctx.routes.get('/api/topic-card/respond').fetch(new Request('http://local/api/topic-card/respond', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: acard.id, selected: '同意' }) }));
+    eq(attRespondRes.status, 200, 'attachment card answer accepted');
+    const ares = await ahandle;
+    eq(ares.status, 'answered', 'attachment card answered');
+    const keptRes = await attachRoute.fetch(new Request('http://local/api/topic-card/attachment?card=' + encodeURIComponent(acard.id) + '&index=0'));
+    eq(keptRes.status, 200, 'settled card attachment still readable briefly');
+    ok(attctx.toolDefs[0].parameters.properties.attachments && attctx.toolDefs[0].parameters.properties.attachments.type === 'array', 'tool schema exposes attachments');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
   console.log('PASS topic_card_selftest: ' + checks + ' checks');
 }
 main().catch((error) => { console.error(error); process.exit(1); });
