@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 — 2026-12-31
+
+修复「装上后侧栏看不到入口」。
+
+- 客户端 `inject` 收敛为 `['slots','locale']`：原先把 `sessions`、`uiWorkspace` 当硬依赖，这两个服务不在本插件声明的 client inject 包里，服务未就绪时整个客户端插件不会被激活，槽位注册因此从未执行，界面上没有任何报错。`ctx.sessions` / `ctx.uiWorkspace` 改为点击定位时的惰性读取（缺失时给出明确提示）。
+- 新增自诊断：客户端在 `apply` 起止、`apply` 抛错、入口渲染抛错四个节点 POST 到 `/api/human-history/diag`，host 追加写入 `~/.dsh/human-history-diag.log`（256 KB 自动清空）。侧栏槽位吞掉渲染异常，这条日志是唯一能看到真实原因的通道。
+- 入口渲染包一层 try/catch：即使渲染失败也保留一个可点的占位按钮，不再整条消失。
+- `dsh.client.immediately: true`，与其他 sidebar 插件一致地立即装载。
+
 ## 0.1.0 — 2026-12-31
 
 首个版本。

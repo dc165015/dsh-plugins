@@ -766,7 +766,7 @@ window.__ModuleLoader__.load({
 
     /** Build the sidebar entry component bound to this plugin's client context. */
     function createSidebarEntry(ctx) {
-      return function SidebarEntry(props) {
+      function renderEntry(props) {
         const [open, setOpen] = React.useState(false)
         const wide = !props || props.wide !== false
         const t = React.useMemo(() => makeTranslator(ctx), [])
@@ -791,19 +791,49 @@ window.__ModuleLoader__.load({
           : null,
         )
       }
+
+      /** A render failure inside the sidebar slot is swallowed upstream, so report it explicitly. */
+      return function SidebarEntry(props) {
+        try {
+          return renderEntry(props)
+        } catch (error) {
+          report('entry-throw', (error && error.stack) || error)
+          return h('button', {
+            type: 'button',
+            className: 'hh-entry',
+            title: '人话历史（渲染失败，详见 ~/.dsh/human-history-diag.log）',
+          }, h('span', { className: 'hh-entry-icon' }, '📄'))
+        }
+      }
+    }
+
+    /** Report one client-side phase to the host so a failed mount can be read from disk. */
+    function report(phase, detail) {
+      try {
+        const body = JSON.stringify({ phase, detail: detail === undefined ? null : String(detail).slice(0, 600) })
+        Promise.resolve(fetch('/api/human-history/diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body }))
+          .catch(() => {})
+      } catch {}
     }
 
     return {
-      inject: ['slots', 'locale', 'sessions', 'uiWorkspace'],
+      inject: ['slots', 'locale'],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale')
-        ctx.effect(() => installStyles(), 'human-history: styles')
-        ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
-          name: 'sidebar.footer.action',
-          id: 'human-history-entry',
-          order: 20,
-          locale: NS,
-        }, createSidebarEntry(ctx)))
+        report('apply-start')
+        try {
+          ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale')
+          ctx.effect(() => installStyles(), 'human-history: styles')
+          ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+            name: 'sidebar.footer.action',
+            id: 'human-history-entry',
+            order: 20,
+            locale: NS,
+          }, createSidebarEntry(ctx)))
+          report('apply-done')
+        } catch (error) {
+          report('apply-throw', (error && error.stack) || error)
+          throw error
+        }
       },
     }
   },

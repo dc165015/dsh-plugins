@@ -14,6 +14,13 @@
 export const name = 'human-history'
 export const inject = ['connection']
 
+import { appendFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+const DIAG_PATH = join(homedir(), '.dsh', 'human-history-diag.log')
+const DIAG_MAX_BYTES = 256 * 1024
+
 const DEFAULT_PAGE = 100
 const MAX_PAGE = 300
 const MAX_TEXT = 4000
@@ -585,8 +592,21 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  /** Client-side breadcrumbs: append one line per reported phase to ~/.dsh/human-history-diag.log. */
+  async function diagHandler(request) {
+    let text = ''
+    try { text = await request.text() } catch { text = '' }
+    try {
+      mkdirSync(dirname(DIAG_PATH), { recursive: true })
+      try { if (statSync(DIAG_PATH).size > DIAG_MAX_BYTES) writeFileSync(DIAG_PATH, '') } catch {}
+      appendFileSync(DIAG_PATH, `${new Date().toISOString()} ${String(text).slice(0, 2000)}\n`, 'utf8')
+    } catch {}
+    return json({ ok: true })
+  }
+
   ctx.effect(() => {
     const disposers = [
+      ctx.connection.fetch.register({ path: '/api/human-history/diag', methods: ['POST'], requestBody: 'buffered', fetch: diagHandler }),
       ctx.connection.fetch.register({ path: '/api/human-history/groups', methods: ['GET'], requestBody: 'buffered', fetch: guarded(groupsHandler) }),
       ctx.connection.fetch.register({ path: '/api/human-history/messages', methods: ['GET'], requestBody: 'buffered', fetch: guarded(messagesHandler) }),
       ctx.connection.fetch.register({ path: '/api/human-history/search', methods: ['GET'], requestBody: 'buffered', fetch: guarded(searchHandler) }),

@@ -32,8 +32,13 @@
 | `GET /api/human-history/search?q&scope&session&limit` | 人类发言全文检索（`scope=all` 跨会话聚合，`scope=session` 单会话） |
 | `GET /api/human-history/locate?session&seq` | `seq` 解析为消息 id 与聊天行 key（附 60 字预览用于兜底匹配） |
 | `GET /api/human-history/health` | 服务可用性、索引能力、缓存统计 |
+| `POST /api/human-history/diag` | 客户端阶段埋点（写入 `~/.dsh/human-history-diag.log`），排查侧栏入口不显示 |
 
-所有路由均为 `GET`，返回 `{ ok: true, ... }` 或 `{ ok: false, error: '<code>' }`；错误码含 `session-required`、`read-session-failed`、`session-query-unavailable`、`search-unavailable`、`query-required`、`internal-error`。
+除 `diag` 外所有路由均为 `GET`，返回 `{ ok: true, ... }` 或 `{ ok: false, error: '<code>' }`；错误码含 `session-required`、`read-session-failed`、`session-query-unavailable`、`search-unavailable`、`query-required`、`internal-error`。
+
+### 排障：侧栏看不到入口
+
+看 `~/.dsh/human-history-diag.log`。客户端在 `apply` 起止、`apply` 抛错、入口渲染抛错四个节点各写一行（`apply-start` / `apply-done` / `apply-throw` / `entry-throw`）；侧栏槽位会吞掉渲染异常，这条日志是唯一能看到真实原因的通道。日志超过 256 KB 自动清空。
 
 ## 已知限制
 
