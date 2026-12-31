@@ -111,15 +111,14 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-/* Match the sidebar's own rows (font size, padding, hover) so the entry does not read
-   as a stray button next to 人批历史. */
-.hh-entry{display:flex;align-items:center;gap:6px;width:100%;min-width:0;box-sizing:border-box;padding:6px 8px;border:1px solid transparent;border-radius:var(--dsw-radius-md,8px);background:transparent;color:var(--dsw-alias-label-secondary,inherit);font-family:inherit;font-size:13px;line-height:1.2;cursor:pointer;text-align:left}
+/* Same metrics as the sidebar's own rows (see topic-card's .tc-hist-entry): flat at
+   rest, full-length, hover tint only. Anything else reads as a stray chip. */
+.hh-entry{display:flex;align-items:center;gap:6px;width:100%;min-width:0;box-sizing:border-box;padding:6px 8px;border:1px solid transparent;border-radius:var(--dsw-radius-md,8px);background:transparent;color:var(--dsw-alias-label-secondary,inherit);font-family:inherit;font-size:13px;line-height:1.2;text-align:left;cursor:pointer}
 .hh-entry:hover{color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.14))}
 .hh-entry:focus-visible{outline:2px solid rgba(76,141,255,.75);outline-offset:1px}
-.hh-entry-icon{flex:0 0 auto;width:16px;height:16px;display:flex;align-items:center;justify-content:center;opacity:.85;font-size:13px;line-height:1}
+.hh-entry-icon{flex:0 0 auto;font-size:14px;line-height:1}
 .hh-entry-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hh-entry.hh-narrow{justify-content:center;padding:6px}
-.hh-floating{position:fixed;left:16px;bottom:88px;z-index:900;width:auto;padding:6px 10px;border-radius:999px;background:var(--dsw-alias-bg-layer-2,rgba(28,31,38,.92));border:1px solid var(--dsw-alias-line,rgba(255,255,255,.12));box-shadow:0 6px 18px rgba(0,0,0,.3);pointer-events:auto;font-size:12px}
 .hh-backdrop{position:fixed;inset:0;z-index:2147482600;background:rgba(6,8,12,.52);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:24px}
 .hh-panel{display:flex;flex-direction:column;width:min(1060px,94vw);height:min(88vh,880px);border-radius:16px;overflow:hidden;background:#1c1f26;color:#e7eaf0;box-shadow:0 26px 70px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.08);font-size:13px}
 .hh-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto;flex-wrap:wrap}
@@ -813,71 +812,6 @@ window.__ModuleLoader__.load({
     }
 
     /** Report one client-side phase to the host so a failed mount can be read from disk. */
-    // Fallback entry point state: the floating button only shows when the sidebar row
-    // never made it into the DOM.
-    let floatingOn = false
-    const floatingSubs = new Set()
-    function setFloating(value) {
-      floatingOn = value === true
-      for (const fn of floatingSubs) {
-        try { fn(floatingOn) } catch {}
-      }
-    }
-
-    function createFloatingEntry(ctx) {
-      return function FloatingEntry() {
-        const [on, setOn] = React.useState(floatingOn)
-        const [open, setOpen] = React.useState(false)
-        React.useEffect(() => {
-          floatingSubs.add(setOn)
-          setOn(floatingOn)
-          return () => { floatingSubs.delete(setOn) }
-        }, [])
-        const t = React.useMemo(() => makeTranslator(ctx), [])
-        const locator = React.useMemo(() => createLocator(ctx, t), [t])
-        if (!on) return null
-        return h(React.Fragment, null,
-          h('button', {
-            type: 'button',
-            className: 'hh-entry hh-floating',
-            style: { position: 'fixed', left: '16px', bottom: '88px', zIndex: 900, pointerEvents: 'auto' },
-            title: t('menuHint'),
-            'aria-label': t('menuTitle'),
-            onClick: () => setOpen(true),
-          },
-            h('span', { className: 'hh-entry-icon' }, '\u{1F4AC}'),
-            h('span', { className: 'hh-entry-label' }, t('menuTitle')),
-          ),
-          open && typeof document !== 'undefined'
-            ? ReactDOM.createPortal(
-                h(HistoryDialog, { t, onClose: () => setOpen(false), locateAndReveal: locator }),
-                document.body,
-              )
-            : null,
-        )
-      }
-    }
-
-    function report(phase, detail) {
-      const entry = {
-        phase,
-        detail: detail === undefined ? null : String(detail).slice(0, 600),
-        at: new Date().toISOString(),
-      }
-      // Keep an in-renderer copy: when the host route is missing the HTTP post is
-      // silently dropped, which is exactly the case this diagnostic exists for.
-      try { (window.__hhDiag = window.__hhDiag || []).push(entry) } catch {}
-      try {
-        Promise.resolve(fetch('/api/human-history/diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(entry) }))
-          .then((res) => {
-            if (res && res.ok === false) {
-              try { (window.__hhDiagFailed = window.__hhDiagFailed || []).push(phase + ':' + res.status) } catch {}
-            }
-          })
-          .catch(() => { try { (window.__hhDiagFailed = window.__hhDiagFailed || []).push(phase + ':network') } catch {} })
-      } catch {}
-    }
-
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -911,23 +845,12 @@ window.__ModuleLoader__.load({
               registerSidebar()
             }
           }, 3000)
-          // Fallback entry point: a floating button that only appears when the sidebar
-          // row is not in the DOM, so the feature stays reachable either way.
-          ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-            name: 'shell.overlay',
-            id: 'human-history-floating',
-            order: 79,
-            locale: NS,
-          }, createFloatingEntry(ctx)))
           report('apply-done')
           if (typeof setTimeout === 'function' && typeof document !== 'undefined') {
             const check = (ms) => setTimeout(() => {
               try {
-                // Exclude the floating fallback itself, otherwise it hides the sidebar
-                // result from the check that is supposed to detect it.
-                const found = document.querySelector('.hh-entry:not(.hh-floating)')
+                const found = document.querySelector('.hh-entry')
                 report(found ? 'entry-present' : 'entry-missing', 'after=' + ms + 'ms')
-                setFloating(!found)
               } catch (error) {
                 report('entry-check-failed', (error && error.message) || error)
               }

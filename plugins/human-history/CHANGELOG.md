@@ -1,3 +1,10 @@
+## 0.1.7 — 2027-01-01
+
+- **侧栏项改成和「人批历史」同一条长条**：直接照抄 topic-card 的 `.tc-hist-entry` 度量（`padding 6px 8px`、`gap 6px`、`border 1px solid transparent`、`border-radius var(--dsw-radius-md,8px)`、`font-size 13px`、`color var(--dsw-alias-label-secondary)`、hover 才 `var(--dsw-alias-bg-layer-2)`），去掉此前的 `opacity:.86`、固定 `18px` 图标盒与任何自带底色 —— 之前那版看起来像“圆形边角的短方块”。
+- 图标改 `font-size:14px` 无固定宽度（与 tc 的 🗂 同一度量），所以左侧起点与「人批历史」对齐；💬 作为人话历史的图形。
+- **删掉浮动胶囊入口**（`shell.overlay` 那段与 `hh-floating` 样式一并移除）：它只在侧栏行挂载前自检失败时出现，正是那块“圆形短方块”的来源；入口可靠性改由 inject 注册 + 3 秒兜底重试保证。
+- 自检选择器简化回 `.hh-entry`，自检点保留 2s/6s/12s/30s 仅用于留痕。
+
 ## 0.1.6 — 2027-01-01
 
 - **外观对齐侧栏自身行**：`padding 7px/10px → 6px 8px`、`gap 8px → 6px`、去 `opacity:.86`，颜色改用主题令牌 `var(--dsw-alias-label-secondary)`／hover `var(--dsw-alias-label-primary)` + `var(--dsw-alias-bg-layer-2)`，圆角 `var(--dsw-radius-md,8px)`，图标 18px → 16px 并换成 💬（与人批历史的 📄 同一视觉语言）；窄侧栏（图标模式）走 `.hh-narrow` 居中。之前那一版因为自带圆角/内边距/半透明，看起来像多出来的一个按钮。
