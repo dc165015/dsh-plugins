@@ -44,6 +44,23 @@ window.__ModuleLoader__.load({
         dismiss: '关闭（不作答）',
         dismissHint: '关闭表示不作答；出题者会收到「已关闭」的提示',
         expiredNotice: '这张卡已超时或已被处理',
+        histEntry: '人批历史',
+        histTitle: '人批历史 · 选题卡记录',
+        histPending: '待批',
+        histSettled: '已批',
+        histEmptyPending: '当前没有待批的选题卡',
+        histEmptySettled: '还没有已处理的选题卡',
+        histLoadFailed: '读取历史失败，请重试',
+        histPendingHint: '点击待批项会立即弹出这张选题卡',
+        histAnswered: '已批',
+        histDismissed: '已关闭',
+        histTimeout: '已超时',
+        histAborted: '已中止',
+        histSelected: '选择',
+        histRemaining: '剩余',
+        histRefresh: '刷新',
+        histClose: '关闭',
+        histBackgroundEmpty: '（无来龙去脉摘要）',
       },
       en: {
         title: 'Approval card · awaiting sign-off',
@@ -75,6 +92,23 @@ window.__ModuleLoader__.load({
         dismiss: 'Close (no answer)',
         dismissHint: 'Closing means no answer; the requester will be told the card was closed',
         expiredNotice: 'This card has expired or was already handled',
+        histEntry: 'Approvals',
+        histTitle: 'Approvals · approval card history',
+        histPending: 'Pending',
+        histSettled: 'Settled',
+        histEmptyPending: 'No pending approval cards',
+        histEmptySettled: 'No settled approval cards yet',
+        histLoadFailed: 'Failed to read history; please retry',
+        histPendingHint: 'Clicking a pending item pops that card immediately',
+        histAnswered: 'Approved',
+        histDismissed: 'Closed',
+        histTimeout: 'Timed out',
+        histAborted: 'Aborted',
+        histSelected: 'Choice',
+        histRemaining: 'Time left',
+        histRefresh: 'Refresh',
+        histClose: 'Close',
+        histBackgroundEmpty: '(no context summary)',
       },
     };
 
@@ -126,6 +160,28 @@ window.__ModuleLoader__.load({
       '.tc-dismiss:hover:not(:disabled){color:var(--dsw-alias-label-primary);}',
       '.tc-dismiss:disabled{opacity:.5;cursor:default;}',
       '.tc-submit:focus-visible,.tc-dismiss:focus-visible,.tc-attachment:focus-visible,.tc-option:focus-within{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px;}',
+      '.tc-hist-entry{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid transparent;border-radius:var(--dsw-radius-md,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:13px;text-align:left;cursor:pointer;}',
+      '.tc-hist-entry:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);}',
+      '.tc-hist-entry.is-narrow{justify-content:center;padding:6px;}',
+      '.tc-hist-icon{flex:0 0 auto;font-size:14px;line-height:1;}',
+      '.tc-hist-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.tc-hist-count{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-bg-layer-2);font-size:11px;font-weight:700;line-height:18px;font-variant-numeric:tabular-nums;}',
+      '.tc-hist-item{padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-base);}',
+      '.tc-hist-item.is-grid{display:grid;gap:5px;width:100%;box-sizing:border-box;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;text-align:left;}',
+      '.tc-hist-item.is-clickable{cursor:pointer;}',
+      '.tc-hist-item.is-clickable:hover{border-color:var(--dsw-alias-state-business-primary);}',
+      '.tc-hist-item-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;}',
+      '.tc-hist-matter{font-weight:600;overflow-wrap:anywhere;}',
+      '.tc-hist-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}',
+      '.tc-hist-bg{font-size:12px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}',
+      '.tc-hist-verdict{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:600;line-height:18px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);}',
+      '.tc-hist-verdict[data-status="pending"]{background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-state-business-primary);}',
+      '.tc-hist-verdict[data-status="dismissed"],.tc-hist-verdict[data-status="timeout"],.tc-hist-verdict[data-status="aborted"]{color:var(--dsw-alias-label-tertiary);}',
+      '.tc-hist-list{display:flex;flex-direction:column;gap:8px;}',
+      '.tc-hist-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
+      '.tc-hist-scroll{min-height:120px;max-height:min(58vh,560px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px;}',
+      '.tc-hist-empty{padding:10px 0;font-size:12px;color:var(--dsw-alias-label-tertiary);}',
+      '.tc-hist-time{color:var(--dsw-alias-state-error-primary);}',
     ].join('\n');
 
     function installStyles() {
@@ -189,6 +245,207 @@ window.__ModuleLoader__.load({
       return mm + ':' + ss;
     }
 
+    // Module-level focus bus: the sidebar history list asks the overlay to show a
+    // specific pending card instead of whichever card happens to be first.
+    const focusState = { id: '' };
+    const focusListeners = new Set();
+    function requestFocus(id) {
+      focusState.id = typeof id === 'string' ? id : '';
+      for (const listener of Array.from(focusListeners)) {
+        try { listener(focusState.id); } catch {}
+      }
+    }
+
+    const HISTORY_TIMEOUT_MS = 12000;
+    const HISTORY_LIST_LIMIT = 200;
+
+    function stamp(ms) {
+      const n = Number(ms);
+      if (!Number.isFinite(n) || n <= 0) return '';
+      try {
+        return new Date(n).toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      } catch { return ''; }
+    }
+
+    function verdictText(t, status) {
+      if (status === 'pending') return t('histPending');
+      if (status === 'answered') return t('histAnswered');
+      if (status === 'dismissed') return t('histDismissed');
+      if (status === 'timeout') return t('histTimeout');
+      return t('histAborted');
+    }
+
+    function HistoryRow(props) {
+      const t = props.t;
+      const entry = props.entry;
+      const now = props.now;
+      const onPick = props.onPick;
+      const pending = entry.status === 'pending';
+      const remaining = pending && typeof entry.remainingMs === 'number'
+        ? Math.max(0, Math.round((entry.deadlineAt - now) / 1000))
+        : 0;
+      const summary = String(entry.background || '').replace(/\s+/g, ' ').trim();
+      const children = [
+        h('div', { className: 'tc-hist-item-head', key: 'head' },
+          h('span', { className: 'tc-hist-verdict', 'data-status': entry.status }, verdictText(t, entry.status)),
+          h('span', { className: 'tc-hist-matter' }, entry.matter || ''),
+        ),
+        h('div', { className: 'tc-hist-meta', key: 'meta' },
+          entry.proposer ? h('span', null, entry.proposer) : null,
+          h('span', null, stamp(entry.createdAt)),
+          pending && remaining > 0 ? h('span', { className: 'tc-hist-time' }, t('histRemaining') + ' ' + clock(remaining)) : null,
+          entry.settledAt ? h('span', null, stamp(entry.settledAt)) : null,
+          entry.selected ? h('span', null, t('histSelected') + '：' + entry.selected) : null,
+        ),
+        h('div', { className: 'tc-hist-bg', key: 'bg' }, summary || t('histBackgroundEmpty')),
+      ];
+      if (pending && typeof onPick === 'function') {
+        return h('button', {
+          type: 'button',
+          className: 'tc-hist-item is-grid is-clickable',
+          title: t('histPendingHint'),
+          onClick: () => onPick(entry.id),
+        }, children);
+      }
+      return h('div', { className: 'tc-hist-item is-grid' }, children);
+    }
+
+    function HistoryDialog(props) {
+      const t = props.t;
+      const onClose = props.onClose;
+      const [entries, setEntries] = React.useState([]);
+      const [counts, setCounts] = React.useState(null);
+      const [failed, setFailed] = React.useState(false);
+      const [now, setNow] = React.useState(() => Date.now());
+      const alive = React.useRef(true);
+      const dialogRef = React.useRef(null);
+
+      const load = React.useCallback(async () => {
+        try {
+          const res = await fetch('/api/topic-card/history?limit=' + HISTORY_LIST_LIMIT, {
+            cache: 'no-store', signal: AbortSignal.timeout(HISTORY_TIMEOUT_MS),
+          });
+          const data = await res.json().catch(() => null);
+          if (!alive.current) return;
+          if (!res.ok || !data || !data.ok) { setFailed(true); return; }
+          setEntries(Array.isArray(data.entries) ? data.entries : []);
+          setCounts(data.counts || null);
+          setFailed(false);
+        } catch {
+          if (alive.current) setFailed(true);
+        }
+      }, []);
+
+      React.useEffect(() => () => { alive.current = false; }, []);
+      React.useEffect(() => {
+        let disposed = false;
+        let timer = null;
+        const run = () => { timer = null; if (!disposed) void load().then(() => { if (!disposed) timer = setTimeout(run, 3000); }, () => { if (!disposed) timer = setTimeout(run, 3000); }); };
+        timer = setTimeout(run, 0);
+        return () => { disposed = true; if (timer !== null) clearTimeout(timer); };
+      }, [load]);
+      React.useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), 500);
+        return () => clearInterval(id);
+      }, []);
+      React.useEffect(() => {
+        if (dialogRef.current && typeof dialogRef.current.focus === 'function') dialogRef.current.focus();
+        const onKey = (event) => { if (event.key === 'Escape') { event.preventDefault(); onClose(); } };
+        document.addEventListener('keydown', onKey, true);
+        return () => document.removeEventListener('keydown', onKey, true);
+      }, [onClose]);
+
+      const pendingList = entries.filter((entry) => entry.status === 'pending');
+      const settledList = entries.filter((entry) => entry.status !== 'pending');
+      const pendingCount = counts && typeof counts.pending === 'number' ? counts.pending : pendingList.length;
+      const settledCount = counts ? Math.max(0, (counts.total || 0) - pendingCount) : settledList.length;
+
+      const pick = (id) => {
+        requestFocus(id);
+        onClose();
+      };
+
+      return ReactDOM.createPortal(
+        h('div', {
+          className: 'tc-layer',
+          onMouseDown: (event) => { if (event.target === event.currentTarget) onClose(); },
+        },
+          h('div', { className: 'tc-dialog', ref: dialogRef, tabIndex: -1 },
+            h('div', { className: 'tc-head' },
+              h('span', { className: 'tc-kicker' }, t('histTitle')),
+              h('span', { className: 'tc-timer' }, t('histPending') + ' ' + pendingCount + ' / ' + settledCount),
+            ),
+            failed ? h('div', { className: 'tc-error' }, t('histLoadFailed')) : null,
+            h('div', { className: 'tc-section' },
+              h('div', { className: 'tc-label' }, t('histPending') + '（' + pendingCount + '）'),
+              pendingList.length === 0
+                ? h('div', { className: 'tc-hist-empty' }, t('histEmptyPending'))
+                : h('div', { className: 'tc-hist-scroll' },
+                    h('div', { className: 'tc-hist-list' },
+                      pendingList.map((entry) => h(HistoryRow, { key: entry.id, t, entry, now, onPick: pick })))),
+            ),
+            h('div', { className: 'tc-section' },
+              h('div', { className: 'tc-label' }, t('histSettled') + '（' + settledCount + '）'),
+              settledList.length === 0
+                ? h('div', { className: 'tc-hist-empty' }, t('histEmptySettled'))
+                : h('div', { className: 'tc-hist-scroll' },
+                    h('div', { className: 'tc-hist-list' },
+                      settledList.map((entry) => h(HistoryRow, { key: entry.id, t, entry, now, onPick: null })))),
+            ),
+            h('div', { className: 'tc-actions' },
+              h('span', { className: 'tc-hint' }, t('histPendingHint')),
+              h('button', { type: 'button', className: 'tc-dismiss', onClick: () => void load() }, t('histRefresh')),
+              h('button', { type: 'button', className: 'tc-submit', onClick: onClose }, t('histClose')),
+            ),
+          ),
+        ),
+        document.body,
+      );
+    }
+
+    function HistoryEntry(props) {
+      const t = props.t;
+      const narrow = props.wide === false;
+      const [pending, setPending] = React.useState(0);
+      const [open, setOpen] = React.useState(false);
+
+      React.useEffect(() => {
+        let disposed = false;
+        let timer = null;
+        const run = () => {
+          timer = null;
+          if (disposed) return;
+          const again = () => { if (!disposed) timer = setTimeout(run, 5000); };
+          Promise.resolve()
+            .then(async () => {
+              try {
+                const res = await fetch('/api/topic-card/history?limit=1', { cache: 'no-store', signal: AbortSignal.timeout(HISTORY_TIMEOUT_MS) });
+                const data = await res.json().catch(() => null);
+                if (!disposed && res.ok && data && data.ok && data.counts) setPending(Number(data.counts.pending) || 0);
+              } catch {}
+            })
+            .then(again, again);
+        };
+        timer = setTimeout(run, 0);
+        return () => { disposed = true; if (timer !== null) clearTimeout(timer); };
+      }, []);
+
+      return h(React.Fragment, null,
+        h('button', {
+          type: 'button',
+          className: 'tc-hist-entry' + (narrow ? ' is-narrow' : ''),
+          title: t('histEntry'),
+          'aria-label': t('histEntry'),
+          onClick: () => setOpen(true),
+        },
+          h('span', { className: 'tc-hist-icon' }, '🗂'),
+          narrow ? null : h('span', { className: 'tc-hist-label' }, t('histEntry')),
+          pending > 0 ? h('span', { className: 'tc-hist-count' }, String(pending)) : null,
+        ),
+        open ? h(HistoryDialog, { t, onClose: () => setOpen(false) }) : null,
+      );
+    }
+
     function TopicCardOverlay(props) {
       const t = props.t;
       const [cards, setCards] = React.useState([]);
@@ -198,10 +455,18 @@ window.__ModuleLoader__.load({
       const [error, setError] = React.useState('');
       const [busy, setBusy] = React.useState(false);
       const [now, setNow] = React.useState(() => Date.now());
+      const [focusId, setFocusId] = React.useState(focusState.id);
       const alive = React.useRef(true);
       const dialogRef = React.useRef(null);
-      const active = cards.length > 0 ? cards[0] : null;
+      const focused = focusId ? cards.find((card) => card.id === focusId) : null;
+      const active = focused || (cards.length > 0 ? cards[0] : null);
       const activeId = active ? active.id : '';
+
+      React.useEffect(() => {
+        const listener = (id) => setFocusId(id);
+        focusListeners.add(listener);
+        return () => { focusListeners.delete(listener); };
+      }, []);
 
       const refresh = React.useCallback(async () => {
         try {
@@ -473,6 +738,12 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, DICT), 'topic-card: locale');
         ctx.effect(() => installStyles(), 'topic-card: styles');
+        ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+          name: 'sidebar.footer.action',
+          id: 'topic-card-history',
+          order: 10,
+          locale: NS,
+        }, HistoryEntry));
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
           id: 'topic-card',

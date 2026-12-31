@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
@@ -6,6 +6,8 @@ import path from 'node:path'
 export const name = 'topic-card'
 export const inject = ['tools', 'connection']
 export const DEFAULT_TIMEOUT_SECONDS = 600
+export const ASK_POLICY_CONTEXT = 'topic-card:ask-policy'
+const ASK_POLICY_ORDER_FALLBACK = 900
 const MAX_OPTIONS = 12
 const LIMITS = { proposer: 120, matter: 400, background: 8000, label: 160, description: 800, custom: 1500 }
 const MAX_ATTACHMENTS = 12
@@ -29,6 +31,11 @@ const ATTACHMENT_MIME = {
 }
 
 const DIAG_PATH = path.join(os.tmpdir(), 'dsh-topic-card-diag.log')
+const HISTORY_LIMIT = 300
+function historyPath() {
+  const override = process.env.DSH_TOPIC_CARD_HISTORY
+  return typeof override === 'string' && override.trim() ? override.trim() : path.join(os.homedir(), '.dsh', 'topic-card', 'history.json')
+}
 
 function diag(event, data) {
   try {
@@ -39,6 +46,52 @@ function diag(event, data) {
 function cleanText(value, max) {
   if (typeof value !== 'string') return ''
   return value.replace(/\r\n?/gu, '\n').trim().slice(0, max)
+}
+
+/** Normalize the `askDefault` config block: questions to humans default to topic cards. */
+export function normalizeAskDefault(raw) {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  const enabled = source.enabled === undefined ? true : source.enabled === true
+  const mode = source.mode === 'only' ? 'only' : 'prefer'
+  const exceptions = source.exceptions === undefined ? true : source.exceptions === true
+  return { enabled, mode, exceptions }
+}
+
+/** Build the session-wide prompt section that makes topic cards the default ask channel. */
+export function buildAskPolicy(raw) {
+  const policy = normalizeAskDefault(raw)
+  if (policy.enabled !== true) return ''
+  const lines = [
+    '# 向人类提问：默认用选题卡',
+    '需要人类拍板、选择、签批、确认风险或做取舍时，默认调用 `topic_card`（页内选题卡），不要用内置的 `ask_user_question`。',
+    '卡片必须给全：`matter` 一句话说清要人类决定什么；`background` 给背景、依据、影响、为何非人类不可；`options` 给 1–12 个选项并恰好把一项标 `recommended: true`；`proposer` 写提出方（线名或会话名，缺省按当前会话推导）。',
+    '返回语义：`answered` 表示人类已选（含 `custom` 补充说明）；`dismissed` 表示人类主动关闭、未作答；`timeout` 表示 10 分钟内未答——超时不等于同意。',
+    '收到 `timeout` 后立即用 `group_talk_relay` 请 sec 转告人类，然后按可独立推进的部分继续工作。',
+  ]
+  if (policy.mode === 'only') {
+    lines.push('本会话已设为「只用选题卡」：任何向人类的提问都不得改用内置 `ask_user_question`；确实不需要人类作答的信息类澄清才可以写进正文。')
+  } else {
+    lines.push(
+      policy.exceptions
+        ? '例外（仅限这类）：纯信息补全、答案无需留档、且不需要人类承担决策后果的小问题，可以用内置 `ask_user_question`；一旦涉及取舍、风险、签批或后续要据此执行，就走 `topic_card`。'
+        : '本会话不设例外：即使问题很小，也要走 `topic_card`。',
+    )
+  }
+  lines.push('同样的问题不要两头都问：已经开始用选题卡，就不要再用内置提问工具重复问一次。')
+  return lines.join('\n')
+}
+
+/** Derive a proposer label when the caller omits one. */
+export function deriveProposer(exec) {
+  const candidates = []
+  try { candidates.push(exec && exec.agent && exec.agent.title) } catch {}
+  try { candidates.push(exec && exec.agent && exec.agent.session && exec.agent.session.title) } catch {}
+  try { candidates.push(exec && exec.session && exec.session.title) } catch {}
+  try { candidates.push(exec && exec.cwd) } catch {}
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim().slice(0, LIMITS.proposer)
+  }
+  return '未命名会话'
 }
 
 function attachmentExt(name) {
@@ -161,6 +214,7 @@ function json(value, status = 200) {
 export function apply(ctx, config = {}) {
   const configured = Number(config && config.timeoutSeconds)
   const timeoutSeconds = Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_TIMEOUT_SECONDS
+  const askDefault = normalizeAskDefault(config && config.askDefault)
   /** @type {Map<string, any>} */
   const pending = new Map()
   /** Recently settled cards stay readable so attachment previews keep working. */
@@ -173,11 +227,81 @@ export function apply(ctx, config = {}) {
     if (recent.size > 40) recent.delete(recent.keys().next().value)
   }
 
-  function createCard(args, signal) {
-    const proposer = cleanText(args && args.proposer, LIMITS.proposer)
+  // Append-only card history: every card ever raised, with its verdict. This is
+  // what the sidebar "人批历史" list reads; pending entries keep their deadline.
+  /** @type {any[]} */
+  const history = loadHistory()
+  let historyDirty = false
+  function loadHistory() {
+    try {
+      const file = historyPath()
+      if (!existsSync(file)) return []
+      const parsed = JSON.parse(readFileSync(file, 'utf8'))
+      if (!Array.isArray(parsed)) return []
+      const kept = parsed.filter((entry) => entry && typeof entry === 'object' && typeof entry.id === 'string').slice(-HISTORY_LIMIT)
+      // A card still marked pending in the file has no live dialog after a restart,
+      // so it can never be clicked open: settle it as aborted instead of leaving a
+      // phantom count in the sidebar badge.
+      for (const entry of kept) {
+        if (entry.status === 'pending') {
+          entry.status = 'aborted'
+          entry.settledAt = Number.isFinite(entry.settledAt) ? entry.settledAt : Date.now()
+          entry.lostAfterRestart = true
+        }
+      }
+      return kept
+    } catch (error) {
+      diag('history-load-failed', { error: String(error && error.message) })
+      return []
+    }
+  }
+  function saveHistory() {
+    if (!historyDirty) return
+    historyDirty = false
+    try {
+      const file = historyPath()
+      mkdirSync(path.dirname(file), { recursive: true })
+      const temp = file + '.tmp'
+      writeFileSync(temp, JSON.stringify(history.slice(-HISTORY_LIMIT)), 'utf8')
+      renameSync(temp, file)
+    } catch (error) {
+      diag('history-save-failed', { error: String(error && error.message) })
+    }
+  }
+  function recordOpening(card) {
+    history.push({
+      id: card.id,
+      proposer: card.proposer,
+      matter: card.matter,
+      background: card.background,
+      options: card.options,
+      attachments: card.attachments.map((item) => ({ name: item.name, kind: item.kind })),
+      createdAt: card.createdAt,
+      deadlineAt: card.deadlineAt,
+      timeoutSeconds: card.timeoutSeconds,
+      status: 'pending',
+    })
+    while (history.length > HISTORY_LIMIT) history.shift()
+    historyDirty = true
+    saveHistory()
+  }
+  function recordSettled(card, result) {
+    const entry = history.find((item) => item.id === card.id)
+    if (!entry) return
+    entry.status = result && result.status ? result.status : 'settled'
+    if (result && typeof result.selected === 'string') entry.selected = result.selected
+    if (result && typeof result.custom === 'string' && result.custom) entry.custom = result.custom
+    entry.settledAt = Date.now()
+    if (result && typeof result.waitedSeconds === 'number') entry.waitedSeconds = result.waitedSeconds
+    historyDirty = true
+    saveHistory()
+  }
+
+  function createCard(args, exec) {
+    const signal = exec && exec.signal ? exec.signal : undefined
+    const proposer = cleanText(args && args.proposer, LIMITS.proposer) || deriveProposer(exec)
     const matter = cleanText(args && args.matter, LIMITS.matter)
     const background = cleanText(args && args.background, LIMITS.background)
-    if (!proposer) throw new Error('topic_card requires a non-empty proposer')
     if (!matter) throw new Error('topic_card requires a non-empty matter')
     if (!background) throw new Error('topic_card requires a non-empty background')
     const options = normalizeOptions(args && args.options)
@@ -201,6 +325,7 @@ export function apply(ctx, config = {}) {
         card.done = true
         cleanup()
         retainCard(card)
+        recordSettled(card, result)
         resolve(result)
       }
       card.fail = (error) => {
@@ -208,12 +333,14 @@ export function apply(ctx, config = {}) {
         card.done = true
         cleanup()
         retainCard(card)
+        recordSettled(card, { status: 'aborted', waitedSeconds: Math.max(0, Math.round((Date.now() - card.createdAt) / 1000)) })
         reject(error)
       }
       card.onAbort = () => card.fail(new Error('topic_card was aborted before the user answered'))
       if (signal && signal.aborted) { card.fail(new Error('topic_card was aborted before the user answered')); return }
       if (signal && typeof signal.addEventListener === 'function') signal.addEventListener('abort', card.onAbort, { once: true })
       pending.set(id, card)
+      recordOpening(card)
       card.timer = setTimeout(() => {
         const minutes = Math.max(1, Math.round(timeoutSeconds / 60))
         card.settle({
@@ -245,12 +372,12 @@ export function apply(ctx, config = {}) {
 
   const tool = {
     name: 'topic_card',
-    description: '向人类弹出页内选题卡（签批对话框），显示在 DSH 页面顶层。需要人类签批、拍板或选择时使用。对话框显示出题者、所需批签事项、来龙去脉（可滚动）和选项，默认选中 recommended 的选项，并倒计时 10 分钟。可选用 attachments 把本地文件挂到卡上，人类可在卡内预览（图片、PDF、文本）或下载。返回 answered（含 selected 和可选 custom 补充说明）、dismissed（用户主动关闭、未作答）或 timeout；timeout 表示 10 分钟内未答，此时立即用 group_talk_relay 请 sec 转告人类，超时不等于同意。',
+    description: '向人类提问的默认通道：弹出页内选题卡（签批对话框），显示在 DSH 页面顶层。需要人类签批、拍板、选择或做取舍时默认用它，而不是内置 ask_user_question。对话框显示出题者、所需批签事项、来龙去脉（可滚动）和选项，默认选中 recommended 的选项，并倒计时 10 分钟。可选用 attachments 把本地文件挂到卡上，人类可在卡内预览（图片、PDF、文本）或下载。返回 answered（含 selected 和可选 custom 补充说明）、dismissed（用户主动关闭、未作答）或 timeout；timeout 表示 10 分钟内未答，此时立即用 group_talk_relay 请 sec 转告人类，超时不等于同意。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        proposer: { type: 'string', description: '出题者/请求签批的线或会话名，例如 eve、vis、ind、rev、sec。' },
+        proposer: { type: 'string', description: '（可选）出题者/请求签批的线或会话名，例如 eve、vis、ind、rev、sec；缺省按当前会话标题推导。' },
         matter: { type: 'string', description: '所需批签事项，一句话说清要人类决定什么。' },
         background: { type: 'string', description: '来龙去脉：背景、依据、影响，以及为何需要人类亲自决定。' },
         options: {
@@ -282,18 +409,38 @@ export function apply(ctx, config = {}) {
           },
         },
       },
-      required: ['proposer', 'matter', 'background', 'options'],
+      required: ['matter', 'background', 'options'],
     },
     output: {
       schema: { type: 'object', additionalProperties: true, properties: {} },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, exec) {
-      return createCard(args, exec && exec.signal)
+      return createCard(args, exec)
     },
   }
 
   ctx.effect(() => ctx.tools.register(tool), 'topic-card: tool')
+
+  // Session-wide default: every agent's system prompt says human questions go
+  // through the topic card. Absent service (older host) simply skips this.
+  ctx.effect(() => {
+    if (askDefault.enabled !== true) return () => {}
+    const prompt = ctx.systemPrompt
+    if (!prompt || typeof prompt.context !== 'function') return () => {}
+    const order = typeof prompt.getSectionOrder === 'function'
+      ? (prompt.getSectionOrder('TEAM_POLICY') ?? ASK_POLICY_ORDER_FALLBACK)
+      : ASK_POLICY_ORDER_FALLBACK
+    const text = buildAskPolicy(askDefault)
+    const dispose = prompt.context({
+      name: ASK_POLICY_CONTEXT,
+      order,
+      required: true,
+      interpolate: false,
+      text: ({ agent } = {}) => (agent === undefined ? '' : text),
+    })
+    return () => { if (typeof dispose === 'function') dispose() }
+  }, 'topic-card: ask-policy')
 
   let pendingSignature = ''
   async function pendingHandler() {
@@ -414,8 +561,62 @@ export function apply(ctx, config = {}) {
     })
   }
 
+  function policyHandler() {
+    const prompt = ctx.systemPrompt
+    const available = Boolean(prompt && typeof prompt.context === 'function' && askDefault.enabled === true)
+    const order = typeof (prompt && prompt.getSectionOrder) === 'function'
+      ? (prompt.getSectionOrder('TEAM_POLICY') ?? ASK_POLICY_ORDER_FALLBACK)
+      : ASK_POLICY_ORDER_FALLBACK
+    return json({ available, enabled: askDefault.enabled, mode: askDefault.mode, exceptions: askDefault.exceptions, order, text: buildAskPolicy(askDefault) })
+  }
+
+  function historyHandler(request) {
+    const query = new URL(request.url, 'http://local').searchParams
+    const limitRaw = Number(query.get('limit'))
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(300, Math.floor(limitRaw)) : 100
+    const filter = query.get('status') === 'pending' || query.get('status') === 'settled' ? query.get('status') : 'all'
+    const counts = { pending: 0, answered: 0, dismissed: 0, timeout: 0, aborted: 0, total: history.length }
+    for (const entry of history) {
+      if (entry.status === 'pending') counts.pending += 1
+      else if (entry.status === 'answered') counts.answered += 1
+      else if (entry.status === 'dismissed') counts.dismissed += 1
+      else if (entry.status === 'timeout') counts.timeout += 1
+      else counts.aborted += 1
+    }
+    const now = Date.now()
+    const entries = []
+    for (let index = history.length - 1; index >= 0 && entries.length < limit; index -= 1) {
+      const entry = history[index]
+      const pendingNow = entry.status === 'pending'
+      if (filter === 'pending' && !pendingNow) continue
+      if (filter === 'settled' && pendingNow) continue
+      entries.push({
+        id: entry.id,
+        proposer: entry.proposer,
+        matter: entry.matter,
+        background: typeof entry.background === 'string' ? entry.background.slice(0, 400) : '',
+        attachments: Array.isArray(entry.attachments) ? entry.attachments : [],
+        createdAt: entry.createdAt,
+        deadlineAt: entry.deadlineAt,
+        timeoutSeconds: entry.timeoutSeconds,
+        status: entry.status,
+        ...(entry.selected !== undefined ? { selected: entry.selected } : {}),
+        ...(entry.custom !== undefined ? { custom: entry.custom } : {}),
+        ...(entry.settledAt !== undefined ? { settledAt: entry.settledAt } : {}),
+        ...(pendingNow ? { remainingMs: Math.max(0, entry.deadlineAt - now) } : {}),
+      })
+    }
+    return json({ ok: true, serverNow: now, counts, entries })
+  }
+
   ctx.effect(() => {
     const disposers = [
+      ctx.connection.fetch.register({
+        path: '/api/topic-card/history', methods: ['GET'], requestBody: 'buffered', fetch: historyHandler,
+      }),
+      ctx.connection.fetch.register({
+        path: '/api/topic-card/policy', methods: ['GET'], requestBody: 'buffered', fetch: policyHandler,
+      }),
       ctx.connection.fetch.register({
         path: '/api/topic-card/pending', methods: ['GET'], requestBody: 'buffered', fetch: pendingHandler,
       }),

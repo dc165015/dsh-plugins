@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { apply, normalizeAttachments, normalizeOptions } from './index.js';
+import { apply, buildAskPolicy, deriveProposer, normalizeAskDefault, normalizeAttachments, normalizeOptions } from './index.js';
 
 let checks = 0;
 function ok(value, message) { assert.ok(value, message); checks += 1; }
@@ -159,7 +159,13 @@ async function main() {
   const alist = await (await actx.routes.get('/api/topic-card/pending').fetch(new Request('http://local/x'))).json();
   eq(alist.cards.length, 0, 'aborted card removed');
   // input validation
-  await assert.rejects(Promise.resolve().then(() => actx.toolDefs[0].execute({ proposer: '', matter: 'm', background: 'b', options: [{ label: 'A' }] }, {})), /non-empty proposer/); checks += 1;
+  const noProposerCard = actx.toolDefs[0].execute({ matter: '缺省出题者', background: 'b', options: [{ label: 'A' }] }, { cwd: 'D:\\股票\\股评' });
+  const noProposerPending = (await (await actx.routes.get('/api/topic-card/pending').fetch(new Request('http://local/x'))).json()).cards[0];
+  eq(noProposerPending.proposer, 'D:\\股票\\股评', 'omitted proposer derived from cwd');
+  await actx.routes.get('/api/topic-card/dismiss').fetch(new Request('http://local/api/topic-card/dismiss', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: noProposerPending.id }),
+  }));
+  eq((await noProposerCard).status, 'dismissed', 'derived-proposer card dismissed');
   await assert.rejects(Promise.resolve().then(() => actx.toolDefs[0].execute({ proposer: 'p', matter: 'm', background: 'b', options: [] }, {})), /at least one option/); checks += 1;
   // attachments: validation, pending metadata, serving, settle retention
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'topic-card-selftest-'));
@@ -220,6 +226,102 @@ async function main() {
     ok(attctx.toolDefs[0].parameters.properties.attachments && attctx.toolDefs[0].parameters.properties.attachments.type === 'array', 'tool schema exposes attachments');
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+  }
+  // askDefault: session-wide policy section, /policy route, proposer fallback
+  {
+    eq(normalizeAskDefault(undefined), { enabled: true, mode: 'prefer', exceptions: true }, 'askDefault defaults to prefer');
+    eq(normalizeAskDefault({ mode: 'nope', enabled: 'yes' }).mode, 'prefer', 'unknown mode falls back to prefer');
+    const prefer = buildAskPolicy({ mode: 'prefer' });
+    ok(prefer.includes('topic_card') && prefer.includes('ask_user_question') && prefer.includes('10 分钟'), 'prefer policy mentions tool, builtin and timeout');
+    ok(prefer.includes('group_talk_relay'), 'prefer policy tells the agent to relay on timeout');
+    ok(buildAskPolicy({ mode: 'only' }).includes('不得改用内置'), 'only policy forbids the builtin ask tool');
+    ok(buildAskPolicy({ mode: 'prefer', exceptions: false }).includes('不设例外'), 'exceptions off leaves no builtin escape hatch');
+    eq(buildAskPolicy({ enabled: false }), '', 'disabled policy is empty');
+    eq(deriveProposer({ cwd: 'D:\\股票\\股评' }), 'D:\\股票\\股评', 'proposer falls back to cwd');
+    eq(deriveProposer({ agent: { title: ' eve ' } }), 'eve', 'proposer prefers agent title');
+    eq(deriveProposer({}), '未命名会话', 'proposer last resort');
+
+    const policyCtx = contextWithTool();
+    const sections = [];
+    policyCtx.systemPrompt = {
+      getSectionOrder: (sectionName) => (sectionName === 'TEAM_POLICY' ? 120 : undefined),
+      context(def) { sections.push(def); return () => {}; },
+    };
+    apply(policyCtx, { askDefault: { mode: 'only' } });
+    eq(sections.length, 1, 'policy section registered once');
+    eq(sections[0].name, 'topic-card:ask-policy', 'policy section name');
+    eq(sections[0].order, 120, 'policy section order follows TEAM_POLICY');
+    eq(sections[0].interpolate, false, 'policy text is not interpolated');
+    ok(sections[0].text({ agent: {} }).includes('不得改用内置'), 'registered policy text reflects only mode');
+    eq(sections[0].text({}), '', 'no agent yields an empty section');
+    const policyRes = await policyCtx.routes.get('/api/topic-card/policy').fetch(new Request('http://local/api/topic-card/policy'));
+    eq(policyRes.status, 200, 'policy route answers 200');
+    const policy = await policyRes.json();
+    eq([policy.available, policy.mode], [true, 'only'], 'policy route reports availability and mode');
+    ok(policy.text.includes('topic_card'), 'policy route carries the policy text');
+    const toolDef = policyCtx.toolDefs[0];
+    ok(toolDef.description.startsWith('向人类提问的默认通道'), 'tool description leads with the default channel');
+    eq(toolDef.parameters.required, ['matter', 'background', 'options'], 'proposer is optional in the schema');
+    ok(toolDef.parameters.properties.proposer.description.includes('缺省'), 'proposer schema documents the fallback');
+
+    const offCtx = contextWithTool();
+    const offSections = [];
+    offCtx.systemPrompt = { context(def) { offSections.push(def); throw new Error('policy must stay unregistered'); }, getSectionOrder: () => 120 };
+    apply(offCtx, { askDefault: { enabled: false } });
+    eq(offSections.length, 0, 'disabled run skips registration');
+    ok(offCtx.routes.has('/api/topic-card/policy'), 'policy route exists even when disabled');
+    const offPolicy = await (await offCtx.routes.get('/api/topic-card/policy').fetch(new Request('http://local/api/topic-card/policy'))).json();
+    eq(offPolicy.available, false, 'disabled policy reports available false');
+
+    const oldCtx = contextWithTool();
+    apply(oldCtx, {});
+    ok(oldCtx.routes.get('/api/topic-card/pending') !== undefined, 'hosts without systemPrompt still register card routes');
+
+    // history store + route
+    const histDir = mkdtempSync(path.join(os.tmpdir(), 'topic-card-hist-'));
+    process.env.DSH_TOPIC_CARD_HISTORY = path.join(histDir, 'history.json');
+    const histCtx = contextWithTool();
+    apply(histCtx, {});
+    ok(histCtx.routes.has('/api/topic-card/history'), 'history route registered');
+    const histPending = histCtx.routes.get('/api/topic-card/pending');
+    const histRespond = histCtx.routes.get('/api/topic-card/respond');
+    const histPromise = histCtx.toolDefs[0].execute(
+      { proposer: 'sec', matter: '批不批 A', background: '背景 B', options: [{ label: '批' }, { label: '不批' }] },
+      { cwd: 'D:\\股票\\股评' },
+    );
+    let histCard = null;
+    for (let i = 0; i < 25 && !histCard; i += 1) {
+      const res = await histPending.fetch(new Request('http://local/api/topic-card/pending'));
+      const data = await res.json();
+      histCard = data.cards && data.cards[0] ? data.cards[0] : null;
+      if (!histCard) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    ok(!!histCard, 'history card reached the pending route');
+    const before = await (await histCtx.routes.get('/api/topic-card/history').fetch(new Request('http://local/api/topic-card/history'))).json();
+    eq([before.ok, before.counts.pending, before.counts.total], [true, 1, 1], 'history counts the pending card');
+    eq([before.entries[0].status, before.entries[0].matter], ['pending', '批不批 A'], 'pending entry carries its matter');
+    ok(Number.isFinite(before.entries[0].remainingMs), 'pending entry carries remaining time');
+    ok(!before.entries[0].background.includes('背景 B'.repeat(50)), 'history trims long background');
+    const answerRes = await histRespond.fetch(new Request('http://local/api/topic-card/respond', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: histCard.id, selected: '批' }),
+    }));
+    eq(answerRes.status, 200, 'respond answers 200 for the history card');
+    const histResult = await histPromise;
+    eq(histResult.status, 'answered', 'history card settled as answered');
+    const after = await (await histCtx.routes.get('/api/topic-card/history').fetch(new Request('http://local/api/topic-card/history?limit=5'))).json();
+    eq([after.counts.pending, after.counts.answered], [0, 1], 'history moves the card from pending to answered');
+    eq(after.entries[0].selected, '批', 'settled entry records the choice');
+    ok(Number.isFinite(after.entries[0].settledAt) && !('remainingMs' in after.entries[0]), 'settled entry drops the countdown');
+    const settledOnly = await (await histCtx.routes.get('/api/topic-card/history').fetch(new Request('http://local/api/topic-card/history?status=settled'))).json();
+    eq([settledOnly.entries.length, settledOnly.entries[0].status], [1, 'answered'], 'status filter keeps settled entries only');
+    const fileCtx = contextWithTool();
+    apply(fileCtx, {});
+    const reloaded = await (await fileCtx.routes.get('/api/topic-card/history').fetch(new Request('http://local/api/topic-card/history'))).json();
+    eq(reloaded.counts.total, 1, 'history survives a fresh apply()');
+    rmSync(histDir, { recursive: true, force: true });
+    delete process.env.DSH_TOPIC_CARD_HISTORY;
   }
   console.log('PASS topic_card_selftest: ' + checks + ' checks');
 }

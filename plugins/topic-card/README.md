@@ -44,7 +44,30 @@ DeepSeek Harness 的页内签批插件：各线需要人类签批或拍板时，
 
 ## 默认使用方式
 
-插件**不**注入系统提示、不改行为规范。需要你通告各线：需要人类签批时默认调用 `topic_card`，不要再只在会话正文里写文字卡。超时结果出来后，调用方按工具返回的 `instruction` 联系 sec 转告。
+插件可把「用 `topic_card` 作为向人类提问的默认通道」写进会话系统提示（插入位置跟随 `TEAM_POLICY`，缺失时 order 900），从而不必逐条会话口头通告。该段只在 Host 的 `ctx.systemPrompt.context` 可用且 `askDefault.enabled === true` 时注入。
+
+```yaml
+# 插件配置（Host 侧）
+askDefault:
+  enabled: true      # 关掉则不注入系统提示，也不在 /api/topic-card/policy 里宣称可用
+  mode: prefer       # prefer：默认用 topic_card，内置 ask_user_question 仅作例外；only：不得改用内置
+  exceptions: true   # only 模式下是否保留例外（false 时文本写明"不设例外"）
+```
+
+注入的文本包含：默认用 `topic_card`、选项须恰好一个 `recommended`、`timeout` 不等于同意、超时后调用方须 `group_talk_relay` 请 sec 转告人类。
+
+## 人批历史（侧栏菜单）
+
+客户端在侧栏底部槽位 `sidebar.footer.action` 注册「人批历史」入口（id `topic-card-history`、order 10，显示在人话历史之上）。按钮右侧的数字是当前**待批**张数（5 秒轮询 `GET /api/topic-card/history?limit=1` 的 `counts.pending`）。
+
+点击入口打开清单对话框：上半为「待批」、下半为「已批」，每行给出批签状态（待批 / 已批 / 已关闭 / 已超时 / 已中止）、出题者、所需批签事项、来龙去脉摘要（截 400 字）、创建与结算时间；待批行还在倒计时。**点击待批行会立刻弹出那张选题卡**（对话框关闭，由 `shell.overlay` 聚焦该卡；多张待批时不会被更早的卡挡住）。
+
+历史落盘在 `~/.dsh/topic-card/history.json`（最多 300 条，原子写：先写 `.tmp` 再 rename；可用环境变量 `DSH_TOPIC_CARD_HISTORY` 指定其它路径）。Host 启动时读回，因此 DSH 重启后历史仍在；重启时文件里仍是「待批」的卡已没有 live 对话框，会被改记为「已中止」（`lostAfterRestart: true`），避免侧栏徽标长期挂着一个点不开的计数。
+
+### 路由
+
+- `GET /api/topic-card/history?status=pending|settled|all&limit=` → `{ ok, serverNow, counts: { pending, answered, dismissed, timeout, aborted, total }, entries: [...] }`（倒序，`background` 截 400；待批项额外给 `remainingMs`、已结算项给 `selected`/`custom`/`settledAt`）。
+- `GET /api/topic-card/policy` → `{ available, enabled, mode, exceptions, order, text }`（排查「系统提示里到底写了什么」用）。
 
 ## 客户端与路由
 
@@ -63,6 +86,7 @@ DeepSeek Harness 的页内签批插件：各线需要人类签批或拍板时，
 
 ## 变更
 
+- **0.2.1**（2026-12-31）：可选的「默认提问通道」系统提示注入（`askDefault: { enabled, mode: prefer|only, exceptions }`，插入位置跟随 `TEAM_POLICY`，新增只读 `GET /api/topic-card/policy`）；`proposer` 改为可选并按会话标题推导；新增侧栏「人批历史」入口（`sidebar.footer.action`、order 10、待批数字徽标）与历史清单对话框，点击待批项直接弹出该卡；历史落盘 `~/.dsh/topic-card/history.json`（300 条上限、原子写、重启把残留「待批」改记为「已中止」）与只读 `GET /api/topic-card/history`。自测 122 项。
 - **0.2.0**（2026-12-30）：来龙去脉改为独立滚动区（`max-height: min(40vh, 360px)`）；新增附件清单（`attachments` 参数，最多 12 个）与 `GET /api/topic-card/attachment` 路由；卡内预览图片 / PDF / 文本（前 200000 字），其它类型提供下载；结算后的卡保留 15 分钟以便继续查看附件。自测 82 项。
 
 ## 安装

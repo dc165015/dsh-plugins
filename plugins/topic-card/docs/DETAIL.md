@@ -8,9 +8,24 @@
 - 超时 resolve `{status:'timeout',instruction}`，其中指令要求调用方立即用 `group_talk_relay` 请 sec 转告；不把超时视为同意。信号 abort 时 reject 并移除卡。
 - 选项、字段长度等静态规则见 `README.md`；测试用 `selftest.mjs`。
 
+### 默认提问通道（系统提示注入）
+
+- `normalizeAskDefault(config.askDefault)` → `{ enabled, mode: 'prefer'|'only', exceptions }`；`buildAskPolicy()` 生成中文规则段（默认用 `topic_card`、不用内置 `ask_user_question`、选项须恰好一个 `recommended`、`timeout` 不等于同意、超时后 `group_talk_relay` 请 sec、`only` 模式不得改用内置、`exceptions:false` 时不设例外）。
+- 仅当 `enabled === true` 且 `ctx.systemPrompt.context` 可用时注册；段名 `topic-card:ask-policy`，order 取 `ctx.systemPrompt.getSectionOrder('TEAM_POLICY')`（拿不到时 900），`interpolate: false`，`text({agent})` 在无 agent 时返回空串。
+- `GET /api/topic-card/policy` 回显 `{ available, enabled, mode, exceptions, order, text }`，用于排查"系统提示里实际写了什么"。
+
+### 人批历史（store + 路由）
+
+- 内存 `history` 数组（上限 300）由 `loadHistory()` 在每次 `apply()` 时从 `historyPath()` 读回：默认 `~/.dsh/topic-card/history.json`，可用环境变量 `DSH_TOPIC_CARD_HISTORY` 覆盖（selftest 用临时目录）。
+- `recordOpening(card)` 在 `pending.set(id)` 之后落一条 `status:'pending'` 记录；`recordSettled(card, result)` 在 `card.settle`/`card.fail` 中把状态改为 answered / dismissed / timeout / aborted，并带 `selected`、`custom`、`settledAt`、`waitedSeconds`。
+- `saveHistory()` 用 `writeFileSync(.tmp)` + `renameSync` 原子替换，失败只写诊断日志不抛。读回时把仍为 `pending` 的记录改记为 `aborted`（`lostAfterRestart:true`）——重启后没有 live 对话框，不能让它长期挂在侧栏徽标上。
+- `GET /api/topic-card/history?status=pending|settled|all&limit=`（limit 1–300，默认 100）返回倒序条目，`background` 截 400 字、`options` 不进列表、待批项带 `remainingMs`；`counts` 汇总 pending/answered/dismissed/timeout/aborted/total。
+
 ## Client `client.js`
 
 - 根级 `shell.overlay` 注册 `topic-card`；组件以 `fetch` 轮询 pending，显示模态对话框、倒计时、推荐徽标、单选列表、补充说明与提交按钮。
+- 侧栏底部槽位 `sidebar.footer.action` 注册「人批历史」入口（id `topic-card-history`、order 10，`wide === false` 时只显示图标），每 5s 轮询 `GET /api/topic-card/history?limit=1` 取 `counts.pending` 显示徽标。
+- 清单对话框（portal 到 body，同样用 `.tc-layer`/`.tc-dialog`）分「待批」「已批」两段，3s 刷新、500ms 走秒；点击待批行调用模块级 `requestFocus(id)`：`focusListeners` 广播给 `TopicCardOverlay`，overlay 的 `active` 变为 `cards.find(id) || cards[0]`，因此多张待批时也能直接弹出被点的那张，并关闭清单。
 - 对话框使用主题 token（`--dsw-alias-*`、`--dsh-content-font-delta` 等），无第三方导入；客户端不使用 DSH 模块，只依赖全局 `React`（宿主传入）。
 - 来龙去脉 `.tc-background` 为独立滚动区（`max-height: min(40vh,360px); overflow-y:auto; overscroll-behavior:contain`）。
 - 附件清单渲染在来龙去脉下方；点击后 `fetch` 同源 `/api/topic-card/attachment?card=&index=`，文本用 `<pre>`（前 200000 字，超出标明截断），图片/PDF 用 blob URL，其它类型给 `<a download>`；blob URL 在切换附件、切换卡或卸载时 `URL.revokeObjectURL`。
