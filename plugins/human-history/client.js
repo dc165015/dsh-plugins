@@ -931,15 +931,19 @@ window.__ModuleLoader__.load({
           if (typeof setTimeout === 'function' && typeof document !== 'undefined') {
             const check = (ms) => setTimeout(() => {
               try {
-                const found = document.querySelector('.hh-entry')
+                // Exclude the floating fallback itself, otherwise it hides the sidebar
+                // result from the check that is supposed to detect it.
+                const found = document.querySelector('.hh-entry:not(.hh-floating)')
                 report(found ? 'entry-present' : 'entry-missing', 'after=' + ms + 'ms')
-                if (!found) setFloating(true)
+                setFloating(!found)
               } catch (error) {
                 report('entry-check-failed', (error && error.message) || error)
               }
             }, ms)
             check(2000)
             check(6000)
+            check(12000)
+            check(30000)
           }
         } catch (error) {
           report('apply-throw', (error && error.stack) || error)

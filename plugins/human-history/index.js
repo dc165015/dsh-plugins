@@ -270,7 +270,11 @@ export function apply(ctx, config = {}) {
           const results = await sessionQuery.readTitleSnapshots(missing)
           const list = Array.isArray(results) ? results : []
           list.forEach((entry, index) => {
-            const sessionId = missing[index]
+            // The host may answer with the request order or with one id per entry; accept
+            // both, otherwise every session falls back to "（未命名会话）".
+            const sessionId = String(
+              (entry && entry.sessionId) || (entry && entry.id) || missing[index] || '',
+            )
             let title = ''
             if (entry && entry.status === 'fulfilled') {
               const value = entry.value
@@ -280,6 +284,8 @@ export function apply(ctx, config = {}) {
                 title = value[value.length - 1].title
               }
             }
+            if (!title && entry && typeof entry.value === 'string') title = entry.value
+            if (!title && entry && entry.value && typeof entry.value.title === 'string') title = entry.value.title
             if (!title && entry && typeof entry.title === 'string') title = entry.title
             if (!title) title = ''
             if (title) titleCache.set(sessionId, { at: Date.now(), title })
@@ -315,7 +321,7 @@ export function apply(ctx, config = {}) {
       const hit = cache.get(sessionId)
       return {
         sessionId,
-        title: (titles.get(sessionId) || '') || (hit && hit.title) || '',
+        title: (titles.get(sessionId) || '') || (hit && hit.title) || (typeof (entry && entry.title) === 'string' ? entry.title : '') || '',
         cwd: typeof (entry && entry.cwd) === 'string' ? entry.cwd : '',
         createdAt: Number(entry && entry.createdAt) || 0,
         parentSession: typeof (entry && entry.parentSession) === 'string' ? entry.parentSession : '',

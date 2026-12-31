@@ -1,3 +1,8 @@
+## 0.1.5 — 2027-01-01
+
+- **会话标题修好**：`readTitleSnapshots` 的返回不保证与请求顺序一一对应（也可能直接给 `{sessionId,title}`），原实现按位置取值，导致全部会话退化成「（未命名会话）」。现按 `entry.sessionId || entry.id || 请求位置` 归位，并补 `value` 直取与 `listSessions` 自带 `title` 兜底。
+- 浮动入口加了**双向对账**：自检点从 2s/6s 扩到 2s/6s/12s/30s，查到侧栏行就收起浮动按钮、查不到才显示；自检选择器改为 `.hh-entry:not(.hh-floating)`，避免把浮动按钮自己当成侧栏行。
+
 ## 0.1.4 — 2027-01-01
 
 - 侧栏入口改回 **`slots.inject('sidebar.footer.action')` + 声明时注册**（与 topic-card 同一手法；0.1.3 的“重试直接注册”在插槽已挂载后注册，返回 disposer 但没人渲染，实测 `entry-missing`）。另留 3 秒兜底：inject 从未触发才直接注册一次。
