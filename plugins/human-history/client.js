@@ -111,11 +111,15 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-.hh-entry{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:7px 10px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:13px;line-height:1.2;cursor:pointer;text-align:left;opacity:.86}
-.hh-entry:hover{background:rgba(127,127,127,.14);opacity:1}
+/* Match the sidebar's own rows (font size, padding, hover) so the entry does not read
+   as a stray button next to 人批历史. */
+.hh-entry{display:flex;align-items:center;gap:6px;width:100%;min-width:0;box-sizing:border-box;padding:6px 8px;border:1px solid transparent;border-radius:var(--dsw-radius-md,8px);background:transparent;color:var(--dsw-alias-label-secondary,inherit);font-family:inherit;font-size:13px;line-height:1.2;cursor:pointer;text-align:left}
+.hh-entry:hover{color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.14))}
 .hh-entry:focus-visible{outline:2px solid rgba(76,141,255,.75);outline-offset:1px}
-.hh-entry-icon{flex:0 0 auto;width:18px;height:18px;display:flex;align-items:center;justify-content:center;opacity:.9}
-.hh-entry-label{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hh-entry-icon{flex:0 0 auto;width:16px;height:16px;display:flex;align-items:center;justify-content:center;opacity:.85;font-size:13px;line-height:1}
+.hh-entry-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hh-entry.hh-narrow{justify-content:center;padding:6px}
+.hh-floating{position:fixed;left:16px;bottom:88px;z-index:900;width:auto;padding:6px 10px;border-radius:999px;background:var(--dsw-alias-bg-layer-2,rgba(28,31,38,.92));border:1px solid var(--dsw-alias-line,rgba(255,255,255,.12));box-shadow:0 6px 18px rgba(0,0,0,.3);pointer-events:auto;font-size:12px}
 .hh-backdrop{position:fixed;inset:0;z-index:2147482600;background:rgba(6,8,12,.52);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:24px}
 .hh-panel{display:flex;flex-direction:column;width:min(1060px,94vw);height:min(88vh,880px);border-radius:16px;overflow:hidden;background:#1c1f26;color:#e7eaf0;box-shadow:0 26px 70px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.08);font-size:13px}
 .hh-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto;flex-wrap:wrap}
@@ -772,15 +776,16 @@ window.__ModuleLoader__.load({
         const t = React.useMemo(() => makeTranslator(ctx), [])
         const locator = React.useMemo(() => createLocator(ctx, t), [t])
         const close = React.useCallback(() => setOpen(false), [])
+        const narrow = Boolean(props) && props.wide === false
         return h(React.Fragment, null,
         h('button', {
           type: 'button',
-          className: 'hh-entry',
+          className: 'hh-entry' + (narrow ? ' hh-narrow' : ''),
           title: t('menuHint'),
           'aria-label': t('menuTitle'),
           onClick: () => setOpen(true),
         },
-          h('span', { className: 'hh-entry-icon' }, h(Icon)),
+          h('span', { className: 'hh-entry-icon' }, '\u{1F4AC}'),
           wide ? h('span', { className: 'hh-entry-label' }, t('menuTitle')) : null,
         ),
         open && typeof document !== 'undefined'
@@ -835,25 +840,12 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'hh-entry hh-floating',
-            style: {
-              position: 'fixed',
-              left: '16px',
-              bottom: '88px',
-              zIndex: 900,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              width: 'auto',
-              padding: '8px 12px',
-              borderRadius: '999px',
-              cursor: 'pointer',
-              pointerEvents: 'auto',
-            },
+            style: { position: 'fixed', left: '16px', bottom: '88px', zIndex: 900, pointerEvents: 'auto' },
             title: t('menuHint'),
             'aria-label': t('menuTitle'),
             onClick: () => setOpen(true),
           },
-            h('span', { className: 'hh-entry-icon' }, h(Icon)),
+            h('span', { className: 'hh-entry-icon' }, '\u{1F4AC}'),
             h('span', { className: 'hh-entry-label' }, t('menuTitle')),
           ),
           open && typeof document !== 'undefined'
@@ -893,7 +885,7 @@ window.__ModuleLoader__.load({
         try {
           ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale')
           ctx.effect(() => installStyles(), 'human-history: styles')
-          const spec = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 20, locale: NS }
+          const spec = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 30, locale: NS }
           // Sidebar entry: use slots.inject like topic-card does. Registering after the
           // sidebar has already mounted produces an item nothing renders, so the
           // inject callback (declaration time) is the only reliable window.

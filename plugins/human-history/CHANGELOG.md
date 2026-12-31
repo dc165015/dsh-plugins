@@ -1,3 +1,9 @@
+## 0.1.6 — 2027-01-01
+
+- **外观对齐侧栏自身行**：`padding 7px/10px → 6px 8px`、`gap 8px → 6px`、去 `opacity:.86`，颜色改用主题令牌 `var(--dsw-alias-label-secondary)`／hover `var(--dsw-alias-label-primary)` + `var(--dsw-alias-bg-layer-2)`，圆角 `var(--dsw-radius-md,8px)`，图标 18px → 16px 并换成 💬（与人批历史的 📄 同一视觉语言）；窄侧栏（图标模式）走 `.hh-narrow` 居中。之前那一版因为自带圆角/内边距/半透明，看起来像多出来的一个按钮。
+- 侧栏 order 20 → 30：与 `人批历史`（order 10）同列时稳定排在它下面。
+- 浮动入口改用 `.hh-floating` 类样式（主题底色 + 细边框 + 阴影的胶囊），不再靠内联样式硬编码外观。
+
 ## 0.1.5 — 2027-01-01
 
 - **会话标题修好**：`readTitleSnapshots` 的返回不保证与请求顺序一一对应（也可能直接给 `{sessionId,title}`），原实现按位置取值，导致全部会话退化成「（未命名会话）」。现按 `entry.sessionId || entry.id || 请求位置` 归位，并补 `value` 直取与 `listSessions` 自带 `title` 兜底。
