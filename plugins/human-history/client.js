@@ -808,6 +808,64 @@ window.__ModuleLoader__.load({
     }
 
     /** Report one client-side phase to the host so a failed mount can be read from disk. */
+    // Fallback entry point state: the floating button only shows when the sidebar row
+    // never made it into the DOM.
+    let floatingOn = false
+    const floatingSubs = new Set()
+    function setFloating(value) {
+      floatingOn = value === true
+      for (const fn of floatingSubs) {
+        try { fn(floatingOn) } catch {}
+      }
+    }
+
+    function createFloatingEntry(ctx) {
+      return function FloatingEntry() {
+        const [on, setOn] = React.useState(floatingOn)
+        const [open, setOpen] = React.useState(false)
+        React.useEffect(() => {
+          floatingSubs.add(setOn)
+          setOn(floatingOn)
+          return () => { floatingSubs.delete(setOn) }
+        }, [])
+        const t = React.useMemo(() => makeTranslator(ctx), [])
+        const locator = React.useMemo(() => createLocator(ctx, t), [t])
+        if (!on) return null
+        return h(React.Fragment, null,
+          h('button', {
+            type: 'button',
+            className: 'hh-entry hh-floating',
+            style: {
+              position: 'fixed',
+              left: '16px',
+              bottom: '88px',
+              zIndex: 900,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              width: 'auto',
+              padding: '8px 12px',
+              borderRadius: '999px',
+              cursor: 'pointer',
+              pointerEvents: 'auto',
+            },
+            title: t('menuHint'),
+            'aria-label': t('menuTitle'),
+            onClick: () => setOpen(true),
+          },
+            h('span', { className: 'hh-entry-icon' }, h(Icon)),
+            h('span', { className: 'hh-entry-label' }, t('menuTitle')),
+          ),
+          open && typeof document !== 'undefined'
+            ? ReactDOM.createPortal(
+                h(HistoryDialog, { t, onClose: () => setOpen(false), locateAndReveal: locator }),
+                document.body,
+              )
+            : null,
+        )
+      }
+    }
+
     function report(phase, detail) {
       const entry = {
         phase,
@@ -836,39 +894,52 @@ window.__ModuleLoader__.load({
           ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale')
           ctx.effect(() => installStyles(), 'human-history: styles')
           const spec = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 20, locale: NS }
-          // The slot lives in the sidebar entry's children table, so registering can
-          // legitimately fail with "…is not declared" while the sidebar boot order is
-          // still resolving; slots.inject() also fired before the declaration and
-          // left an item nobody renders. Retry the direct register instead.
-          let registered = false
-          let attempts = 0
-          const tryRegister = () => {
-            attempts += 1
+          // Sidebar entry: use slots.inject like topic-card does. Registering after the
+          // sidebar has already mounted produces an item nothing renders, so the
+          // inject callback (declaration time) is the only reliable window.
+          let sidebarRegistered = false
+          const registerSidebar = () => {
+            if (sidebarRegistered) return
             try {
               const dispose = ctx.slots.register(spec, createSidebarEntry(ctx))
-              if (typeof dispose === 'function') {
-                registered = true
-                report('slot-registered-direct', 'attempt=' + attempts)
-                return
-              }
-              report('slot-register-deferred', 'attempt=' + attempts + ' return=' + typeof dispose)
+              sidebarRegistered = typeof dispose === 'function'
+              report(sidebarRegistered ? 'slot-registered' : 'slot-register-deferred', typeof dispose)
             } catch (error) {
-              report('slot-register-direct-failed', 'attempt=' + attempts + ' ' + ((error && error.message) || error))
+              report('slot-register-failed', (error && error.message) || error)
             }
-            if (attempts < 60 && typeof setTimeout === 'function') setTimeout(tryRegister, 250)
           }
-          tryRegister()
-          report('slot-register-started', null)
+          ctx.slots.inject('sidebar.footer.action', () => {
+            report('slot-inject-fire', null)
+            registerSidebar()
+          })
+          // Never rely on one boot ordering: if inject never fired, try directly later.
+          if (typeof setTimeout === 'function') setTimeout(() => {
+            if (!sidebarRegistered) {
+              report('slot-inject-never-fired', null)
+              registerSidebar()
+            }
+          }, 3000)
+          // Fallback entry point: a floating button that only appears when the sidebar
+          // row is not in the DOM, so the feature stays reachable either way.
+          ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+            name: 'shell.overlay',
+            id: 'human-history-floating',
+            order: 79,
+            locale: NS,
+          }, createFloatingEntry(ctx)))
           report('apply-done')
           if (typeof setTimeout === 'function' && typeof document !== 'undefined') {
-            setTimeout(() => {
+            const check = (ms) => setTimeout(() => {
               try {
                 const found = document.querySelector('.hh-entry')
-                report(found ? 'entry-present' : 'entry-missing', found ? null : 'no .hh-entry in DOM')
+                report(found ? 'entry-present' : 'entry-missing', 'after=' + ms + 'ms')
+                if (!found) setFloating(true)
               } catch (error) {
                 report('entry-check-failed', (error && error.message) || error)
               }
-            }, 1500)
+            }, ms)
+            check(2000)
+            check(6000)
           }
         } catch (error) {
           report('apply-throw', (error && error.stack) || error)

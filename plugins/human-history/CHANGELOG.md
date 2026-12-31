@@ -1,3 +1,9 @@
+## 0.1.4 — 2027-01-01
+
+- 侧栏入口改回 **`slots.inject('sidebar.footer.action')` + 声明时注册**（与 topic-card 同一手法；0.1.3 的“重试直接注册”在插槽已挂载后注册，返回 disposer 但没人渲染，实测 `entry-missing`）。另留 3 秒兜底：inject 从未触发才直接注册一次。
+- 新增**浮动入口**兜底：同时注册 `shell.overlay`，若 2 秒 / 6 秒两次自检都查不到 `.hh-entry`，自动在左下角显示「人话历史」圆角按钮（`position:fixed; left:16px; bottom:88px`），点击打开同一对话框 —— 侧栏行没挂上也能用。
+- 自检事件带 `after=2000ms|6000ms`；新增 `slot-inject-never-fired`。
+
 ## 0.1.3 — 2027-01-01
 
 - **根因**：`sidebar.footer.action` 由侧栏条目的 children 表声明，`register` 在侧栏就绪前会抛 `slot "…" is not declared (a parent entry's children table must declare it)`；0.1.2 的 `slots.inject` 兜底又会在声明之前触发，注册成功但没人渲染（日志实证：`slot-inject-fire` → `slot-registered-inject` 之后侧栏仍无入口，历史 18:40 那次直接注册反而 `entry-present`）。

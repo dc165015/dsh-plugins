@@ -1,6 +1,6 @@
 {
   "name": "@dc165015/dsh-human-history",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": false,
   "type": "module",
   "description": "Sidebar «人话历史» menu: lists the human's own messages grouped by session title, with full-text search over prompts and click-to-locate in the chat view.",
