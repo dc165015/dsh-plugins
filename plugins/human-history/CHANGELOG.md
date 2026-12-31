@@ -1,3 +1,9 @@
+## 0.1.3 — 2027-01-01
+
+- **根因**：`sidebar.footer.action` 由侧栏条目的 children 表声明，`register` 在侧栏就绪前会抛 `slot "…" is not declared (a parent entry's children table must declare it)`；0.1.2 的 `slots.inject` 兜底又会在声明之前触发，注册成功但没人渲染（日志实证：`slot-inject-fire` → `slot-registered-inject` 之后侧栏仍无入口，历史 18:40 那次直接注册反而 `entry-present`）。
+- 改为**重试式直接注册**：每 250ms 试一次，最多 60 次（15 秒），成功即停；每次留下 `slot-registered-direct attempt=N` 或 `slot-register-direct-failed attempt=N <msg>`，并新增 `slot-register-started` / `slot-register-deferred`。
+- 不再使用 `slots.inject` 兜底（它会静默产出不渲染的条目）。
+
 ## 0.1.2 — 2027-01-01
 
 - 侧栏入口改为「先直接 `slots.register`、失败再退回 `slots.inject`」，并把每一步写成诊断事件（`slot-registered-direct` / `slot-register-direct-failed` / `slot-inject-fire` / `slot-registered-inject` / `apply-done` / `entry-present|entry-missing`）。

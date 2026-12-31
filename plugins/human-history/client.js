@@ -836,33 +836,29 @@ window.__ModuleLoader__.load({
           ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale')
           ctx.effect(() => installStyles(), 'human-history: styles')
           const spec = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 20, locale: NS }
-          // Register directly first. A direct register reports its failure, whereas
-          // slots.inject() quietly waits for a slot that may never be declared.
+          // The slot lives in the sidebar entry's children table, so registering can
+          // legitimately fail with "…is not declared" while the sidebar boot order is
+          // still resolving; slots.inject() also fired before the declaration and
+          // left an item nobody renders. Retry the direct register instead.
           let registered = false
-          try {
-            const dispose = ctx.slots.register(spec, createSidebarEntry(ctx))
-            // Only a real disposer proves the slot accepted the item; an undefined
-            // return means the framework deferred it, so keep the inject fallback.
-            registered = typeof dispose === 'function'
-            report('slot-registered-direct', typeof dispose)
-          } catch (error) {
-            report('slot-register-direct-failed', (error && error.message) || error)
-          }
-          if (registered) {
-            report('slot-inject-skipped', null)
-          } else {
-            ctx.slots.inject('sidebar.footer.action', () => {
-              report('slot-inject-fire', null)
-              try {
-                const dispose = ctx.slots.register(spec, createSidebarEntry(ctx))
-                report('slot-registered-inject', typeof dispose)
-                return dispose
-              } catch (error) {
-                report('slot-register-inject-failed', (error && error.message) || error)
-                return undefined
+          let attempts = 0
+          const tryRegister = () => {
+            attempts += 1
+            try {
+              const dispose = ctx.slots.register(spec, createSidebarEntry(ctx))
+              if (typeof dispose === 'function') {
+                registered = true
+                report('slot-registered-direct', 'attempt=' + attempts)
+                return
               }
-            })
+              report('slot-register-deferred', 'attempt=' + attempts + ' return=' + typeof dispose)
+            } catch (error) {
+              report('slot-register-direct-failed', 'attempt=' + attempts + ' ' + ((error && error.message) || error))
+            }
+            if (attempts < 60 && typeof setTimeout === 'function') setTimeout(tryRegister, 250)
           }
+          tryRegister()
+          report('slot-register-started', null)
           report('apply-done')
           if (typeof setTimeout === 'function' && typeof document !== 'undefined') {
             setTimeout(() => {

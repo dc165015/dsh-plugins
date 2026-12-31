@@ -86,6 +86,7 @@ askDefault:
 
 ## 变更
 
+- **0.2.4**（2027-01-01）：根因修复——`inject` 补 `systemPrompt`。0.2.3 的 `apply-throw` 实证：`ctx.effect(..., 'topic-card: ask-policy')` 访问 `ctx.systemPrompt` 时 Cordis 抛 `cannot get property "systemPrompt" without inject`（`index.js:495`），`apply()` 在 `tool-registered` 之后中断，工具 1 秒后被 `tool-disposed` 撤销，于是会话里 `topic_card` 变成 `unknown tool`。本版新增 `promptService(ctx)`（读取 systemPrompt 一律 try/catch，缺失只降级为 `ask-policy-skipped`），且 `ask-policy` 注册失败改为记录后 `return () => {}` 不再抛出；探针新增 `get:systemPrompt`。
 - **0.2.3**（2027-01-01）：加装挂载诊断。`apply` 改成薄包装（`apply-start` / `apply-done` / `apply-throw` 三条写 `%TEMP%\dsh-topic-card-diag.log`，附 host 服务探针结果），工具注册、提示词注入、六条路由注册各自留痕（`tool-registered`、`ask-policy-registered|skipped`、`routes-registered` 及对应的 `failed` 事件）；`/api/topic-card/policy` 的响应新增 `mount` 字段（version / startedAt / tool / prompt / routes / uptimeMs），可据此判断宿主究竟挂到哪一步。行为与 0.2.2 完全一致。
 - **0.2.2**（2026-12-31）：侧栏底部两个入口改为各占一行、纵向堆叠（`人批历史` order 10 在上、`人话历史` order 20 在下）。`sidebar.footer.action` 槽容器默认 `display:flex` 横排，本版由插件 CSS 用 `:has()` 反向外改容器方向，窄侧栏（图标模式）同样成两行。
 - **0.2.1**（2026-12-31）：可选的「默认提问通道」系统提示注入（`askDefault: { enabled, mode: prefer|only, exceptions }`，插入位置跟随 `TEAM_POLICY`，新增只读 `GET /api/topic-card/policy`）；`proposer` 改为可选并按会话标题推导；新增侧栏「人批历史」入口（`sidebar.footer.action`、order 10、待批数字徽标）与历史清单对话框，点击待批项直接弹出该卡；历史落盘 `~/.dsh/topic-card/history.json`（300 条上限、原子写、重启把残留「待批」改记为「已中止」）与只读 `GET /api/topic-card/history`。自测 122 项。

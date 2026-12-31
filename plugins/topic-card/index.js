@@ -4,7 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 
 export const name = 'topic-card'
-export const inject = ['tools', 'connection']
+// 'systemPrompt' must be declared here: Cordis throws "cannot get property
+// systemPrompt without inject" on access without it, which used to kill apply()
+// after the tool was registered (the tool then vanished again).
+export const inject = ['tools', 'connection', 'systemPrompt']
 export const DEFAULT_TIMEOUT_SECONDS = 600
 export const ASK_POLICY_CONTEXT = 'topic-card:ask-policy'
 const ASK_POLICY_ORDER_FALLBACK = 900
@@ -32,7 +35,7 @@ const ATTACHMENT_MIME = {
 
 const DIAG_PATH = path.join(os.tmpdir(), 'dsh-topic-card-diag.log')
 const HISTORY_LIMIT = 300
-const PLUGIN_VERSION = '0.2.3'
+const PLUGIN_VERSION = '0.2.4'
 function historyPath() {
   const override = process.env.DSH_TOPIC_CARD_HISTORY
   return typeof override === 'string' && override.trim() ? override.trim() : path.join(os.homedir(), '.dsh', 'topic-card', 'history.json')
@@ -69,7 +72,18 @@ function probeServices(ctx) {
   probe('connection.fetch.register', () => typeof (ctx.connection && ctx.connection.fetch && ctx.connection.fetch.register))
   probe('get:tools', () => (typeof ctx.get === 'function' ? (ctx.get('tools') ? 'object' : 'undefined') : 'n/a'))
   probe('get:connection', () => (typeof ctx.get === 'function' ? (ctx.get('connection') ? 'object' : 'undefined') : 'n/a'))
+  probe('get:systemPrompt', () => (typeof ctx.get === 'function' ? (ctx.get('systemPrompt') ? 'object' : 'undefined') : 'n/a'))
   return out
+}
+
+/** Read the systemPrompt service without letting a missing service kill apply(). */
+function promptService(ctx) {
+  try {
+    const prompt = ctx.systemPrompt
+    return prompt && typeof prompt.context === 'function' ? prompt : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function cleanText(value, max) {
@@ -492,7 +506,7 @@ function applyInner(ctx, config = {}) {
       diag('ask-policy-skipped', { reason: 'disabled-by-config' })
       return () => {}
     }
-    const prompt = ctx.systemPrompt
+    const prompt = promptService(ctx)
     if (!prompt || typeof prompt.context !== 'function') {
       mount.prompt = 'unavailable:no-system-prompt-service'
       diag('ask-policy-skipped', { reason: 'no-system-prompt-service', hasPromptObject: Boolean(prompt) })
@@ -520,7 +534,7 @@ function applyInner(ctx, config = {}) {
     } catch (error) {
       mount.prompt = 'failed:' + describeError(error)
       diag('ask-policy-failed', { error: describeError(error) })
-      throw error
+      return () => {}
     }
   }, 'topic-card: ask-policy')
 
@@ -644,7 +658,7 @@ function applyInner(ctx, config = {}) {
   }
 
   function policyHandler() {
-    const prompt = ctx.systemPrompt
+    const prompt = promptService(ctx)
     const available = Boolean(prompt && typeof prompt.context === 'function' && askDefault.enabled === true)
     const order = typeof (prompt && prompt.getSectionOrder) === 'function'
       ? (prompt.getSectionOrder('TEAM_POLICY') ?? ASK_POLICY_ORDER_FALLBACK)
