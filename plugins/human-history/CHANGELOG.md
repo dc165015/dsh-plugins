@@ -1,3 +1,9 @@
+## 0.1.2 — 2027-01-01
+
+- 侧栏入口改为「先直接 `slots.register`、失败再退回 `slots.inject`」，并把每一步写成诊断事件（`slot-registered-direct` / `slot-register-direct-failed` / `slot-inject-fire` / `slot-registered-inject` / `apply-done` / `entry-present|entry-missing`）。
+- `report()` 不再吞掉结果：同一份事件另存 `window.__hhDiag`，HTTP 失败写 `window.__hhDiagFailed`（`phase:404` 或 `phase:network`），宿主路由缺失时仍能看出是哪一步。
+- 挂载后 1.5 秒自检 `.hh-entry` 是否真的进了 DOM，直接给出「注册成功但没渲染」与「根本没注册」的区分。
+
 # Changelog
 
 ## 0.1.1 — 2026-12-31

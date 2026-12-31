@@ -809,10 +809,22 @@ window.__ModuleLoader__.load({
 
     /** Report one client-side phase to the host so a failed mount can be read from disk. */
     function report(phase, detail) {
+      const entry = {
+        phase,
+        detail: detail === undefined ? null : String(detail).slice(0, 600),
+        at: new Date().toISOString(),
+      }
+      // Keep an in-renderer copy: when the host route is missing the HTTP post is
+      // silently dropped, which is exactly the case this diagnostic exists for.
+      try { (window.__hhDiag = window.__hhDiag || []).push(entry) } catch {}
       try {
-        const body = JSON.stringify({ phase, detail: detail === undefined ? null : String(detail).slice(0, 600) })
-        Promise.resolve(fetch('/api/human-history/diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body }))
-          .catch(() => {})
+        Promise.resolve(fetch('/api/human-history/diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(entry) }))
+          .then((res) => {
+            if (res && res.ok === false) {
+              try { (window.__hhDiagFailed = window.__hhDiagFailed || []).push(phase + ':' + res.status) } catch {}
+            }
+          })
+          .catch(() => { try { (window.__hhDiagFailed = window.__hhDiagFailed || []).push(phase + ':network') } catch {} })
       } catch {}
     }
 
@@ -823,13 +835,45 @@ window.__ModuleLoader__.load({
         try {
           ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale')
           ctx.effect(() => installStyles(), 'human-history: styles')
-          ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
-            name: 'sidebar.footer.action',
-            id: 'human-history-entry',
-            order: 20,
-            locale: NS,
-          }, createSidebarEntry(ctx)))
+          const spec = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 20, locale: NS }
+          // Register directly first. A direct register reports its failure, whereas
+          // slots.inject() quietly waits for a slot that may never be declared.
+          let registered = false
+          try {
+            const dispose = ctx.slots.register(spec, createSidebarEntry(ctx))
+            // Only a real disposer proves the slot accepted the item; an undefined
+            // return means the framework deferred it, so keep the inject fallback.
+            registered = typeof dispose === 'function'
+            report('slot-registered-direct', typeof dispose)
+          } catch (error) {
+            report('slot-register-direct-failed', (error && error.message) || error)
+          }
+          if (registered) {
+            report('slot-inject-skipped', null)
+          } else {
+            ctx.slots.inject('sidebar.footer.action', () => {
+              report('slot-inject-fire', null)
+              try {
+                const dispose = ctx.slots.register(spec, createSidebarEntry(ctx))
+                report('slot-registered-inject', typeof dispose)
+                return dispose
+              } catch (error) {
+                report('slot-register-inject-failed', (error && error.message) || error)
+                return undefined
+              }
+            })
+          }
           report('apply-done')
+          if (typeof setTimeout === 'function' && typeof document !== 'undefined') {
+            setTimeout(() => {
+              try {
+                const found = document.querySelector('.hh-entry')
+                report(found ? 'entry-present' : 'entry-missing', found ? null : 'no .hh-entry in DOM')
+              } catch (error) {
+                report('entry-check-failed', (error && error.message) || error)
+              }
+            }, 1500)
+          }
         } catch (error) {
           report('apply-throw', (error && error.stack) || error)
           throw error
