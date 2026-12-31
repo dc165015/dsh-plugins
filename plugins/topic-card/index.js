@@ -32,6 +32,7 @@ const ATTACHMENT_MIME = {
 
 const DIAG_PATH = path.join(os.tmpdir(), 'dsh-topic-card-diag.log')
 const HISTORY_LIMIT = 300
+const PLUGIN_VERSION = '0.2.3'
 function historyPath() {
   const override = process.env.DSH_TOPIC_CARD_HISTORY
   return typeof override === 'string' && override.trim() ? override.trim() : path.join(os.homedir(), '.dsh', 'topic-card', 'history.json')
@@ -41,6 +42,34 @@ function diag(event, data) {
   try {
     appendFileSync(DIAG_PATH, JSON.stringify({ time: new Date().toISOString(), event, ...data }) + '\n')
   } catch {}
+}
+
+function describeError(error) {
+  return String((error && error.message) || error || 'unknown').slice(0, 300)
+}
+
+/**
+ * Snapshot the host services this plugin needs, so a failed mount leaves a
+ * record instead of a silent empty slot. Every probe is guarded: a service
+ * getter that throws is itself a finding.
+ */
+function probeServices(ctx) {
+  const out = {}
+  const probe = (key, fn) => {
+    try {
+      out[key] = fn()
+    } catch (error) {
+      out[key] = 'throw:' + describeError(error)
+    }
+  }
+  probe('ctx.get', () => typeof ctx.get)
+  probe('ctx.effect', () => typeof ctx.effect)
+  probe('tools.register', () => typeof (ctx.tools && ctx.tools.register))
+  probe('systemPrompt.context', () => typeof (ctx.systemPrompt && ctx.systemPrompt.context))
+  probe('connection.fetch.register', () => typeof (ctx.connection && ctx.connection.fetch && ctx.connection.fetch.register))
+  probe('get:tools', () => (typeof ctx.get === 'function' ? (ctx.get('tools') ? 'object' : 'undefined') : 'n/a'))
+  probe('get:connection', () => (typeof ctx.get === 'function' ? (ctx.get('connection') ? 'object' : 'undefined') : 'n/a'))
+  return out
 }
 
 function cleanText(value, max) {
@@ -212,9 +241,27 @@ function json(value, status = 200) {
 }
 
 export function apply(ctx, config = {}) {
+  diag('apply-start', { version: PLUGIN_VERSION, services: probeServices(ctx) })
+  try {
+    applyInner(ctx, config)
+    diag('apply-done', { version: PLUGIN_VERSION })
+  } catch (error) {
+    diag('apply-throw', {
+      version: PLUGIN_VERSION,
+      error: describeError(error),
+      stack: String((error && error.stack) || '').slice(0, 900),
+      services: probeServices(ctx),
+    })
+    throw error
+  }
+}
+
+function applyInner(ctx, config = {}) {
   const configured = Number(config && config.timeoutSeconds)
   const timeoutSeconds = Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_TIMEOUT_SECONDS
   const askDefault = normalizeAskDefault(config && config.askDefault)
+  /** Mount bookkeeping surfaced through /api/topic-card/policy. */
+  const mount = { version: PLUGIN_VERSION, startedAt: Date.now(), tool: 'pending', prompt: 'pending', routes: 'pending' }
   /** @type {Map<string, any>} */
   const pending = new Map()
   /** Recently settled cards stay readable so attachment previews keep working. */
@@ -420,26 +467,61 @@ export function apply(ctx, config = {}) {
     },
   }
 
-  ctx.effect(() => ctx.tools.register(tool), 'topic-card: tool')
+  ctx.effect(() => {
+    try {
+      const dispose = ctx.tools.register(tool)
+      mount.tool = 'registered'
+      diag('tool-registered', { name: tool.name })
+      return () => {
+        mount.tool = 'disposed'
+        diag('tool-disposed', { name: tool.name })
+        if (typeof dispose === 'function') dispose()
+      }
+    } catch (error) {
+      mount.tool = 'failed:' + describeError(error)
+      diag('tool-register-failed', { name: tool.name, error: describeError(error) })
+      throw error
+    }
+  }, 'topic-card: tool')
 
   // Session-wide default: every agent's system prompt says human questions go
   // through the topic card. Absent service (older host) simply skips this.
   ctx.effect(() => {
-    if (askDefault.enabled !== true) return () => {}
+    if (askDefault.enabled !== true) {
+      mount.prompt = 'disabled'
+      diag('ask-policy-skipped', { reason: 'disabled-by-config' })
+      return () => {}
+    }
     const prompt = ctx.systemPrompt
-    if (!prompt || typeof prompt.context !== 'function') return () => {}
+    if (!prompt || typeof prompt.context !== 'function') {
+      mount.prompt = 'unavailable:no-system-prompt-service'
+      diag('ask-policy-skipped', { reason: 'no-system-prompt-service', hasPromptObject: Boolean(prompt) })
+      return () => {}
+    }
     const order = typeof prompt.getSectionOrder === 'function'
       ? (prompt.getSectionOrder('TEAM_POLICY') ?? ASK_POLICY_ORDER_FALLBACK)
       : ASK_POLICY_ORDER_FALLBACK
     const text = buildAskPolicy(askDefault)
-    const dispose = prompt.context({
-      name: ASK_POLICY_CONTEXT,
-      order,
-      required: true,
-      interpolate: false,
-      text: ({ agent } = {}) => (agent === undefined ? '' : text),
-    })
-    return () => { if (typeof dispose === 'function') dispose() }
+    try {
+      const dispose = prompt.context({
+        name: ASK_POLICY_CONTEXT,
+        order,
+        required: true,
+        interpolate: false,
+        text: ({ agent } = {}) => (agent === undefined ? '' : text),
+      })
+      mount.prompt = 'registered'
+      diag('ask-policy-registered', { order, mode: askDefault.mode })
+      return () => {
+        mount.prompt = 'disposed'
+        diag('ask-policy-disposed', {})
+        if (typeof dispose === 'function') dispose()
+      }
+    } catch (error) {
+      mount.prompt = 'failed:' + describeError(error)
+      diag('ask-policy-failed', { error: describeError(error) })
+      throw error
+    }
   }, 'topic-card: ask-policy')
 
   let pendingSignature = ''
@@ -567,7 +649,7 @@ export function apply(ctx, config = {}) {
     const order = typeof (prompt && prompt.getSectionOrder) === 'function'
       ? (prompt.getSectionOrder('TEAM_POLICY') ?? ASK_POLICY_ORDER_FALLBACK)
       : ASK_POLICY_ORDER_FALLBACK
-    return json({ available, enabled: askDefault.enabled, mode: askDefault.mode, exceptions: askDefault.exceptions, order, text: buildAskPolicy(askDefault) })
+    return json({ available, enabled: askDefault.enabled, mode: askDefault.mode, exceptions: askDefault.exceptions, order, text: buildAskPolicy(askDefault), mount: { ...mount, uptimeMs: Date.now() - mount.startedAt } })
   }
 
   function historyHandler(request) {
@@ -610,6 +692,8 @@ export function apply(ctx, config = {}) {
   }
 
   ctx.effect(() => {
+    mount.routes = 'registering'
+    try {
     const disposers = [
       ctx.connection.fetch.register({
         path: '/api/topic-card/history', methods: ['GET'], requestBody: 'buffered', fetch: historyHandler,
@@ -630,8 +714,17 @@ export function apply(ctx, config = {}) {
         path: '/api/topic-card/attachment', methods: ['GET'], requestBody: 'buffered', fetch: attachmentHandler,
       }),
     ]
+    mount.routes = 'registered'
+    diag('routes-registered', { count: disposers.length })
     return () => {
+      mount.routes = 'disposed'
+      diag('routes-disposed', { count: disposers.length })
       for (const dispose of disposers) if (typeof dispose === 'function') dispose()
+    }
+    } catch (error) {
+      mount.routes = 'failed:' + describeError(error)
+      diag('routes-register-failed', { error: describeError(error) })
+      throw error
     }
   }, 'topic-card: routes')
 

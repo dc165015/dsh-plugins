@@ -86,6 +86,7 @@ askDefault:
 
 ## 变更
 
+- **0.2.3**（2027-01-01）：加装挂载诊断。`apply` 改成薄包装（`apply-start` / `apply-done` / `apply-throw` 三条写 `%TEMP%\dsh-topic-card-diag.log`，附 host 服务探针结果），工具注册、提示词注入、六条路由注册各自留痕（`tool-registered`、`ask-policy-registered|skipped`、`routes-registered` 及对应的 `failed` 事件）；`/api/topic-card/policy` 的响应新增 `mount` 字段（version / startedAt / tool / prompt / routes / uptimeMs），可据此判断宿主究竟挂到哪一步。行为与 0.2.2 完全一致。
 - **0.2.2**（2026-12-31）：侧栏底部两个入口改为各占一行、纵向堆叠（`人批历史` order 10 在上、`人话历史` order 20 在下）。`sidebar.footer.action` 槽容器默认 `display:flex` 横排，本版由插件 CSS 用 `:has()` 反向外改容器方向，窄侧栏（图标模式）同样成两行。
 - **0.2.1**（2026-12-31）：可选的「默认提问通道」系统提示注入（`askDefault: { enabled, mode: prefer|only, exceptions }`，插入位置跟随 `TEAM_POLICY`，新增只读 `GET /api/topic-card/policy`）；`proposer` 改为可选并按会话标题推导；新增侧栏「人批历史」入口（`sidebar.footer.action`、order 10、待批数字徽标）与历史清单对话框，点击待批项直接弹出该卡；历史落盘 `~/.dsh/topic-card/history.json`（300 条上限、原子写、重启把残留「待批」改记为「已中止」）与只读 `GET /api/topic-card/history`。自测 122 项。
 - **0.2.0**（2026-12-30）：来龙去脉改为独立滚动区（`max-height: min(40vh, 360px)`）；新增附件清单（`attachments` 参数，最多 12 个）与 `GET /api/topic-card/attachment` 路由；卡内预览图片 / PDF / 文本（前 200000 字），其它类型提供下载；结算后的卡保留 15 分钟以便继续查看附件。自测 82 项。
