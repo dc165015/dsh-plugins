@@ -1,0 +1,62 @@
+{
+  "name": "@dc165015/dsh-human-history",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Sidebar «人话历史» menu: lists the human's own messages grouped by session title, with full-text search over prompts and click-to-locate in the chat view.",
+  "license": "MIT",
+  "author": "dc165015",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "history",
+    "human-messages",
+    "search",
+    "sidebar"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dc165015/dsh-plugins.git",
+    "directory": "plugins/human-history"
+  },
+  "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/human-history",
+  "bugs": {
+    "url": "https://github.com/dc165015/dsh-plugins/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "selftest.mjs",
+    "test"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "selftest": "node selftest.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}
