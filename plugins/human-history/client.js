@@ -1,8 +1,8 @@
 /**
  * Client half of dsh-human-history.
  *
- * Adds a «人类历史» entry ABOVE the sidebar's New Session row (slot
- * `sidebar.session.action`, a HOC) and a full-screen dialog that lists
+ * Adds a «人类历史» row to the sidebar nav list (slot `sidebar.panellist`, order 1, so
+ * it sits under 新会话 and above the plugin menu) plus a `main` panel that lists
  * the human's own messages grouped by session title, searches them through the Host
  * full-text index, and locates one back into the chat view.
  */
@@ -178,12 +178,10 @@ window.__ModuleLoader__.load({
 .hh-entry-icon{flex:0 0 auto;font-size:14px;line-height:1}
 .hh-entry-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hh-entry.hh-narrow{justify-content:center;padding:6px}
-/* Top entry: the slot owner is the flex row that holds the New Session button,
-   so the wrapper stacks our row above it instead of sitting beside it. */
-.hh-top{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-width:0}
-.hh-top-btn{width:100%}
-.hh-top.hh-top-rail{align-items:center}
-.hh-top.hh-top-rail .hh-top-btn{width:auto}
+/* Sidebar rail glyph: the host draws the row/label, this is only the icon inside it. */
+.hh-rail-icon{display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;background:transparent;color:inherit;font-size:15px;line-height:1;cursor:pointer}
+/* Inline variant of the dialog frame: fills the main panel instead of overlaying. */
+.hh-panel-inline{width:100%;height:100%;max-width:none;max-height:none;border-radius:0;border:0;box-shadow:none}
 .hh-backdrop{position:fixed;inset:0;z-index:2147482600;background:rgba(6,8,12,.52);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:24px}
 .hh-panel{display:flex;flex-direction:column;width:min(1060px,94vw);height:min(88vh,880px);border-radius:16px;overflow:hidden;background:#1c1f26;color:#e7eaf0;box-shadow:0 26px 70px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.08);font-size:13px}
 .hh-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto;flex-wrap:wrap}
@@ -866,8 +864,8 @@ window.__ModuleLoader__.load({
 
       const body = tab === 'cards' ? h(CardsPanel, { t }) : talkBody
 
-      return h('div', { className: 'hh-backdrop', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('title'), onMouseDown: onBackdrop },
-        h('div', { className: 'hh-panel', onMouseDown: (event) => event.stopPropagation() },
+      const inline = Boolean(props && props.inline)
+      const frame = h('div', { className: 'hh-panel' + (inline ? ' hh-panel-inline' : ''), 'aria-label': t('title'), onMouseDown: inline ? undefined : (event) => event.stopPropagation() },
           h('div', { className: 'hh-head' },
             h('div', { className: 'hh-head-title' },
               h('strong', null, t('title')),
@@ -920,9 +918,11 @@ window.__ModuleLoader__.load({
                 }, t('loadMoreGroups'))
               : null,
           ),
-        ),
         toast ? h('div', { className: 'hh-toast' }, toast) : null,
       )
+      return inline
+        ? frame
+        : h('div', { className: 'hh-backdrop', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('title'), onMouseDown: onBackdrop }, frame)
     }
 
     function createLocator(ctx, t) {
@@ -998,46 +998,32 @@ window.__ModuleLoader__.load({
     }
 
 
-    /**
-     * Build the top-of-sidebar entry: `sidebar.session.action` is a HOC wrapping the
-     * New Session row, so this component returns our row stacked above its children.
-     */
-    function createTopEntry(ctx) {
-      function renderTop(props) {
-        const [open, setOpen] = React.useState(false)
-        const wide = !props || props.wide !== false
-        const t = React.useMemo(() => makeTranslator(ctx), [])
-        const locator = React.useMemo(() => createLocator(ctx, t), [t])
-        const close = React.useCallback(() => setOpen(false), [])
-        return h('div', { className: 'hh-top' + (wide ? '' : ' hh-top-rail') },
-          h('button', {
-            type: 'button',
-            className: 'hh-top-btn hh-entry' + (wide ? '' : ' hh-narrow'),
-            title: t('menuHint'),
-            'aria-label': t('menuTitle'),
-            onClick: () => setOpen(true),
-          },
-            h('span', { className: 'hh-entry-icon' }, '\u{1F4AC}'),
-            wide ? h('span', { className: 'hh-entry-label' }, t('menuTitle')) : null,
-          ),
-          props && props.children ? props.children : null,
-          open && typeof document !== 'undefined'
-            ? ReactDOM.createPortal(
-                h(HistoryDialog, { t, onClose: close, locateAndReveal: locator }),
-                document.body,
-              )
-            : null,
-        )
-      }
+    /** The panel's mount id: doubles as the `main` slot key and the sidebar row id. */
+    const PANEL_ID = 'human-history'
 
-      /** A render failure inside a sidebar slot is swallowed upstream, so report it explicitly. */
-      return function HumanHistoryTop(props) {
-        try {
-          return renderTop(props)
-        } catch (error) {
-          report('top-throw', (error && error.stack) || error)
-          return props && props.children ? props.children : null
+    /** `main` slot component: the dialog body rendered inline instead of as a modal. */
+    function createPanelComponent(ctx) {
+      return function HumanHistoryPanel(props) {
+        const t = props && props.t ? props.t : makeTranslator(ctx)
+        const close = props && typeof props.closePanel === 'function' ? props.closePanel : () => {}
+        const locator = React.useMemo(() => createLocator(ctx, t), [t])
+        return h(HistoryDialog, { t, onClose: close, locateAndReveal: locator, inline: true })
+      }
+    }
+
+    /** Sidebar rail glyph: the host draws the row and label, this is the icon it wraps. */
+    function createIconComponent() {
+      return function HumanHistoryIcon(props) {
+        const open = () => {
+          if (props && typeof props.openPanel === 'function') props.openPanel()
         }
+        return h('button', {
+          type: 'button',
+          className: 'hh-rail-icon',
+          title: '人类历史',
+          'aria-label': '人类历史',
+          onClick: open,
+        }, h('span', { 'aria-hidden': 'true' }, '\u{1F4AC}'))
       }
     }
 
@@ -1049,49 +1035,68 @@ window.__ModuleLoader__.load({
         try {
           if (ctx.locale && typeof ctx.locale.register === 'function') ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale');
           ctx.effect(() => installStyles(), 'human-history: styles')
-          // Only `sidebar.session.action` sits above the plugin nav list, and it is a
-          // HOC that wraps the New Session row. Footer stays as a fallback so the
-          // feature survives a slot contract change.
-          const TOP_SPEC = { name: 'sidebar.session.action', id: 'human-history-top', order: 0, locale: NS }
+          // `sidebar.panellist` is the list slot every visible nav row uses (插件/插件市场/
+          // 群聊/…). A row here with a small order lands right under 新会话 — i.e. above
+          // the plugin menu — and it is a plain list scope, not a HOC children table, so
+          // registration actually sticks. Footer stays as the fallback (modal dialog).
           const FOOTER_SPEC = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 30, locale: NS }
           let registeredIn = ''
-          const tryRegister = (slotName, spec, component) => {
+          const registerFooterFallback = () => {
             try {
-              const dispose = ctx.slots.register(spec, component)
+              const dispose = ctx.slots.register(FOOTER_SPEC, createSidebarEntry(ctx))
               if (typeof dispose === 'function') {
-                registeredIn = slotName
-                report('slot-registered', slotName)
+                registeredIn = 'sidebar.footer.action'
+                report('slot-registered', registeredIn)
                 return true
               }
-              report('slot-register-deferred', slotName + ': ' + typeof dispose)
+              report('slot-register-deferred', 'sidebar.footer.action: ' + typeof dispose)
             } catch (error) {
-              report('slot-register-failed', slotName + ': ' + ((error && error.message) || error))
+              report('slot-register-failed', 'sidebar.footer.action: ' + ((error && error.message) || error))
             }
             return false
           }
-          const registerTopOrFooter = () => {
-            if (registeredIn) return true
-            if (tryRegister(TOP_SPEC.name, TOP_SPEC, createTopEntry(ctx))) return true
-            return tryRegister(FOOTER_SPEC.name, FOOTER_SPEC, createSidebarEntry(ctx))
+          const registerPanelEntry = () => {
+            if (typeof ctx.inject !== 'function') {
+              report('no-ctx-inject', null)
+              return false
+            }
+            ctx.inject(['layout'], (pageCtx) => {
+              try {
+                pageCtx.slots.inject('main', () => pageCtx.slots.register({
+                  name: 'main',
+                  key: PANEL_ID,
+                  locale: NS,
+                  inject: () => ({ t: pageCtx.locale.bind(NS) }),
+                }, createPanelComponent(ctx)))
+                pageCtx.slots.inject('sidebar.panellist', () => pageCtx.slots.register({
+                  name: 'sidebar.panellist',
+                  id: PANEL_ID,
+                  order: 1,
+                  label: () => pageCtx.locale.bind(NS)('menuTitle'),
+                  locale: NS,
+                  inject: () => ({ openPanel: () => { if (pageCtx.layout) pageCtx.layout.selectPanel(PANEL_ID) } }),
+                }, createIconComponent()))
+                registeredIn = 'sidebar.panellist'
+                report('slot-registered', registeredIn)
+              } catch (error) {
+                report('panel-register-failed', (error && error.message) || error)
+              }
+            })
+            return true
           }
-          // Declare at slot-declaration time: a registration after the sidebar mounted
-          // produces an item nothing renders.
-          ctx.slots.inject('sidebar.session.action', () => {
-            report('top-inject-fire', null)
-            registerTopOrFooter()
-          })
-          // Never rely on one boot ordering: if inject never fired, try directly later.
+          if (!registerPanelEntry()) registerFooterFallback()
+          // Never rely on one boot ordering: if the panellist row never landed, fall back.
           if (typeof setTimeout === 'function') setTimeout(() => {
             if (!registeredIn) {
-              report('top-inject-never-fired', null)
-              registerTopOrFooter()
+              report('panellist-never-registered', null)
+              registerFooterFallback()
             }
           }, 3000)
           report('apply-done')
           if (typeof setTimeout === 'function' && typeof document !== 'undefined') {
             const check = (ms) => setTimeout(() => {
               try {
-                const found = document.querySelector('.hh-top') || document.querySelector('.hh-entry')
+                const found = document.querySelector('.hh-rail-icon') || document.querySelector('.hh-entry')
                 report(found ? 'entry-present' : 'entry-missing', 'after=' + ms + 'ms')
               } catch (error) {
                 report('entry-check-failed', (error && error.message) || error)

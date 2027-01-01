@@ -1,3 +1,10 @@
+## 0.2.2 — 2027-01-01
+
+- **入口改用 `sidebar.panellist` 列表行**（`order: 1`，与 插件/群聊/视觉创作 同一槽位家族），落在「新会话」之下、插件菜单之上。上一版挂 `sidebar.session.action` HOC 完全不渲染（重启后侧栏无该行，截图实证）。
+- **改为面板形态**：点击后在 `main` 槽打开 `key: 'human-history'` 的面板（`ctx.inject(['layout'])` + `layout.selectPanel('human-history')`，与 `dsh-group-chat` 完全同一手法），对话框抽出 `inline` 变体复用同一份 body（`.hh-panel-inline` 撑满面板、去掉遮罩与圆角）。原来的弹窗保留给 footer 回退路径。
+- 注册顺序：`registerPanelEntry()` 失败（`ctx.inject` 不存在/抛错）→ `registerFooterFallback()`；3 秒后仍未注册再回退一次。诊断字串改为 `slot-registered sidebar.panellist` / `panel-register-failed` / `panellist-never-registered`。
+- 测试：`test/client-shape.test.mjs` 断言 page 级只 inject `main` + `sidebar.panellist`、`sidebar.session.action` 已消失、inline frame 与 `.hh-rail-icon` 存在；22 项通过，`selftest.mjs` 5/5。
+
 ## 0.2.1 — 2027-01-01
 
 - **改名去 scope**：`@dc165015/dsh-human-history` → **`dsh-human-history`**（与 `dsh-topic-card` 同族命名）。旧 scoped 包已 `npm deprecate`，profile 里的旧包须 `remove`。

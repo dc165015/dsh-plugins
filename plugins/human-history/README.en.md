@@ -9,7 +9,7 @@ A DeepSeek Harness sidebar plugin with **one** entry, «Human history», that op
 
 ## What you get
 
-- **One sidebar entry** at the very top of the sidebar — **above the New Session row** (slot `sidebar.session.action`, a HOC that stacks it over the wrapped button), labelled «Human history». Icon only when the sidebar is collapsed. `dsh-topic-card`'s own sidebar row is off by default (`sidebarEntry: true` restores it).
+- **One nav row** named «Human history» in the sidebar list (slot `sidebar.panellist`, `order: 1`), landing **under New Session and above the plugin menu**. It opens a `main` panel (not a modal), keyed `human-history`. Icon only when the sidebar is collapsed. `dsh-topic-card`'s own sidebar row is off by default (`sidebarEntry: true` restores it).
 - **Dialog**: a centered panel on a full-screen backdrop.
   - Header: title, search box (debounced 320 ms, Enter searches immediately, ✕ clears), Close.
   - Body: one block per session — title, working-directory name, creation date, message count; click the block header to expand its human messages.
@@ -56,7 +56,7 @@ node --test test/*.test.mjs   # 18 checks: pure helpers plus five routes on a fa
 node selftest.mjs             # 5 checks, no Host required
 ```
 
-Host half registers read-only routes through `ctx.connection.fetch.register` and resolves services lazily via `ctx.get('sessionQuery')` / `ctx.get('sessionSearch')`, returning explicit error codes instead of failing when a service is absent. Client half registers into `sidebar.session.action` (the HOC that wraps the New Session row, so the entry sits above it; it falls back to `sidebar.footer.action` if that registration fails) and mounts the dialog with `ReactDOM.createPortal`; no build step is involved.
+Host half registers read-only routes through `ctx.connection.fetch.register` and resolves services lazily via `ctx.get('sessionQuery')` / `ctx.get('sessionSearch')`, returning explicit error codes instead of failing when a service is absent. Client half registers inside `ctx.inject(['layout'])`: a `sidebar.panellist` row (`order: 1`) plus the `main` panel (`key: 'human-history'`); it falls back to a modal entry in `sidebar.footer.action` when `ctx.inject` is unavailable or registration throws and mounts the dialog with `ReactDOM.createPortal`; no build step is involved.
 
 ## Privacy
 

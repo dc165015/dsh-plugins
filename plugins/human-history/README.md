@@ -9,7 +9,7 @@
 
 ## 界面
 
-1. **入口**：侧栏最上方、**「新会话」按钮之上**新增一行「人类历史」（槽 `sidebar.session.action`，HOC 包裹原按钮并纵向叠放），侧栏收起时只显示图标。入口只有这一个：`dsh-topic-card` 自己的侧栏行默认关闭（其配置 `sidebarEntry: true` 可单独恢复旧入口）。
+1. **入口**：侧栏导航列表里的一行「人类历史」（槽 `sidebar.panellist`，`order: 1`）——位置在**「新会话」之下、插件菜单之上**；点开后在主区域打开同名的 `main` 面板（不是弹窗），侧栏收起时只显示图标。入口只有这一个：`dsh-topic-card` 自己的侧栏行默认关闭（其配置 `sidebarEntry: true` 可单独恢复旧入口）。
 2. **对话框**：全屏遮罩上的居中面板，结构为
    - Tab 栏：`人话历史` / `人批历史` 两个页签（默认「人话历史」），切换不丢各自状态；
    - 标题栏：`人类历史` + 搜索框（仅「人话历史」页显示；输入即搜，320ms 防抖，回车立即搜，✕ 清空）+「关闭」；
@@ -71,7 +71,7 @@ node --test test/*.test.mjs   # 18 项：纯函数 + 5 条路由（假 ctx 与 s
 node selftest.mjs             # 5 项独立自检，不依赖 Host
 ```
 
-Host 侧关键约定：`apply(ctx, config)` 通过 `ctx.connection.fetch.register` 注册只读路由，服务经 `ctx.get('sessionQuery')` / `ctx.get('sessionSearch')` 惰性探测，缺失时返回明确错误码而不是崩溃。客户端经 `sidebar.session.action`（HOC，槽原位在新会话按钮，故入口排在其之上；注册失败自动回退 `sidebar.footer.action`）注册入口，对话框用 `ReactDOM.createPortal` 挂到 `document.body`，无需构建步骤。
+Host 侧关键约定：`apply(ctx, config)` 通过 `ctx.connection.fetch.register` 注册只读路由，服务经 `ctx.get('sessionQuery')` / `ctx.get('sessionSearch')` 惰性探测，缺失时返回明确错误码而不是崩溃。客户端在 `ctx.inject(['layout'])` 里注册两处：`sidebar.panellist` 的列表行（`order: 1`）+ `main` 的面板（`key: 'human-history'`）；`ctx.inject` 不可用或注册抛错时回退 `sidebar.footer.action` 的弹窗入口，对话框用 `ReactDOM.createPortal` 挂到 `document.body`，无需构建步骤。
 
 ## 隐私
 

@@ -21,10 +21,13 @@ const markers = [
   "'/api/human-history/locate'",
   // locate machinery kept
   "function createLocator(ctx, t)",
-  // entry lives ABOVE the New Session row: the HOC slot wrapping it
-  "const TOP_SPEC = { name: 'sidebar.session.action', id: 'human-history-top', order: 0, locale: NS }",
-  "function createTopEntry(ctx)",
-  "className: 'hh-top' + (wide ? '' : ' hh-top-rail')",
+  // entry lives ABOVE the plugin menu: a `sidebar.panellist` row with a tiny order
+  "const PANEL_ID = 'human-history'",
+  "name: 'sidebar.panellist'",
+  "order: 1,",
+  "name: 'main',",
+  "key: PANEL_ID,",
+  "function createIconComponent()",
   // footer stays as the explicit fallback, never the primary mount
   "const FOOTER_SPEC = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 30, locale: NS }",
 ]
@@ -35,19 +38,22 @@ test('client.js keeps the merged-sidebar markers', () => {
   }
 })
 
-test('client.js mounts the entry on the New Session HOC slot, not on the footer', () => {
-  const injects = client.match(/ctx\.slots\.inject\('([a-z.]+)'/g) || []
-  assert.deepEqual(injects, ["ctx.slots.inject('sidebar.session.action'"], 'only the HOC slot may be injected')
-  const top = client.match(/tryRegister\(TOP_SPEC\.name, TOP_SPEC, createTopEntry\(ctx\)\)/g) || []
-  assert.equal(top.length, 1, 'expected exactly one HOC registration attempt')
-  const footer = client.match(/tryRegister\(FOOTER_SPEC\.name, FOOTER_SPEC, createSidebarEntry\(ctx\)\)/g) || []
-  assert.equal(footer.length, 1, 'footer fallback must exist exactly once')
+test('client.js mounts a panellist row first and only falls back to the footer', () => {
+  const pageInjects = client.match(/pageCtx\.slots\.inject\('([a-z.]+)'/g) || []
+  assert.deepEqual(
+    pageInjects.sort(),
+    ["pageCtx.slots.inject('main'", "pageCtx.slots.inject('sidebar.panellist'"],
+    'the row and its panel are the only page-level slots',
+  )
+  const fallback = client.match(/registerFooterFallback\(\)/g) || []
+  assert.equal(fallback.length, 2, 'one immediate fallback call plus one delayed retry')
+  assert.ok(!client.includes('sidebar.session.action'), 'the HOC slot is gone: it was never registered')
 })
 
-test('client.js passes the wrapped New Session row through', () => {
-  const pass = client.match(/props && props\.children/g) || []
-  assert.ok(pass.length >= 1, 'the HOC must render its children (the New Session button)')
-  assert.ok(client.includes("document.querySelector('.hh-top')"), 'entry check must look for the new wrapper first')
+test('client.js renders the dialog inline inside the main panel', () => {
+  assert.ok(client.includes("className: 'hh-panel' + (inline ? ' hh-panel-inline' : '')"), 'inline frame variant missing')
+  assert.ok(client.includes('inline: true'), 'panel component must request the inline frame')
+  assert.ok(client.includes("document.querySelector('.hh-rail-icon')"), 'entry check must look for the rail glyph')
 })
 
 test('client.js never calls the topic-card attachment route', () => {
