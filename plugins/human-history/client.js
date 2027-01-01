@@ -1,7 +1,8 @@
 /**
  * Client half of dsh-human-history.
  *
- * Adds a «人话历史» entry to the sidebar footer and a full-screen dialog that lists
+ * Adds a «人类历史» entry ABOVE the sidebar's New Session row (slot
+ * `sidebar.session.action`, a HOC) and a full-screen dialog that lists
  * the human's own messages grouped by session title, searches them through the Host
  * full-text index, and locates one back into the chat view.
  */
@@ -20,7 +21,7 @@ try {
 } catch (ignored) {}
 
 window.__ModuleLoader__.load({
-  id: '@dc165015/dsh-human-history',
+  id: 'dsh-human-history',
   factory(require) {
     const React = require('react')
     const ReactDOM = require('react-dom')
@@ -177,6 +178,12 @@ window.__ModuleLoader__.load({
 .hh-entry-icon{flex:0 0 auto;font-size:14px;line-height:1}
 .hh-entry-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hh-entry.hh-narrow{justify-content:center;padding:6px}
+/* Top entry: the slot owner is the flex row that holds the New Session button,
+   so the wrapper stacks our row above it instead of sitting beside it. */
+.hh-top{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-width:0}
+.hh-top-btn{width:100%}
+.hh-top.hh-top-rail{align-items:center}
+.hh-top.hh-top-rail .hh-top-btn{width:auto}
 .hh-backdrop{position:fixed;inset:0;z-index:2147482600;background:rgba(6,8,12,.52);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:24px}
 .hh-panel{display:flex;flex-direction:column;width:min(1060px,94vw);height:min(88vh,880px);border-radius:16px;overflow:hidden;background:#1c1f26;color:#e7eaf0;box-shadow:0 26px 70px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.08);font-size:13px}
 .hh-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto;flex-wrap:wrap}
@@ -990,6 +997,50 @@ window.__ModuleLoader__.load({
       }
     }
 
+
+    /**
+     * Build the top-of-sidebar entry: `sidebar.session.action` is a HOC wrapping the
+     * New Session row, so this component returns our row stacked above its children.
+     */
+    function createTopEntry(ctx) {
+      function renderTop(props) {
+        const [open, setOpen] = React.useState(false)
+        const wide = !props || props.wide !== false
+        const t = React.useMemo(() => makeTranslator(ctx), [])
+        const locator = React.useMemo(() => createLocator(ctx, t), [t])
+        const close = React.useCallback(() => setOpen(false), [])
+        return h('div', { className: 'hh-top' + (wide ? '' : ' hh-top-rail') },
+          h('button', {
+            type: 'button',
+            className: 'hh-top-btn hh-entry' + (wide ? '' : ' hh-narrow'),
+            title: t('menuHint'),
+            'aria-label': t('menuTitle'),
+            onClick: () => setOpen(true),
+          },
+            h('span', { className: 'hh-entry-icon' }, '\u{1F4AC}'),
+            wide ? h('span', { className: 'hh-entry-label' }, t('menuTitle')) : null,
+          ),
+          props && props.children ? props.children : null,
+          open && typeof document !== 'undefined'
+            ? ReactDOM.createPortal(
+                h(HistoryDialog, { t, onClose: close, locateAndReveal: locator }),
+                document.body,
+              )
+            : null,
+        )
+      }
+
+      /** A render failure inside a sidebar slot is swallowed upstream, so report it explicitly. */
+      return function HumanHistoryTop(props) {
+        try {
+          return renderTop(props)
+        } catch (error) {
+          report('top-throw', (error && error.stack) || error)
+          return props && props.children ? props.children : null
+        }
+      }
+    }
+
     /** Report one client-side phase to the host so a failed mount can be read from disk. */
     return {
       inject: ['slots'],
@@ -998,37 +1049,49 @@ window.__ModuleLoader__.load({
         try {
           if (ctx.locale && typeof ctx.locale.register === 'function') ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale');
           ctx.effect(() => installStyles(), 'human-history: styles')
-          const spec = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 30, locale: NS }
-          // Sidebar entry: use slots.inject like topic-card does. Registering after the
-          // sidebar has already mounted produces an item nothing renders, so the
-          // inject callback (declaration time) is the only reliable window.
-          let sidebarRegistered = false
-          const registerSidebar = () => {
-            if (sidebarRegistered) return
+          // Only `sidebar.session.action` sits above the plugin nav list, and it is a
+          // HOC that wraps the New Session row. Footer stays as a fallback so the
+          // feature survives a slot contract change.
+          const TOP_SPEC = { name: 'sidebar.session.action', id: 'human-history-top', order: 0, locale: NS }
+          const FOOTER_SPEC = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 30, locale: NS }
+          let registeredIn = ''
+          const tryRegister = (slotName, spec, component) => {
             try {
-              const dispose = ctx.slots.register(spec, createSidebarEntry(ctx))
-              sidebarRegistered = typeof dispose === 'function'
-              report(sidebarRegistered ? 'slot-registered' : 'slot-register-deferred', typeof dispose)
+              const dispose = ctx.slots.register(spec, component)
+              if (typeof dispose === 'function') {
+                registeredIn = slotName
+                report('slot-registered', slotName)
+                return true
+              }
+              report('slot-register-deferred', slotName + ': ' + typeof dispose)
             } catch (error) {
-              report('slot-register-failed', (error && error.message) || error)
+              report('slot-register-failed', slotName + ': ' + ((error && error.message) || error))
             }
+            return false
           }
-          ctx.slots.inject('sidebar.footer.action', () => {
-            report('slot-inject-fire', null)
-            registerSidebar()
+          const registerTopOrFooter = () => {
+            if (registeredIn) return true
+            if (tryRegister(TOP_SPEC.name, TOP_SPEC, createTopEntry(ctx))) return true
+            return tryRegister(FOOTER_SPEC.name, FOOTER_SPEC, createSidebarEntry(ctx))
+          }
+          // Declare at slot-declaration time: a registration after the sidebar mounted
+          // produces an item nothing renders.
+          ctx.slots.inject('sidebar.session.action', () => {
+            report('top-inject-fire', null)
+            registerTopOrFooter()
           })
           // Never rely on one boot ordering: if inject never fired, try directly later.
           if (typeof setTimeout === 'function') setTimeout(() => {
-            if (!sidebarRegistered) {
-              report('slot-inject-never-fired', null)
-              registerSidebar()
+            if (!registeredIn) {
+              report('top-inject-never-fired', null)
+              registerTopOrFooter()
             }
           }, 3000)
           report('apply-done')
           if (typeof setTimeout === 'function' && typeof document !== 'undefined') {
             const check = (ms) => setTimeout(() => {
               try {
-                const found = document.querySelector('.hh-entry')
+                const found = document.querySelector('.hh-top') || document.querySelector('.hh-entry')
                 report(found ? 'entry-present' : 'entry-missing', 'after=' + ms + 'ms')
               } catch (error) {
                 report('entry-check-failed', (error && error.message) || error)

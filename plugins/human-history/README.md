@@ -9,7 +9,7 @@
 
 ## 界面
 
-1. **入口**：侧栏底部（设置之上）新增一行「人类历史」，侧栏收起时只显示图标。入口只有这一个：`dsh-topic-card` 自己的侧栏行默认关闭（其配置 `sidebarEntry: true` 可单独恢复旧入口）。
+1. **入口**：侧栏最上方、**「新会话」按钮之上**新增一行「人类历史」（槽 `sidebar.session.action`，HOC 包裹原按钮并纵向叠放），侧栏收起时只显示图标。入口只有这一个：`dsh-topic-card` 自己的侧栏行默认关闭（其配置 `sidebarEntry: true` 可单独恢复旧入口）。
 2. **对话框**：全屏遮罩上的居中面板，结构为
    - Tab 栏：`人话历史` / `人批历史` 两个页签（默认「人话历史」），切换不丢各自状态；
    - 标题栏：`人类历史` + 搜索框（仅「人话历史」页显示；输入即搜，320ms 防抖，回车立即搜，✕ 清空）+「关闭」；
@@ -55,13 +55,13 @@
 
 ```bash
 # 从发布地址安装（本机约定：一律用发布包，不用本地 link）
-dsh plugin --profile desktop add @dc165015/dsh-human-history@0.1.0
+dsh plugin --profile desktop add dsh-human-history@0.2.1
 ```
 
 安装后重启 DeepSeek Harness 生效（重启本身按运行侧规则执行）。卸载：
 
 ```bash
-dsh plugin --profile desktop remove @dc165015/dsh-human-history
+dsh plugin --profile desktop remove dsh-human-history
 ```
 
 ## 开发与测试
@@ -71,7 +71,7 @@ node --test test/*.test.mjs   # 18 项：纯函数 + 5 条路由（假 ctx 与 s
 node selftest.mjs             # 5 项独立自检，不依赖 Host
 ```
 
-Host 侧关键约定：`apply(ctx, config)` 通过 `ctx.connection.fetch.register` 注册只读路由，服务经 `ctx.get('sessionQuery')` / `ctx.get('sessionSearch')` 惰性探测，缺失时返回明确错误码而不是崩溃。客户端经 `sidebar.footer.action` 注册入口，对话框用 `ReactDOM.createPortal` 挂到 `document.body`，无需构建步骤。
+Host 侧关键约定：`apply(ctx, config)` 通过 `ctx.connection.fetch.register` 注册只读路由，服务经 `ctx.get('sessionQuery')` / `ctx.get('sessionSearch')` 惰性探测，缺失时返回明确错误码而不是崩溃。客户端经 `sidebar.session.action`（HOC，槽原位在新会话按钮，故入口排在其之上；注册失败自动回退 `sidebar.footer.action`）注册入口，对话框用 `ReactDOM.createPortal` 挂到 `document.body`，无需构建步骤。
 
 ## 隐私
 

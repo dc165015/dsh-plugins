@@ -1,3 +1,11 @@
+## 0.2.1 — 2027-01-01
+
+- **改名去 scope**：`@dc165015/dsh-human-history` → **`dsh-human-history`**（与 `dsh-topic-card` 同族命名）。旧 scoped 包已 `npm deprecate`，profile 里的旧包须 `remove`。
+- **入口上移到侧栏最上方**：改挂 `sidebar.session.action`（HOC，槽位即 `newSessionRow`，新会话按钮所在），组件返回纵向容器 —— 上面是本插件的「人类历史」行，下面原样透传 `children`（新会话按钮）。效果顺序：品牌 → 人类历史 → 新会话 → 插件菜单。
+- `sidebar.footer.action` 降级为**注册失败时的回退**（`tryRegister` 先 HOC 后 footer，成功即锁 `registeredIn`），不再双挂。
+- 新增 `.hh-top` / `.hh-top-btn` / `.hh-top-rail` 样式；`wide=false`（56px rail）只渲染图标并居中。
+- 测试：`test/client-shape.test.mjs` 改为断言「只 inject `sidebar.session.action`」「HOC 注册恰好 1 次」「footer 回退恰好 1 处」「children 透传」；全量 22 项通过，`selftest.mjs` 5/5。
+
 ## 0.2.0 — 2027-01-01
 
 - **合并入口**：侧栏只保留一行「人类历史」，对话框内分两个 Tab ——「人话历史」（原能力全部保留：分组、搜索、复制、定位）与「人批历史」（新增，只读取 `dsh-topic-card` 的 `/api/topic-card/history`：条数统计、提出方、matter、背景 3 行截断、状态徽标、选中项与补充说明、附件名与大小；有待答卡片时每 5 秒自动刷新）。
