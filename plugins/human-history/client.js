@@ -6,9 +6,25 @@
  * the human's own messages grouped by session title, searches them through the Host
  * full-text index, and locates one back into the chat view.
  */
+/* Boot probes write to localStorage as well as the host route: `localStorage`
+ * lands in the Electron profile's LevelDB, so a missing sidebar row can be
+ * diagnosed from disk without opening DevTools. */
+function lsProbe(phase, detail) {
+  try {
+    const key = 'hh:boot'
+    const prev = localStorage.getItem(key)
+    const next = (prev ? prev + ' | ' : '') + Date.now() + ' ' + phase + (detail === undefined || detail === null ? '' : ' ' + String(detail))
+    localStorage.setItem(key, next.length > 1500 ? next.slice(-1500) : next)
+    localStorage.setItem('hh:boot:' + phase, String(detail === undefined ? '' : detail))
+  } catch (error) {
+    /* localStorage may be unavailable; probes must never break the plugin. */
+  }
+}
+
 /* Boot probe: proves whether this bundle file was fetched and executed at all,
  * and reports the first window error if the factory never reaches apply. */
 try {
+  lsProbe('sink', typeof window === 'undefined' ? 'no-window' : 'window-ok')
   const probe = (phase, detail) => {
     try {
       const body = JSON.stringify({ phase, detail: String(detail).slice(0, 400) })
@@ -1032,6 +1048,7 @@ window.__ModuleLoader__.load({
       inject: ['slots'],
       apply(ctx) {
         report('apply-start')
+        lsProbe('apply-start', null)
         try {
           if (ctx.locale && typeof ctx.locale.register === 'function') ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale');
           ctx.effect(() => installStyles(), 'human-history: styles')
@@ -1093,6 +1110,7 @@ window.__ModuleLoader__.load({
             }
           }, 3000)
           report('apply-done')
+          lsProbe('apply-done', registeredIn || 'none')
           if (typeof setTimeout === 'function' && typeof document !== 'undefined') {
             const check = (ms) => setTimeout(() => {
               try {

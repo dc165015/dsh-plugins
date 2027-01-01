@@ -1,3 +1,13 @@
+## 0.2.4
+
+- `package.json` 的 `exports` 增加 `"./package.json"`：客户端模块扫描要按包名解析清单，之前该子路径未导出会解析失败（`ERR_PACKAGE_PATH_NOT_EXPORTED`）。
+- 宿主半边在 `apply` 起始处写一行开机标记到 `%TEMP%/hh-host-boot.log`（时间、pid、入口行数、含 `human` 的入口名）。只用于诊断「宿主到底有没有装载本插件」，失败也静默。
+
+## 0.2.3 — 2027-01-02
+
+- 加 localStorage 探针（`hh:boot` / `hh:boot:<phase>`），因为 0.2.2 上线后侧栏仍无该行，而 `dsh-app://app` 源下 `fetch('/api/...')` 打不到宿主路由，宿主日志里看不到任何客户端足迹。探针写入 Electron 配置目录的 LevelDB，可直接从磁盘读，不需要打开 DevTools。
+- 探针点：bundle 首行 `sink` → `apply-start` → `apply-done`（记录落到的槽位）/ `panel-register-failed` / `panellist-never-registered`；`entry-present|entry-missing` 沿用。
+
 ## 0.2.2 — 2027-01-01
 
 - **入口改用 `sidebar.panellist` 列表行**（`order: 1`，与 插件/群聊/视觉创作 同一槽位家族），落在「新会话」之下、插件菜单之上。上一版挂 `sidebar.session.action` HOC 完全不渲染（重启后侧栏无该行，截图实证）。

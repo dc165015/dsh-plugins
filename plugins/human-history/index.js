@@ -198,7 +198,27 @@ export function eventsOf(snapshot) {
   return []
 }
 
+/* Host boot marker: proves from disk whether the Host half of this plugin was mounted at all,
+ * and (best effort) whether the loader graph carries an entry whose module name is ours.
+ * Writes one line to %TEMP%/hh-host-boot.log and never throws. */
+function hostBootMark(ctx) {
+  try {
+    const names = []
+    try {
+      const loader = typeof ctx.get === 'function' ? ctx.get('loader', false) : undefined
+      const rows = loader && Array.isArray(loader.entries) ? loader.entries : loader && loader.entries && typeof loader.entries === 'object' ? Object.values(loader.entries) : []
+      for (const row of rows) {
+        const name = row && (row.name || (row.options && row.options.name) || row.id)
+        if (typeof name === 'string' && name) names.push(name)
+      }
+    } catch (ignored) {}
+    const line = [new Date().toISOString(), 'pid=' + process.pid, 'entries=' + names.length, 'ours=' + names.filter((n) => n.indexOf('human') !== -1).join('|')].join(' ')
+    fs.appendFileSync(path.join(os.tmpdir(), 'hh-host-boot.log'), line + '\n')
+  } catch (ignored) {}
+}
+
 export function apply(ctx, config = {}) {
+  hostBootMark(ctx)
   hostMark('apply-start', `keys=${JSON.stringify(Object.keys(config || {}))}`)
   const pageDefault = intParam(config && config.pageSize, DEFAULT_PAGE, 10, MAX_PAGE)
   /** sessionId -> { at, items, total, title } */
