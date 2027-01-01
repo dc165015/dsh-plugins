@@ -735,17 +735,23 @@ window.__ModuleLoader__.load({
       ), document.body);
     }
 
+    const SHOW_SIDEBAR_ENTRY = false
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, DICT), 'topic-card: locale');
         ctx.effect(() => installStyles(), 'topic-card: styles');
-        ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
-          name: 'sidebar.footer.action',
-          id: 'topic-card-history',
-          order: 10,
-          locale: NS,
-        }, HistoryEntry));
+        // 0.2.5: the sidebar history row moved into @dc165015/dsh-human-history («人类历史», Tab 人批历史).
+        // Flip SHOW_SIDEBAR_ENTRY to true to restore the standalone row (其数据源与接口完全不变).
+        if (SHOW_SIDEBAR_ENTRY) {
+          ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+            name: 'sidebar.footer.action',
+            id: 'topic-card-history',
+            order: 10,
+            locale: NS,
+          }, HistoryEntry));
+        }
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
           id: 'topic-card',

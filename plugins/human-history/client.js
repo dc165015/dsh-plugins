@@ -33,8 +33,30 @@ window.__ModuleLoader__.load({
 
     const DICT = {
       zh: {
-        menuTitle: '人话历史',
-        menuHint: '按会话标题分组查看你发过的全部人类发言，可搜索并可定位到原对话',
+        menuTitle: '人类历史',
+        menuHint: '你的发言 + 选题卡记录：按会话标题分组浏览、可搜索、可定位回原对话',
+        tabTalk: '人话历史',
+        tabCards: '人批历史',
+        cardsLoading: '正在读取选题卡记录…',
+        cardsEmpty: '还没有选题卡记录',
+        cardsUnavailable: '选题卡插件未启用或不可用',
+        cardsFailed: '读取选题卡记录失败：{code}',
+        cardsRefresh: '刷新',
+        cardsTotal: '共 {n} 张',
+        cardsPending: '待答 {n}',
+        cardsAnswered: '已答 {n}',
+        cardsDismissed: '已关闭 {n}',
+        cardsTimeout: '超时 {n}',
+        cardsRemaining: '剩 {m} 分钟',
+        cardsNoMatter: '（无题）',
+        cardsSelected: '已选',
+        cardsCustom: '补充',
+        cardsAttachments: '附件 {n}',
+        statusPending: '待答',
+        statusAnswered: '已答',
+        statusDismissed: '已关闭',
+        statusTimeout: '超时',
+        statusAborted: '已中止',
         title: '人话历史',
         subtitle: '按会话标题分组的你的发言',
         close: '关闭',
@@ -79,7 +101,29 @@ window.__ModuleLoader__.load({
       },
       en: {
         menuTitle: 'Human history',
-        menuHint: 'Every message you typed, grouped by session title; searchable and locatable in the chat',
+        menuHint: 'Your messages plus topic-card records: grouped, searchable, locatable in the chat',
+        tabTalk: 'Human messages',
+        tabCards: 'Topic cards',
+        cardsLoading: 'Loading topic-card records…',
+        cardsEmpty: 'No topic-card records yet',
+        cardsUnavailable: 'Topic-card plugin is not enabled or unavailable',
+        cardsFailed: 'Failed to load topic-card records: {code}',
+        cardsRefresh: 'Refresh',
+        cardsTotal: '{n} cards',
+        cardsPending: 'pending {n}',
+        cardsAnswered: 'answered {n}',
+        cardsDismissed: 'dismissed {n}',
+        cardsTimeout: 'timed out {n}',
+        cardsRemaining: '{m} min left',
+        cardsNoMatter: '(no matter)',
+        cardsSelected: 'selected',
+        cardsCustom: 'note',
+        cardsAttachments: '{n} attachment(s)',
+        statusPending: 'pending',
+        statusAnswered: 'answered',
+        statusDismissed: 'dismissed',
+        statusTimeout: 'timed out',
+        statusAborted: 'aborted',
         title: 'Human history',
         subtitle: 'Your own messages, grouped by session title',
         close: 'Close',
@@ -169,6 +213,23 @@ window.__ModuleLoader__.load({
 .hh-msg:hover .hh-msg-actions,.hh-msg:focus-within .hh-msg-actions{opacity:1}
 .hh-mini{padding:2px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#b9c0cd;font-size:11.5px;cursor:pointer;white-space:nowrap}
 .hh-mini:hover{background:rgba(76,141,255,.22);border-color:rgba(76,141,255,.5);color:#e8f0ff}
+.hh-tabs{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:8px 12px 0;flex-wrap:wrap}
+.hh-tab{appearance:none;border:1px solid transparent;background:transparent;color:#8890a0;font-family:inherit;font-size:12.5px;padding:7px 12px;border-radius:8px;cursor:pointer}
+.hh-tab:hover{color:#e6e9ef;background:rgba(255,255,255,.04)}
+.hh-tab.is-active{color:#fff;background:rgba(76,141,255,.16);border-color:rgba(76,141,255,.55)}
+.hh-cards{display:flex;flex-direction:column;gap:8px}
+.hh-card-counts{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:#8890a0;padding:2px 0 6px}
+.hh-card{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.02)}
+.hh-card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#8890a0}
+.hh-card-dot{width:7px;height:7px;border-radius:50%;background:#8890a0}
+.hh-card-dot.is-answered{background:#3ddc84}
+.hh-card-dot.is-dismissed{background:#e0b252}
+.hh-card-dot.is-timeout{background:#ff6b6b}
+.hh-card-dot.is-aborted{background:#9aa0ae}
+.hh-card-matter{font-size:13px;color:#e6e9ef;font-weight:600;line-height:1.5}
+.hh-card-bg{font-size:11.5px;color:#9aa0ae;line-height:1.55;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hh-card-meta{font-size:11.5px;color:#c7ccd6}
+.hh-card-attach{font-size:11px;color:#8890a0}
 .hh-mini[disabled]{opacity:.5;cursor:default}
 .hh-text{white-space:pre-wrap;word-break:break-word;line-height:1.55;color:#dbe0e9;font-size:13px}
 .hh-text-clamped{max-height:132px;overflow:hidden;mask-image:linear-gradient(180deg,#000 62%,transparent 100%)}
@@ -533,9 +594,95 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function statusLabel(t, status) {
+      if (status === 'answered') return t('statusAnswered')
+      if (status === 'dismissed') return t('statusDismissed')
+      if (status === 'timeout') return t('statusTimeout')
+      if (status === 'aborted') return t('statusAborted')
+      return t('statusPending')
+    }
+
+    function CardRow(props) {
+      const { entry, t } = props
+      const status = entry.status || 'pending'
+      const attachments = Array.isArray(entry.attachments) ? entry.attachments : []
+      const selectedText = typeof entry.selected === 'number' ? t('cardsSelected') + ' ' + String(entry.selected + 1) : ''
+      const customText = typeof entry.custom === 'string' && entry.custom ? t('cardsCustom') + ': ' + entry.custom : ''
+      const remain = status === 'pending' && typeof entry.remainingMs === 'number' && entry.remainingMs > 0
+        ? t('cardsRemaining', { m: Math.max(1, Math.round(entry.remainingMs / 60000)) })
+        : ''
+      return h('div', { className: 'hh-card' },
+        h('div', { className: 'hh-card-head' },
+          h('span', { className: 'hh-card-dot is-' + status }),
+          h('span', null, statusLabel(t, status)),
+          h('span', null, formatTime(entry.createdAt)),
+          entry.proposer ? h('span', null, String(entry.proposer)) : null,
+          remain ? h('span', null, remain) : null,
+        ),
+        h('div', { className: 'hh-card-matter' }, entry.matter || t('cardsNoMatter')),
+        entry.background ? h('div', { className: 'hh-card-bg' }, String(entry.background)) : null,
+        (selectedText || customText)
+          ? h('div', { className: 'hh-card-meta' }, [selectedText, customText].filter(Boolean).join(' · '))
+          : null,
+        attachments.length
+          ? h('div', { className: 'hh-card-attach' },
+              t('cardsAttachments', { n: attachments.length }) + ': ' +
+              attachments.map((item) => String(item.name || '') + (item.size ? ' (' + Math.round(Number(item.size) / 1024) + ' KB)' : '')).join('、'))
+          : null,
+      )
+    }
+
+    function CardsPanel(props) {
+      const { t } = props
+      const [state, setState] = React.useState({ status: 'loading', counts: null, entries: [], error: '' })
+      const pending = state.counts ? Number(state.counts.pending) || 0 : 0
+      const load = React.useCallback(async () => {
+        const out = await getJSON('/api/topic-card/history', { limit: 200 })
+        if (!out.ok) {
+          const unavailable = /404|not%20found|not found/i.test(String(out.error))
+          setState({ status: unavailable ? 'unavailable' : 'error', counts: null, entries: [], error: out.error })
+          return
+        }
+        const payload = out.payload || {}
+        setState({
+          status: 'ready',
+          counts: payload.counts || null,
+          entries: Array.isArray(payload.entries) ? payload.entries : [],
+          error: '',
+        })
+      }, [])
+      React.useEffect(() => { load() }, [load])
+      React.useEffect(() => {
+        if (state.status !== 'ready' || pending <= 0) return undefined
+        const handle = setInterval(load, 5000)
+        return () => clearInterval(handle)
+      }, [state.status, pending, load])
+      if (state.status === 'loading') return h(Status, null, t('cardsLoading'))
+      if (state.status === 'unavailable') return h(Status, { error: true }, t('cardsUnavailable'))
+      if (state.status === 'error') return h(Status, { error: true }, t('cardsFailed', { code: state.error }))
+      const counts = state.counts || {}
+      const parts = []
+      if (counts.total) parts.push(t('cardsTotal', { n: counts.total }))
+      if (counts.pending) parts.push(t('cardsPending', { n: counts.pending }))
+      if (counts.answered) parts.push(t('cardsAnswered', { n: counts.answered }))
+      if (counts.dismissed) parts.push(t('cardsDismissed', { n: counts.dismissed }))
+      if (counts.timeout) parts.push(t('cardsTimeout', { n: counts.timeout }))
+      return h('div', { className: 'hh-cards' },
+        h('div', { className: 'hh-card-counts' },
+          h('span', null, parts.length ? parts.join(' · ') : t('cardsTotal', { n: 0 })),
+          h('span', { className: 'hh-spacer' }),
+          h('button', { type: 'button', className: 'hh-mini', onClick: load }, t('cardsRefresh')),
+        ),
+        state.entries.length
+          ? state.entries.map((entry) => h(CardRow, { key: entry.id, entry, t }))
+          : h(Status, null, t('cardsEmpty')),
+      )
+    }
+
     function HistoryDialog(props) {
       const { t, onClose, locateAndReveal } = props
       const [mode, setMode] = React.useState('groups')
+      const [tab, setTab] = React.useState('talk')
       const [groups, setGroups] = React.useState({ status: 'loading', items: [], total: 0, offset: 0, hasMore: false, error: '' })
       const [query, setQuery] = React.useState('')
       const [search, setSearch] = React.useState({ status: 'idle', groups: [], total: 0, degraded: false, error: '', query: '' })
@@ -696,7 +843,7 @@ window.__ModuleLoader__.load({
               }))
             : h(Status, null, t('groupsEmpty'))
 
-      const body = mode === 'search'
+      const talkBody = mode === 'search'
         ? (search.status === 'loading'
             ? h(Status, null, t('searching'))
             : search.status === 'error'
@@ -710,6 +857,8 @@ window.__ModuleLoader__.load({
                   ))
         : groupsBody
 
+      const body = tab === 'cards' ? h(CardsPanel, { t }) : talkBody
+
       return h('div', { className: 'hh-backdrop', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('title'), onMouseDown: onBackdrop },
         h('div', { className: 'hh-panel', onMouseDown: (event) => event.stopPropagation() },
           h('div', { className: 'hh-head' },
@@ -717,7 +866,7 @@ window.__ModuleLoader__.load({
               h('strong', null, t('title')),
               h('span', { className: 'hh-head-sub' }, mode === 'search' ? t('searchHint') : t('subtitle')),
             ),
-            h('div', { className: 'hh-search' },
+            tab === 'talk' ? h('div', { className: 'hh-search' },
               h('span', { style: { opacity: .6 } }, '🔍'),
               h('input', {
                 ref: inputRef,
@@ -730,17 +879,33 @@ window.__ModuleLoader__.load({
                 },
               }),
               searchValue ? h('button', { type: 'button', className: 'hh-iconbtn', title: t('clearSearch'), onClick: () => { setQuery(''); if (inputRef.current) inputRef.current.focus() } }, '✕') : null,
-            ),
+            ) : null,
             h('button', { type: 'button', className: 'hh-close', onClick: onClose }, t('close')),
+          ),
+          h('div', { className: 'hh-tabs', role: 'tablist' },
+            h('button', {
+              type: 'button',
+              className: 'hh-tab' + (tab === 'talk' ? ' is-active' : ''),
+              role: 'tab',
+              'aria-selected': tab === 'talk',
+              onClick: () => setTab('talk'),
+            }, t('tabTalk')),
+            h('button', {
+              type: 'button',
+              className: 'hh-tab' + (tab === 'cards' ? ' is-active' : ''),
+              role: 'tab',
+              'aria-selected': tab === 'cards',
+              onClick: () => setTab('cards'),
+            }, t('tabCards')),
           ),
           h('div', { className: 'hh-body' }, body),
           h('div', { className: 'hh-foot' },
             h('span', null, t('footerHint')),
             h('span', { className: 'hh-spacer' }),
-            mode === 'groups' && groups.status === 'ready'
+            tab === 'talk' && mode === 'groups' && groups.status === 'ready'
               ? h('span', null, t('groupsProgress', { n: groups.items.length, total: groups.total }))
               : null,
-            mode === 'groups' && groups.hasMore
+            tab === 'talk' && mode === 'groups' && groups.hasMore
               ? h('button', {
                   type: 'button',
                   className: 'hh-mini',

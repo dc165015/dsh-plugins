@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Human history",
-    "description": "Sidebar «Human history» menu: lists every message you typed, grouped by session title, with full-text search and one-click locate back into the original conversation."
+    "description": "Sidebar entry «Human history» with two tabs: human messages grouped by session title (full-text search, click-to-locate) and topic-card records (status, options, notes, attachments)."
   }
 }

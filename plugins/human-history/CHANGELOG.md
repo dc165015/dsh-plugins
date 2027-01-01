@@ -1,3 +1,11 @@
+## 0.2.0 — 2027-01-01
+
+- **合并入口**：侧栏只保留一行「人类历史」，对话框内分两个 Tab ——「人话历史」（原能力全部保留：分组、搜索、复制、定位）与「人批历史」（新增，只读取 `dsh-topic-card` 的 `/api/topic-card/history`：条数统计、提出方、matter、背景 3 行截断、状态徽标、选中项与补充说明、附件名与大小；有待答卡片时每 5 秒自动刷新）。
+- 与 `dsh-topic-card@0.2.5` 配合：该插件侧栏行默认关闭（`sidebarEntry: false`），其 `topic_card` 工具与接口不变。
+- 数据源不可用（未装/未启用）时 Tab2 显示「选题卡插件未启用或不可用」，Tab1 不受影响。
+- 新增 `test/client-shape.test.mjs`：文本级冒烟，断言 Tab、卡片面板与 `/api/topic-card/history` 等关键标记未被误删。
+- 未改 host：`/api/human-history/*` 五个只读路由与 18 项 host 测试保持不变。
+
 ## 0.1.12 — 2027-01-01
 
 - **开机看门狗自证明**：宿主侧新增 `webserver/index-inject` 注入的内联脚本 `WATCHDOG`。它包住 `window.__ModuleLoader__.load` 记录所有被接受的模块 id，挂 `error` / `unhandledrejection`，并在页面 load 后 800ms 用 `sendBeacon` 向 `POST /api/human-history/loaded` 上报 `{registered,hasTarget,bootKeys,bootHasTarget,urls}`。意义：本插件的 client 半若**完全不执行**，常规诊断（靠 client 自己 POST）永远静默；看门狗在 client 之外，能回答“loader 有没有收到我们这行”“`__DSH_BOOT__` 的预载批次里有没有 human-history 的 URL”。

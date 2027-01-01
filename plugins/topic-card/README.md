@@ -111,3 +111,8 @@ node selftest.mjs
 ## 许可
 
 MIT © dc165015
+
+## 0.2.5 起：侧栏入口已合并
+
+侧栏的「人批历史」行默认不再出现 —— 它已并入 `@dc165015/dsh-human-history@0.2.0` 的统一入口「人类历史」的第二个 Tab（「人批历史」，只读同一份 `history.json`）。
+需要旧入口时把 `client.js` 顶部的 `SHOW_SIDEBAR_ENTRY` 改成 `true` 即可；`topic_card` 工具与所有接口不受影响。

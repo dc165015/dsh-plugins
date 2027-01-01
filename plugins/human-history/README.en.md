@@ -1,12 +1,15 @@
 # dsh-human-history
 
-A DeepSeek Harness sidebar plugin that lists **only the messages you yourself typed**, grouped by session title, with full-text search and one-click locate back into the chat view.
+A DeepSeek Harness sidebar plugin with **one** entry, «Human history», that opens a dialog with **two tabs**:
+
+- **Human messages** — only the messages you yourself typed, grouped by session title, with full-text search and one-click locate back into the chat view.
+- **Topic cards** — the `dsh-topic-card` approval records (proposer, matter, background, status pending/answered/dismissed/timed-out/aborted, selected option and note, attachment names and sizes). Read-only; refreshes every 5 s while a card is pending.
 
 > Read-only: it reads session logs and the full-text index; it writes nothing, modifies nothing, and sends nothing out of the machine.
 
 ## What you get
 
-- **Sidebar entry** under the sidebar footer actions (above Settings). Icon only when the sidebar is collapsed.
+- **One sidebar entry** under the footer actions (above Settings), labelled «Human history». Icon only when the sidebar is collapsed. `dsh-topic-card`'s own sidebar row is off by default (`sidebarEntry: true` restores it).
 - **Dialog**: a centered panel on a full-screen backdrop.
   - Header: title, search box (debounced 320 ms, Enter searches immediately, ✕ clears), Close.
   - Body: one block per session — title, working-directory name, creation date, message count; click the block header to expand its human messages.
