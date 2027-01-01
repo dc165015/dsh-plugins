@@ -1,3 +1,8 @@
+## 0.2.5
+
+- 修复致命缺陷：客户端 `apply` 首行调用 `report('apply-start')`，但 `report` 从未定义，导致每次激活都在第一步抛 `ReferenceError`，插件纤程被判失败、侧栏永不出现该行。现补上 `report(phase, detail)`（只写 localStorage，`dsh-app://` 源下的 beacon 打不到宿主）。
+- 该缺陷自 0.2.2 起一直存在，之前归因于「行没进客户端清单」的判断作废：行一直都在清单里，只是 apply 立刻抛错。
+
 ## 0.2.4
 
 - `package.json` 的 `exports` 增加 `"./package.json"`：客户端模块扫描要按包名解析清单，之前该子路径未导出会解析失败（`ERR_PACKAGE_PATH_NOT_EXPORTED`）。

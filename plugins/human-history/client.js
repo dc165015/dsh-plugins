@@ -21,6 +21,13 @@ function lsProbe(phase, detail) {
   }
 }
 
+/* Phase reporter used by both halves of the client: localStorage survives into the
+ * Electron profile's LevelDB, while `sendBeacon('/api/·')` from `dsh-app://app` cannot
+ * reach the Host gateway. Storage-only keeps a single, readable trail. */
+function report(phase, detail) {
+  lsProbe(phase, detail)
+}
+
 /* Boot probe: proves whether this bundle file was fetched and executed at all,
  * and reports the first window error if the factory never reaches apply. */
 try {
