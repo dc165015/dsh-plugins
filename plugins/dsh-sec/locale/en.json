@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "sec · Team secretary",
+    "description": "Owns the division of labour for seven agents: routes each request to the right member (eve / vis / rev / dev / tdx / ind), relays conclusions with source and date, records every member's responsibilities and produced documents/data in a handoff ledger kept in sync with the handoff document, and runs a daily self-evolution loop on its own prompt. It does not judge catalysts, macro regime, single stocks, industry structure, data sources or trading-system code.",
+    "detail": "docs/DETAIL.md"
+  }
+}

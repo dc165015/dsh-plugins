@@ -1,0 +1,12 @@
+# dsh-sec — 团队秘书（sec / secretary）
+#
+# 注册一个 Host 插件，向 ctx.skills 注入 runtime skill「sec」。
+# 技能正文来自本包的 SKILL.md，队伍名册/分工矩阵/转达协议在 references/，
+# 可执行代码与交接数据在 D:\股票\学习\sec（sec.py / 名册.json / 交接簿.json）。
+#
+# 安装：dsh plugin --profile desktop add @dc165015/dsh-sec@0.2.21
+#       并把 "@dc165015/dsh-sec" 加入 profile package.json 的 dsh.profile.bundles，重启 DSH 生效。
+- insert:
+    - id: sec
+      name: "@dc165015/dsh-sec"
+      config: {}

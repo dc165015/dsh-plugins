@@ -1,0 +1,69 @@
+{
+  "name": "@dc165015/dsh-sec",
+  "version": "0.2.22",
+  "private": false,
+  "type": "module",
+  "description": "sec (secretary) — team secretary / dispatch agent for DeepSeek Harness: owns the team roster and division of labour (who does what, what each member outputs and where it lands), routes questions to the right member (eve / vis / rev / dev / tdx / ind), relays state between workstreams, and keeps the handoff ledger so every member's responsibilities and produced documents/data are recorded in one place. Runs a daily self-evolution loop on its own prompt (anomaly scan -> casebook -> proposal -> upgrade). It does not judge catalysts, macro regime, single stocks, industry structure, data sources or trading-system code.",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "a-share",
+    "team",
+    "secretary",
+    "dispatch",
+    "handoff",
+    "skill",
+    "sec"
+  ],
+  "engines": {
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "SKILL.md",
+    "CHANGELOG.md",
+    "locale/*.json",
+    "scripts",
+    "references",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "!*.bak*",
+    "!*.bak_*",
+    "!**/*.bak*",
+    "!**/*.bak_*",
+    "!*.snap*",
+    "!**/*.snap*",
+    "!*.orphan*",
+    "!**/*.orphan*",
+    "!*.superseded_*",
+    "!**/*.superseded_*",
+    "!**/__pycache__/**",
+    "!**/*.pyc",
+    "!*.tmp",
+    "!**/*.tmp",
+    "!*.bak*"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dc165015/dsh-plugins.git",
+    "directory": "plugins/dsh-sec"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
