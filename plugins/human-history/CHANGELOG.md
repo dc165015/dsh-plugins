@@ -1,3 +1,27 @@
+## 0.1.12 — 2027-01-01
+
+- **开机看门狗自证明**：宿主侧新增 `webserver/index-inject` 注入的内联脚本 `WATCHDOG`。它包住 `window.__ModuleLoader__.load` 记录所有被接受的模块 id，挂 `error` / `unhandledrejection`，并在页面 load 后 800ms 用 `sendBeacon` 向 `POST /api/human-history/loaded` 上报 `{registered,hasTarget,bootKeys,bootHasTarget,urls}`。意义：本插件的 client 半若**完全不执行**，常规诊断（靠 client 自己 POST）永远静默；看门狗在 client 之外，能回答“loader 有没有收到我们这行”“`__DSH_BOOT__` 的预载批次里有没有 human-history 的 URL”。
+- 宿主侧 `ctx.on('webserver/index-inject', …)` 带 `typeof ctx.on === 'function'` 守卫与 `ctx.off` 清理，测试的假 ctx 不受影响（18/18 仍通过）。
+- 无 UI 改动。
+
+## 0.1.11 — 2027-01-01
+
+- `inject` 精简为单依赖 `@deepseek-ai/dsh-client-ui-workspace`（只用到 `slots`）；`apply` 改成先注册、注册抛错时只告警不整体失败，并补 3 秒兜底重试与 `.hh-entry` 存在性自检回写。
+
+## 0.1.10 — 2027-01-01
+
+- 移除 `@deepseek-ai/dsh-client-locale` 依赖：侧栏行文案改为内联中英双语文案，`apply` 不再调 `ctx.locale.register`（此前该服务按 `uiRuntime?` 注入顺序激活，先于 opinion 插件 apply 时 `ctx.get('locale')` 为 undefined，等于整段 apply 静默失败）。
+
+## 0.1.9 — 2027-01-01
+
+- **修 client 不加载**：`dsh.client.inject` 补 `@deepseek-ai/dsh-client-ui-layout`（与 dsh-topic-card 同一组：layout → locale → workspace）。缺 layout 时客户端模块在图里排到 react 分片之后，`require('react')` 直接失败，模块既不执行也不报错（表现为：host 有 `HOST apply-done`、client 一行日志都没有）。
+- 仍无 UI 改动；外观点评的修复见 0.1.7。
+
+## 0.1.8 — 2027-01-01
+
+- **加 host 侧落盘标记**：`index.js` 在模块 import 时写一行 `HOST import pid=…`，`apply` 开头写 `HOST apply-start keys=[…]`、结尾写 `HOST apply-done routes=6`，异常时 `HOST apply-throw <stack>`。此前所有诊断都由 client 通过 `POST /api/human-history/diag` 回写，host 没挂载时整条链路静默，无法区分“client 没加载”与“host 没挂载” —— 这一版把这两种情况分开。
+- 无功能改动、无 UI 改动。
+
 ## 0.1.7 — 2027-01-01
 
 - **侧栏项改成和「人批历史」同一条长条**：直接照抄 topic-card 的 `.tc-hist-entry` 度量（`padding 6px 8px`、`gap 6px`、`border 1px solid transparent`、`border-radius var(--dsw-radius-md,8px)`、`font-size 13px`、`color var(--dsw-alias-label-secondary)`、hover 才 `var(--dsw-alias-bg-layer-2)`），去掉此前的 `opacity:.86`、固定 `18px` 图标盒与任何自带底色 —— 之前那版看起来像“圆形边角的短方块”。

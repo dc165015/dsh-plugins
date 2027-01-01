@@ -19,6 +19,17 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 const DIAG_PATH = join(homedir(), '.dsh', 'human-history-diag.log')
+
+/** Host-side breadcrumbs written straight to disk: the client's POST cannot prove that
+ * the host half mounted at all, so import/apply phases are recorded here instead. */
+function hostMark(phase, detail) {
+  try {
+    mkdirSync(dirname(DIAG_PATH), { recursive: true })
+    appendFileSync(DIAG_PATH, `${new Date().toISOString()} HOST ${phase}${detail === undefined ? '' : ' ' + String(detail).slice(0, 400)}\n`, 'utf8')
+  } catch {}
+}
+
+hostMark('import', `pid=${typeof process === 'object' && process && process.pid ? process.pid : '?'}`)
 const DIAG_MAX_BYTES = 256 * 1024
 
 const DEFAULT_PAGE = 100
@@ -188,6 +199,7 @@ export function eventsOf(snapshot) {
 }
 
 export function apply(ctx, config = {}) {
+  hostMark('apply-start', `keys=${JSON.stringify(Object.keys(config || {}))}`)
   const pageDefault = intParam(config && config.pageSize, DEFAULT_PAGE, 10, MAX_PAGE)
   /** sessionId -> { at, items, total, title } */
   const cache = new Map()
@@ -610,15 +622,46 @@ export function apply(ctx, config = {}) {
     return json({ ok: true })
   }
 
+
+/** Inline watchdog: runs before any plugin bundle, so it still reports when our own
+ * client bundle never executes. It records which module ids the loader accepted,
+ * whether __DSH_BOOT__ carries a human-history row, and any window-level error. */
+const WATCHDOG = `(()=>{const R='/api/human-history/loaded';const T='@dc165015/dsh-human-history';
+const send=(phase,detail)=>{try{const b=JSON.stringify({phase,detail:String(detail).slice(0,700)});navigator.sendBeacon(R,new Blob([b],{type:'application/json'}))}catch(e){}};
+const seen=[];
+try{const q=window.__ModuleLoader__;if(q&&typeof q.load==='function'){const o=q.load.bind(q);q.load=(reg)=>{try{seen.push(reg&&String(reg.id))}catch(e){};return o(reg)}}else{send('WD-no-loader',typeof q)}}catch(e){send('WD-wrap-error',e&&e.message)}
+window.addEventListener('error',(ev)=>send('WD-error',(ev&&ev.message)||'error'));
+window.addEventListener('unhandledrejection',(ev)=>send('WD-rejection',(ev&&ev.reason&&(ev.reason.message||ev.reason))||'rejection'));
+const report=()=>{let keys=[],urls=[],has=false;try{const g=window.__DSH_BOOT__;keys=g?Object.keys(g):[];const raw=JSON.stringify(g||{});has=raw.indexOf('dsh-human-history')!==-1;const bs=(g&&Array.isArray(g.batches)?g.batches:[]);urls=bs.map(b=>String(b&&b.url)).filter(u=>u.indexOf('human-history')!==-1)}catch(e){keys=['read-error:'+(e&&e.message)]}
+send('WD-state',JSON.stringify({registered:seen,hasTarget:seen.indexOf(T)!==-1,bootKeys:keys,bootHasTarget:has,urls}))};
+if(document.readyState==='complete')setTimeout(report,800);else window.addEventListener('load',()=>setTimeout(report,800))})()`
+
   ctx.effect(() => {
     const disposers = [
       ctx.connection.fetch.register({ path: '/api/human-history/diag', methods: ['POST'], requestBody: 'buffered', fetch: diagHandler }),
+      ctx.connection.fetch.register({ path: '/api/human-history/loaded', methods: ['POST'], requestBody: 'buffered', fetch: diagHandler }),
       ctx.connection.fetch.register({ path: '/api/human-history/groups', methods: ['GET'], requestBody: 'buffered', fetch: guarded(groupsHandler) }),
       ctx.connection.fetch.register({ path: '/api/human-history/messages', methods: ['GET'], requestBody: 'buffered', fetch: guarded(messagesHandler) }),
       ctx.connection.fetch.register({ path: '/api/human-history/search', methods: ['GET'], requestBody: 'buffered', fetch: guarded(searchHandler) }),
       ctx.connection.fetch.register({ path: '/api/human-history/locate', methods: ['GET'], requestBody: 'buffered', fetch: guarded(locateHandler) }),
       ctx.connection.fetch.register({ path: '/api/human-history/health', methods: ['GET'], requestBody: 'buffered', fetch: guarded(healthHandler) }),
     ]
+    const onIndexInject = (table) => {
+      try {
+        table.push({ kind: 'script', placement: 'head', text: WATCHDOG })
+        hostMark('watchdog-injected', 'ok')
+      } catch (error) {
+        hostMark('watchdog-error', error && error.message)
+      }
+    }
+    if (typeof ctx.on === 'function') {
+      ctx.on('webserver/index-inject', onIndexInject)
+      disposers.push(() => {
+        try {
+          if (typeof ctx.off === 'function') ctx.off('webserver/index-inject', onIndexInject)
+        } catch {}
+      })
+    }
     return () => {
       for (const dispose of disposers) if (typeof dispose === 'function') dispose()
     }
@@ -628,4 +671,19 @@ export function apply(ctx, config = {}) {
     cache.clear()
     titleCache.clear()
   }, 'human-history: cache cleanup')
+  try {
+    const cm = typeof ctx.get === 'function' ? ctx.get('clientModules', false) : undefined
+    if (cm && typeof cm.graph === 'function') {
+      const g = cm.graph()
+      const rows = (g && Array.isArray(g.entries) ? g.entries : [])
+        .filter((row) => row && /human-history|topic-card/.test(String(row.id)))
+        .map((row) => ({ id: row.id, rev: row.rev, inject: row.inject, external: row.external, immediate: row.immediately }))
+      hostMark('graph', JSON.stringify({ rev: g && g.rev, rows }).slice(0, 1500))
+    } else {
+      hostMark('graph', 'clientModules unavailable')
+    }
+  } catch (error) {
+    hostMark('graph-error', error && error.message)
+  }
+  hostMark('apply-done', 'routes=7')
 }

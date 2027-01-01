@@ -5,6 +5,20 @@
  * the human's own messages grouped by session title, searches them through the Host
  * full-text index, and locates one back into the chat view.
  */
+/* Boot probe: proves whether this bundle file was fetched and executed at all,
+ * and reports the first window error if the factory never reaches apply. */
+try {
+  const probe = (phase, detail) => {
+    try {
+      const body = JSON.stringify({ phase, detail: String(detail).slice(0, 400) })
+      if (navigator && typeof navigator.sendBeacon === 'function') navigator.sendBeacon('/api/human-history/loaded', new Blob([body], { type: 'application/json' }))
+    } catch (ignored) {}
+  }
+  probe('CLIENT-boot', location.href)
+  window.addEventListener('error', (event) => probe('CLIENT-error', (event && event.message) || 'unknown'))
+  window.addEventListener('unhandledrejection', (event) => probe('CLIENT-rejection', (event && event.reason && (event.reason.message || event.reason)) || 'unknown'))
+} catch (ignored) {}
+
 window.__ModuleLoader__.load({
   id: '@dc165015/dsh-human-history',
   factory(require) {
@@ -813,11 +827,11 @@ window.__ModuleLoader__.load({
 
     /** Report one client-side phase to the host so a failed mount can be read from disk. */
     return {
-      inject: ['slots', 'locale'],
+      inject: ['slots'],
       apply(ctx) {
         report('apply-start')
         try {
-          ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale')
+          if (ctx.locale && typeof ctx.locale.register === 'function') ctx.effect(() => ctx.locale.register(NS, DICT), 'human-history: locale');
           ctx.effect(() => installStyles(), 'human-history: styles')
           const spec = { name: 'sidebar.footer.action', id: 'human-history-entry', order: 30, locale: NS }
           // Sidebar entry: use slots.inject like topic-card does. Registering after the
