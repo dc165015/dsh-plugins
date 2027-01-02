@@ -1,0 +1,97 @@
+{
+  "verdict": "不构成催化",
+  "reason_code": null,
+  "confidence": "低",
+  "one_line": "股吧传闻无公告、无订单、无价格，属噪音，不评估交易",
+  "gate": {
+    "time_ok": true,
+    "fresh_ok": true,
+    "market_ok": true,
+    "liquidity_ok": true
+  },
+  "l1_quality": {
+    "driver": "噪音",
+    "persistence": "弱（1–2日）",
+    "why": "来源为股吧小作文，无公告/无中标/无涨价函，公司未回应；同类传闻当日无涨停成员",
+    "grade": "C",
+    "layer": "噪音"
+  },
+  "l2_expectation": {
+    "first_seen": true,
+    "media_score": null,
+    "market_score": 0.1,
+    "bias": "已充分定价",
+    "matrix": "未知",
+    "note": "只有零散帖子，无媒体跟进；盘面无反应",
+    "override": false
+  },
+  "l3_tradability": {
+    "core": null,
+    "core_amt3d_yi": null,
+    "core_rank": null,
+    "zt_today": 0,
+    "zt_prev": 0,
+    "zt_ratio": 0.0,
+    "zt_tier": "个股",
+    "auction_tag": "无数据",
+    "ladder_gap": "无数据",
+    "role": "无",
+    "buy_layer": "不参与",
+    "flow_note": "无"
+  },
+  "l4_decay": {
+    "stage": "混沌",
+    "zt_trend": "平",
+    "aux_signal": "无"
+  },
+  "l5_exit": {
+    "entry_plan": "不参与",
+    "entry_ref": null,
+    "stop": null,
+    "stop_anchor": null,
+    "stop_pct": null,
+    "size_yuan": null,
+    "shares": null,
+    "max_loss": null,
+    "style": "中性",
+    "hold_action": "不适用",
+    "t1_sell_rules": []
+  },
+  "scenarios": [
+    {
+      "name": "强",
+      "trigger": "公司发布正式公告且被 2 家以上媒体转载",
+      "action": "按正式催化重新取数评估"
+    },
+    {
+      "name": "中",
+      "trigger": "股价异动但无公告",
+      "action": "仅记录，不参与"
+    },
+    {
+      "name": "弱",
+      "trigger": "次日无跟进",
+      "action": "丢弃"
+    }
+  ],
+  "evidence": [
+    {
+      "claim": "事件涨停成员数",
+      "grade": "A",
+      "formula": null,
+      "value": 0
+    }
+  ],
+  "missing": [
+    "announcement",
+    "media_score"
+  ],
+  "warnings": [
+    "若后续出现交易所公告或权威媒体首发，需重新评估"
+  ],
+  "eval_hooks": {
+    "t1_auction_pct": null,
+    "t1_open30_dir": null,
+    "t1_zt": null
+  }
+}

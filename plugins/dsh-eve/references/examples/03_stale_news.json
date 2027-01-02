@@ -1,0 +1,41 @@
+{
+  "verdict": "NOT_EVALUABLE",
+  "reason_code": "STALE_NEWS",
+  "confidence": "低",
+  "one_line": "催化发生在 11-20，早于上一交易日，时效门否决",
+  "gate": {
+    "time_ok": false,
+    "fresh_ok": true,
+    "market_ok": true,
+    "liquidity_ok": true
+  },
+  "l1_quality": {
+    "driver": "政策",
+    "persistence": "强（周级）",
+    "why": "部委文件已落地，但已过去 12 个交易日，事件本身不再提供增量预期",
+    "grade": "C",
+    "layer": "次级"
+  },
+  "l2_expectation": {
+    "first_seen": false,
+    "media_score": null,
+    "market_score": null,
+    "bias": "已充分定价",
+    "matrix": "未知",
+    "note": "旧闻重提，媒体已退潮",
+    "override": false
+  },
+  "missing": [
+    "breadth",
+    "auction",
+    "zt_today"
+  ],
+  "warnings": [
+    "若用户要评估的是「旧政策的新解读」，需给出当日新的落地细则与发生时间，否则按旧闻处理"
+  ],
+  "eval_hooks": {
+    "t1_auction_pct": null,
+    "t1_open30_dir": null,
+    "t1_zt": null
+  }
+}

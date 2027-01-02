@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Strip hub",
-    "description": "One shared layer at the top of every conversation: a fixed look for status strips (state, items, time, flags). Other plugins register strips through ctx.stripHub.register; any Agent can push a strip with the strip_hub tool. Refreshes every 15 seconds."
+    "description": "Detached native Windows patrol window (draggable, resizable, collapsible, always-on-top pin, close button; stays visible when DSH is minimized) with card-style strips and an in-page fallback overlay. Built-in vis environment, ind sector and rev stock patrol strips are configured through config.builtins; also provides ctx.stripHub.register and the strip_hub tool, refreshed every 15 seconds."
   }
 }

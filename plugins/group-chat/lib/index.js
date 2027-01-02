@@ -904,9 +904,96 @@ export function buildTools(service, options = {}) {
       async execute(args, exec) {
         const caller = callingSession(exec, 'session_notice_ack')
         await service.ready()
-        return service.notices.ack(caller, args.noticeId)
+        const result = await service.notices.ack(caller, args.noticeId)
+        if (service.dispatch) {
+          const linked = Array.isArray(result?.dispatchIds) && result.dispatchIds.length > 0
+            ? result.dispatchIds
+            : (result?.dispatchId ? [result.dispatchId] : [])
+          const seen = new Set()
+          for (const dispatchId of linked) {
+            if (typeof dispatchId !== 'string' || dispatchId === '' || seen.has(dispatchId)) continue
+            seen.add(dispatchId)
+            try {
+              await service.dispatch.ackNotice(dispatchId)
+            } catch (error) {
+              service.log?.(`dispatch-ack hook failed for ${dispatchId}`, error)
+            }
+          }
+        }
+        return result
       },
     })
+    if (service.config.dispatch?.enabled === true && service.dispatch) {
+      tools.push({
+        name: 'group_talk_dispatch_create',
+        description: 'Create a dispatch entry through sec.py and deliver it as a session notice to the assignee. Only the sec or human session may create dispatches. The assignee alias resolves through the roster main-session ids (never by title); unknown aliases are rejected before the ledger is touched.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            to: { type: 'string', description: 'Assignee alias from 人员名单.md (e.g. me, dev).' },
+            task: { type: 'string', description: 'Task body (required).' },
+            input: { type: 'string', description: 'Optional input / context.' },
+            accept: { type: 'string', description: 'Optional acceptance criteria.' },
+            due: { type: 'string', description: 'Optional due text or YYYY-MM-DD HH:MM.' },
+            priority: { type: 'string', enum: ['高', '中', '低'], description: 'Priority; defaults to 中.' },
+          },
+          required: ['to', 'task'],
+        },
+        output: OUTPUT,
+        timeoutMs: 45000,
+        async execute(args, exec) {
+          const caller = callingSession(exec, 'group_talk_dispatch_create')
+          await service.ready()
+          return JSON.parse(JSON.stringify(await service.dispatch.create(args, caller)))
+        },
+      })
+      tools.push({
+        name: 'group_talk_dispatch_update',
+        description: 'Update a dispatch entry through sec.py. Only the assignee (its to alias) or the sec/human session may update. sec.py validation errors (evidence_required, blocked_reason_required, bad_status) are passed through unchanged.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            id: { type: 'string', description: 'Dispatch id (D...).' },
+            status: { type: 'string', description: 'open / waiting / pending / blocked / done / closed / resolved / superseded / cancelled / 转告 / transferred.' },
+            result: { type: 'string', description: 'Optional result text.' },
+            evidence: { type: 'string', description: 'Evidence text; required for done/closed.' },
+            blocked_reason: { type: 'string', description: 'Blocked reason; required for blocked.' },
+          },
+          required: ['id'],
+        },
+        output: OUTPUT,
+        timeoutMs: 45000,
+        async execute(args, exec) {
+          const caller = callingSession(exec, 'group_talk_dispatch_update')
+          await service.ready()
+          return JSON.parse(JSON.stringify(await service.dispatch.update(args, caller)))
+        },
+      })
+      tools.push({
+        name: 'group_talk_dispatch_list',
+        description: 'List dispatch entries through sec.py (read-only, any session). Returns only a compact view: id, to, status, priority, due_at, overdue state, delivered_at, ack_at, blocked_reason, task/acceptance excerpts.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            to: { type: 'string', description: 'Filter by assignee alias.' },
+            status: { type: 'string', description: 'Filter by status.' },
+            overdue: { type: 'boolean', description: 'Only overdue entries.' },
+            due_today: { type: 'boolean', description: 'Only entries due today.' },
+            waiting_ack: { type: 'boolean', description: 'Only delivered entries without an ack.' },
+            limit: { type: 'number', description: 'Last N entries.' },
+          },
+        },
+        output: OUTPUT,
+        timeoutMs: 45000,
+        async execute(args) {
+          await service.ready()
+          return JSON.parse(JSON.stringify(await service.dispatch.list(args)))
+        },
+      })
+    }
   }
 
   return tools
@@ -921,6 +1008,9 @@ export function buildGlobalTools(service) {
     'group_talk_manage',
     'session_notice',
     'session_notice_ack',
+    'group_talk_dispatch_create',
+    'group_talk_dispatch_update',
+    'group_talk_dispatch_list',
   ])
   return buildTools(service).filter((tool) => names.has(tool.name))
 }

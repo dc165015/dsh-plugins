@@ -132,6 +132,65 @@ export const DEFAULTS = {
   archiveEnabled: true,
   archiveMaxBytes: 20 * 1024 * 1024,
   archiveScanLines: 20000,
+  // Dispatch auto-follow (2.12.0): off by default so public installs are
+  // unaffected; the local profile enables it. sec.py owns the ledger.
+  dispatch: {
+    enabled: false,
+    python: 'python',
+    secDir: 'D:/股票/学习/sec',
+    workspace: 'D:/股票/学习',
+    assigneeGroup: '全员通告',
+    remindBeforeMin: 30,
+    remindEveryMin: 240,
+    escalateAfterMin: 60,
+    quietHours: '21:00-08:00',
+    digestAt: '08:40',
+    perPersonMerge: true,
+  },
+}
+
+const MINUTE_TEXT = /^([01]\d|2[0-3]):[0-5]\d$/
+
+function minuteOption(value, fallback, label, log) {
+  if (value === undefined || value === null || value === '') return fallback
+  if (typeof value !== 'string' || !MINUTE_TEXT.test(value.trim())) {
+    log(`${label}=${String(value)} is not HH:MM; using ${fallback}`)
+    return fallback
+  }
+  return value.trim()
+}
+
+function quietRangeOption(value, fallback, log) {
+  if (value === undefined || value === null) return fallback
+  const text = typeof value === 'string' ? value.trim() : undefined
+  if (text === '') return ''
+  if (text === undefined || !/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(text)) {
+    log(`dispatch.quietHours=${String(value)} is not HH:MM-HH:MM; using ${fallback}`)
+    return fallback
+  }
+  return text
+}
+
+function trimmedDir(value, fallback) {
+  const text = typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback
+  return text.replace(/[\\/]+$/, '')
+}
+
+function resolveDispatchConfig(raw, log) {
+  const d = raw && typeof raw === 'object' ? raw : {}
+  return {
+    enabled: d.enabled === true,
+    python: typeof d.python === 'string' && d.python.trim() !== '' ? d.python.trim() : DEFAULTS.dispatch.python,
+    secDir: trimmedDir(d.secDir, DEFAULTS.dispatch.secDir),
+    workspace: trimmedDir(d.workspace, DEFAULTS.dispatch.workspace),
+    assigneeGroup: typeof d.assigneeGroup === 'string' && d.assigneeGroup.trim() !== '' ? d.assigneeGroup.trim() : DEFAULTS.dispatch.assigneeGroup,
+    remindBeforeMin: integerOption(d.remindBeforeMin, DEFAULTS.dispatch.remindBeforeMin, 0, 1440, 'dispatch.remindBeforeMin', log),
+    remindEveryMin: integerOption(d.remindEveryMin, DEFAULTS.dispatch.remindEveryMin, 1, 10080, 'dispatch.remindEveryMin', log),
+    escalateAfterMin: integerOption(d.escalateAfterMin, DEFAULTS.dispatch.escalateAfterMin, 0, 10080, 'dispatch.escalateAfterMin', log),
+    quietHours: quietRangeOption(d.quietHours, DEFAULTS.dispatch.quietHours, log),
+    digestAt: minuteOption(d.digestAt, DEFAULTS.dispatch.digestAt, 'dispatch.digestAt', log),
+    perPersonMerge: d.perPersonMerge !== false,
+  }
 }
 
 /** Clamp one integer config value, with a visible fallback on invalid input. */
@@ -230,5 +289,6 @@ export function resolveConfig(raw = {}, log = () => {}) {
     lockFile: config.lockFile !== false,
     commandLang: config.commandLang === 'en' ? 'en' : 'zh',
     uiMessageLimit: integerOption(config.uiMessageLimit, DEFAULTS.uiMessageLimit, 1, 200, 'uiMessageLimit', log),
+    dispatch: resolveDispatchConfig(config.dispatch, log),
   }
 }

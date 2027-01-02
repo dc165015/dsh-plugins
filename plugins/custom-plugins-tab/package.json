@@ -1,0 +1,61 @@
+{
+  "name": "@dc165015/dsh-custom-plugins-tab",
+  "version": "1.0.1",
+  "private": false,
+  "type": "module",
+  "description": "Official Plugins page tab that lists only installed @dc165015/ custom plugins, with search, refresh and links to the official detail page.",
+  "license": "MIT",
+  "author": "dc165015",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "plugins",
+    "custom-plugins",
+    "tab"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dc165015/dsh-plugins.git",
+    "directory": "plugins/custom-plugins-tab"
+  },
+  "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/custom-plugins-tab",
+  "bugs": {
+    "url": "https://github.com/dc165015/dsh-plugins/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "lib/core.cjs",
+    "src/client.template.js",
+    "scripts/build-client.mjs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "check:client": "node scripts/build-client.mjs --check",
+    "pretest": "node scripts/build-client.mjs --check",
+    "test": "node --test test/*.test.mjs",
+    "prepack": "node scripts/build-client.mjs --check"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

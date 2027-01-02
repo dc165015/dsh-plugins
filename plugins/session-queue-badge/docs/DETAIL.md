@@ -1,5 +1,14 @@
 # 会话排队角标、下一轮批量处理与消息引用
 
+## 侧栏会话筛选与「全部已读」
+
+- 官方侧栏视图选项菜单是私有组件，没有新增菜单项的 slot；client.js 在 ctx.effect 中维护一个 DOM 适配器：捕获官方视图选项按钮点击，在打开的 role=menu 菜单中 filterBy 区追加两个 menuitemcheckbox 和一个 menuitem。
+- 筛选项为 running 与 unread 两个独立布尔开关；matchesFilter 为 AND 关系。筛选状态保存在页面内存，不写存储、不跨刷新。
+- running 由 deriveRunningIds 汇总：sessionStatus.running ?? sessions.byId[id].running，并检查 sessions.projectionsBySession[parentId].values.subagentCatalog 中直接子会话是否运行；unread 读取 completionUnread === true。
+- 行同步全局查找所有 data-row-key="session:<id>"，不依赖第一个 data-sidebar-list-area 容器；隐藏时同时添加 data-sqb-filter-hidden 和带 !important 的内联 display:none（用 WeakMap 保存原内联值，清除筛选或 dispose 时恢复），避免仅有属性样式的隐藏失效；对无可见会话的 workspace:<key> 分组加 data-sqb-filter-empty 并同样内联隐藏；每个含行但无可见行的列表容器插入插件空状态。启用筛选时点击所有分组中 overflow:<key> 的折叠按钮展开全部会话，清除筛选时恢复基础水位。
+- 「全部已读」收集状态表中 completionUnread === true 的会话 id，逐个 sessionStatus.mark(id, false)；无未读或未同步时禁用/提示，部分失败用 role=alert 提示失败数，不阻塞其他会话。
+- 兼容性：依赖 DSH 0.4.0-rc.2 的官方 data-row-key 与视图选项菜单文案结构；选择器缺失时无操作，不抛错。
+
 ## 角标
 
 - 在左侧会话列表每一行的标题行尾部显示 `inbox["next-turn"].length`。

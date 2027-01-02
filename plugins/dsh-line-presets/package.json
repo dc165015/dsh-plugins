@@ -1,0 +1,45 @@
+{
+  "name": "@dc165015/dsh-line-presets",
+  "version": "0.2.1",
+  "private": false,
+  "type": "module",
+  "description": "八条线（vis/eve/ind/rev/dev/tdx/me/sec）的 agent preset：常驻只注入一条短身份卡（要求先读 D:\\股票\\学习\\<线>\\persona.md，全文按需读取），并提供 line_replace 自助换代工具（建同 preset 新会话、改名、群换绑、固定/计划任务换目标、发交底）。",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "agent-preset",
+    "persona",
+    "handover"
+  ],
+  "engines": {
+    "dsh": ">=0.4.0-rc.2"
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./control": "./control.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "control.js",
+    "cordis.patch.yml",
+    "build.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

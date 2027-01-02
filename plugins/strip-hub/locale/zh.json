@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "巡查条底座",
-    "description": "在会话内容区顶部统一呈现巡查条：固定外观（状态、要点、时间、标记），其它插件通过 ctx.stripHub.register 注册巡查条，Agent 可通过 strip_hub 工具写入临时巡查条；每 15 秒自动刷新。"
+    "description": "Windows 独立置顶巡查小窗（可拖动、可收起、可调大小、置顶、关闭，DSH 最小化后仍显示），卡片式巡查条；非 Windows 或启动失败时回退到页面悬浮窗。内置宏观环境、中观板块、个股三条巡查条，可在 config.builtins 配置；另提供 ctx.stripHub.register 与 strip_hub 工具，每 15 秒刷新。"
   }
 }

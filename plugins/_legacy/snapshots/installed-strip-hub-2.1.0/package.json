@@ -1,0 +1,59 @@
+{
+  "name": "dsh-strip-hub",
+  "version": "2.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "lib",
+    "README.md",
+    "docs",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "description": "Global draggable and collapsible patrol strip window with built-in vis environment, ind sector and rev stock patrol strips configured through config.builtins, a Host-persisted display toggle, ctx.stripHub.register and the strip_hub tool.",
+  "license": "MIT",
+  "author": "dc165015",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "ui",
+    "strip",
+    "patrol"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dc165015/dsh-plugins.git",
+    "directory": "plugins/strip-hub"
+  },
+  "homepage": "https://github.com/dc165015/dsh-plugins/tree/main/plugins/strip-hub",
+  "bugs": {
+    "url": "https://github.com/dc165015/dsh-plugins/issues"
+  },
+  "scripts": {
+    "test": "node selftest.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/doc.js && node --check lib/builtins/vis.js && node --check lib/builtins/ind.js && node --check lib/builtins/rev.js && node selftest.mjs"
+  }
+}

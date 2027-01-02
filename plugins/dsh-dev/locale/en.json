@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "dev · Trading-system development",
+    "description": "Turns a trading idea into testable, reversible code: baseline run first, section-indexed manual lookup, [source] vs [assumed] threshold labels, three-level verification (module → HTTP → page), handoff write-back after every change. Ships an errata log and a dev.py health/restart script. Does not judge catalysts, macro regime or single stocks.",
+    "detail": "docs/DETAIL.md"
+  }
+}

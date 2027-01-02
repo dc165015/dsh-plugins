@@ -1,6 +1,6 @@
 // Self-test for dsh-topic-card Host behavior without DSH or a browser.
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { apply, buildAskPolicy, deriveProposer, normalizeAskDefault, normalizeAttachments, normalizeOptions } from './index.js';
@@ -253,11 +253,13 @@ async function main() {
     eq(sections[0].order, 120, 'policy section order follows TEAM_POLICY');
     eq(sections[0].interpolate, false, 'policy text is not interpolated');
     ok(sections[0].text({ agent: {} }).includes('不得改用内置'), 'registered policy text reflects only mode');
-    eq(sections[0].text({}), '', 'no agent yields an empty section');
+    ok(sections[0].text({}).includes('不得改用内置'), 'policy text does not depend on agent');
+    ok(sections[0].text().includes('不得改用内置'), 'policy text works with no argument');
     const policyRes = await policyCtx.routes.get('/api/topic-card/policy').fetch(new Request('http://local/api/topic-card/policy'));
     eq(policyRes.status, 200, 'policy route answers 200');
     const policy = await policyRes.json();
     eq([policy.available, policy.mode], [true, 'only'], 'policy route reports availability and mode');
+    eq(policy.mount.version, JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version, 'mount version matches package version');
     ok(policy.text.includes('topic_card'), 'policy route carries the policy text');
     const toolDef = policyCtx.toolDefs[0];
     ok(toolDef.description.startsWith('向人类提问的默认通道'), 'tool description leads with the default channel');
@@ -275,7 +277,23 @@ async function main() {
 
     const oldCtx = contextWithTool();
     apply(oldCtx, {});
+    eq(oldCtx.toolDefs.length, 1, 'hosts without systemPrompt still register topic_card');
+    eq(oldCtx.routes.size, 6, 'hosts without systemPrompt still register all routes');
     ok(oldCtx.routes.get('/api/topic-card/pending') !== undefined, 'hosts without systemPrompt still register card routes');
+    const oldPolicy = await (await oldCtx.routes.get('/api/topic-card/policy').fetch(new Request('http://local/api/topic-card/policy'))).json();
+    eq([oldPolicy.available, oldPolicy.mount.tool, oldPolicy.mount.prompt], [false, 'registered', 'unavailable:no-system-prompt-service'], 'missing prompt service is non-fatal');
+
+    const failedCtx = contextWithTool();
+    failedCtx.systemPrompt = { getSectionOrder: () => 120, context() { throw new Error('prompt busy'); } };
+    apply(failedCtx, {});
+    eq(failedCtx.toolDefs.length, 1, 'prompt registration failure keeps topic_card');
+    const failedPolicy = await (await failedCtx.routes.get('/api/topic-card/policy').fetch(new Request('http://local/api/topic-card/policy'))).json();
+    ok(failedPolicy.mount.prompt.startsWith('failed:'), 'prompt registration failure is reported in mount');
+
+    const patch = readFileSync(new URL('./cordis.patch.yml', import.meta.url), 'utf8');
+    ok(/askDefault:\s*\n\s+enabled: true/.test(patch), 'default config enables askDefault');
+    ok(/mode: prefer/.test(patch) && /exceptions: true/.test(patch), 'default config is prefer with exceptions');
+    eq(normalizeAskDefault(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version), { enabled: true, mode: 'prefer', exceptions: true }, 'normalizer default matches package behavior');
 
     // history store + route
     const histDir = mkdtempSync(path.join(os.tmpdir(), 'topic-card-hist-'));

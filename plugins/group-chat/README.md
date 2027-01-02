@@ -1,6 +1,6 @@
 # 群聊 Group-Chat · 会话群聊
 
-[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **294 tests** · DeepSeek Harness Host + Web Client plugin
+[GitHub](https://github.com/dc165015/dsh-plugins/tree/main/plugins/group-chat) · [English](README.en.md) · [MIT License](LICENSE) · **307 tests** · DeepSeek Harness Host + Web Client plugin
 
 把 **已经开着的 AI 会话** 拉进一个群，像同事协作一样分工、对话、互相复核。每个会话保留自己的上下文、模型和工作区，**不合并上下文，也不打断正在跑的任务**。
 
@@ -9,6 +9,8 @@
 群聊 Group-Chat（npm 包名 `@dc165015/dsh-group-chat`，插件 id 仍为 `group-talk-l`）是 DeepSeek Harness 的 **Host + Web Client** 插件，重点不是“再加一个群聊功能”，而是让跨会话通信在面对信息洪水、Token 放大、重复投递和群膨胀时仍然可控：fan-out 上限、发送冷却、去重、每日 Token 预算、群数量上限都默认开启，群记录只保存在本机。
 
 
+> **2.13.1（修复）：** 旧派单缺 `priority` 时 `group_talk_dispatch_list` 输出含 `undefined` 导致工具结果无法作为无损 JSON 交付，现已统一补 `null` 并做 JSON 清洗。
+> **2.13.0（新增，默认关闭）：** dispatch 自动跟进模块：配置 `dispatch`（`enabled:false` 默认，开启后生效）驱动 3 个全局工具 `group_talk_dispatch_create`（仅 sec/human 建单：按人员名单主会话 id 解析 alias→sessionId 后调 `sec.py dispatch` 建单、通知投递带 `dispatchId`/`kind`、再调 `dispatch-link`）、`group_talk_dispatch_update`（责任人/或 sec/human；透传 sec.py 的 `evidence_required` 等校验错误）、`group_talk_dispatch_list`（任意会话可读，紧凑视图）；GroupService 维护循环 60s 节流调 `sec.py dispatch-sweep`（到期前提醒、逾期每 4 小时催办、逾期 >60 分钟每日最多升级 sec 一次、blocked/nodue 不催、安静时段 21:00-08:00 静默顺延、工作日 08:40 汇总全 0 不发、同责任人合并、$DSH_HOME/group-chat/dispatch-state.json 跨重启去重），`session_notice_ack` 成功后对带 `dispatchId` 的通知调 `dispatch-ack`（失败不阻塞）。插件全程不直接读写 `交接簿.json`。307 项测试。
 > **2.12.0（改进）：** 普通 DSH 会话输入框的「优先级」由三档改为**五档**（参照 `session_notice` 的极高/高/中/低/极低）：选项为**最高 / 高 / 中 / 低 / 最低**（默认**最低**）。最低=等会话空闲且没有更早的排队消息时才处理；低=普通队尾；中=排在低优先级之前；高=下一回合队首；最高=下一步插入当前回合（保存「最高」时把本会话已排队的消息改为 `steer`，其余四档不改队列）。旧存档（schema 3 之前）的 `low/medium/high` 自动迁移为 `最低/中/最高`；群消息与 `session_notice` 的优先级不受影响。294 项测试。
 > **2.11.1（改进）：** 群聊设置弹窗支持拖住四边和四角调整大小（8 个热区、Pointer Events）：保持对边不动、限制在可用视口内并设最小尺寸；标题和底部按钮保持可见，设置内容在弹窗内滚动；关闭重开恢复默认布局。293 项测试。
 > **2.11.0（新增）：** 跨会话通知工具 `session_notice` / `session_notice_ack`：任意普通 Agent 可向另一个普通会话发通知，五档优先级（极高=steer 插入下一步；高=排在 next-turn 队列最前但保留直接人类消息；中=排在低之前；低=排队末尾；极低=等到目标 idle 且队列清空才投递），默认要求 30 分钟内回执（`receiptByMinutes` 可改，1–1440；`receipt:false` 关闭），通知首行为 `【别的会话发给我的任务】`；仅目标会话能回执，重复回执幂等，超时会向来源会话发一次 `【回执超时】`。队列徽标与群聊已投递消息识别通知/回执/回执超时/旧签批类别标签（通知按优先级排序，旧签批显示为「需要你处理的事项（签批）」）。同时修复面板 GET 超时 10 秒导致「signal timed out」并常驻错误提示的问题：GET 超时放宽到 30 秒，超时显示自动重试提示，后续成功轮询会自动清除。291 项测试。
@@ -630,15 +632,17 @@ node --test test/*.test.mjs
 - **2.5 新增**：串行窗口、复制群聊、三档优先级与默认回执、`historyLimit` 面板化（含 0 = 不限与 5000 默认）、传话/群聊的发送默认值（默认优先级、默认回执、回执最晚回复时间 30 分钟）。
 - **2.6 新增**：群的发言规范（`rules`，建群人撰写，进系统提示段/信封/面板/命令/复制群聊）。
 - **2.8 新增**：普通 DSH 会话输入框的「优先级」（低/中/高，默认低）与「要求回复」（默认开）控件，按会话保存；Agent 处理该消息的回合会收到一条动态说明，默认选择不注入。
+- **2.13 新增**：默认关闭的 dispatch 自动跟进模块（3 个全局工具 + 60s 节流 sweep + notice 回执联动；仅经 sec.py CLI 操作交接簿，不直接读写 交接簿.json）。
 - **2.12 新增**：普通 DSH 会话输入框「优先级」改为五档（最高/高/中/低/最低，默认最低），仅「最高」把本会话已排队消息改为 steer；旧存档 low/medium/high 自动迁移为 最低/中/最高。
 - **2.10 新增**：任意 Agent 可调用全局工具 `group_talk_sessions` / `group_talk_create` / `group_talk_invite` / `group_talk_manage`；`allowAgentCreate/Invite/Manage` 默认开启并可在群聊设置「Agent 权限」中持久化开关（仅人类可改）；创建/拉人默认别名取会话标题（规整、冲突后缀、32 字符上限）、默认角色 Researcher/研究员；成员可用精确标题或 sessionId 指定（重复标题报歧义候选）。
 - **2.9 新增**：免重启的实时移交 `group_talk_handover`（`rebind_session` / `move_to_workspace` / `replace_pinned` / `schedule_involve`）与人类专用 HTTP `rebindSession`。
 
-## 验证状态（2.12.0）
+## 验证状态（2.13.1）
 
 自动化验证（源码，本机）：
 
-- `npm test`：**294/294**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
+- `npm test`：**307/307**（先跑版本一致性检查；Windows 上 1 项 POSIX 权限位用例自动跳过）；
+- 2.13.0 的 dispatch 自动跟进：默认关闭不注册工具、sec/human 建单权限与未知 alias 拒绝、update 责任人权限与 `evidence_required` / `blocked_reason_required` 透传、list 紧凑视图、due_soon/overdue 边界与去重、blocked/nodue 不催、逾期升级 24h 去重、安静时段顺延汇总、工作日 digest 全 0 不发与同日一次、perPersonMerge、ack 联动（失败不阻塞）、sec.py 失败不静默与每日一次错误通知，均有 `test/dispatch.test.mjs` 与真实 `sec.py` + `SEC_ROOT` 临时副本的 `test/dispatch-integration.test.mjs` 用例；
 - 2.4.9 的面板限额调节、用量清零与主答选择有 service 级用例（`test/limits.test.mjs`）；
 - 2.4.10 的链接/凭据判定有直接用例（`test/security-3.test.mjs`）；
 - 2.4.11 的「放开这一次」与代理不可放开有 service 级用例（`test/limits.test.mjs`）；
@@ -661,7 +665,7 @@ node --test test/*.test.mjs
 
 尚未验证：
 
-- 源码/测试已是 2.12.0；live Host 需要重启一次才会加载新的 Host 半（本次只有 Web Client 改动）。**本轮仍未做实机视觉重走查**：`docs/screenshots/*.jpg` 是 2.2 时代的 1200×777 证据，只作布局参考；IM/侧栏的真实视觉请在重启后按 `docs/UI-ACCEPTANCE.md` 复跑；
+- 源码/测试已是 2.13.1；live Host 需要重启一次才会加载新的 Host 半（dispatch 模块在 Host 侧；config 默认关闭）。**本轮仍未做实机视觉重走查**：`docs/screenshots/*.jpg` 是 2.2 时代的 1200×777 证据，只作布局参考；IM/侧栏的真实视觉请在重启后按 `docs/UI-ACCEPTANCE.md` 复跑；
 - 子代理委派的真实 provider 仍需要在本机 Harness 重启后、由组织者会话实际执行一次；当前测试使用 fake provider 验证权限、审计、超时与 `dispose`；这是 **实验能力**，默认关闭；
 - 跨进程删群窗口仍不在保证内；`lockFile` 只能把第二个进程变成只读，不做分布式协调；同一 `dataFile` 的重复挂载会被忽略；
 - store 载入时若发现丢失成员/群，会转为只读并返回 503，需人工修复或移走文件；

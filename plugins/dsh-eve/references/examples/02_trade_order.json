@@ -1,0 +1,121 @@
+{
+  "verdict": "可交易",
+  "reason_code": null,
+  "confidence": "中",
+  "one_line": "算力订单落地，中军放量，次日共振可跟",
+  "gate": {
+    "time_ok": true,
+    "fresh_ok": true,
+    "market_ok": true,
+    "liquidity_ok": true
+  },
+  "l1_quality": {
+    "driver": "技术产品",
+    "persistence": "中（3–5日）",
+    "why": "公告订单 3.2 亿，占去年营收 12%，有交付节点；非单次会议口径",
+    "grade": "C",
+    "layer": "次级"
+  },
+  "l2_expectation": {
+    "first_seen": true,
+    "media_score": 0.9,
+    "market_score": 0.75,
+    "bias": "正向",
+    "matrix": "双高",
+    "note": "首现 + 双高，板块内仅 9 家涨停，未到全面扩散",
+    "override": false
+  },
+  "l3_tradability": {
+    "core": "奥普光电",
+    "core_amt3d_yi": 12.4,
+    "core_rank": "前1/3（2/26）",
+    "zt_today": 9,
+    "zt_prev": 4,
+    "zt_ratio": 0.09,
+    "zt_tier": "主线级",
+    "auction_tag": "抢筹",
+    "ladder_gap": "无",
+    "role": "中军",
+    "buy_layer": "中军",
+    "flow_note": "全量净买 +6.1%（未验证）；主力净额未取，按口径禁令不进评分"
+  },
+  "l4_decay": {
+    "stage": "发酵",
+    "zt_trend": "增",
+    "aux_signal": "无背离"
+  },
+  "l5_exit": {
+    "entry_plan": "次日共振确认",
+    "entry_ref": 22.0,
+    "stop": 20.5,
+    "stop_anchor": "启动日涨停价 20.48 上方一档",
+    "stop_pct": 6.82,
+    "size_yuan": 17600,
+    "shares": 800,
+    "max_loss": 1200,
+    "style": "中性",
+    "hold_action": "不适用",
+    "t1_sell_rules": [
+      "竞价 < 前收×0.98 → 开盘走",
+      "开盘 30 分钟跌破开盘价且 15 分钟不收回 → 走",
+      "第 3 日仍不创建仓日高点 → 减半"
+    ]
+  },
+  "scenarios": [
+    {
+      "name": "强",
+      "trigger": "竞价 ≥ +5% 且中军高开不破",
+      "action": "按计划买入 800 股"
+    },
+    {
+      "name": "中",
+      "trigger": "竞价 -2%~+2% 且开盘 30 分钟站上均价",
+      "action": "只做回踩不破，半仓 400 股"
+    },
+    {
+      "name": "弱",
+      "trigger": "低开 > 3% 或中军放量下跌",
+      "action": "不参与，撤单"
+    }
+  ],
+  "evidence": [
+    {
+      "claim": "事件涨停占全市场比例",
+      "grade": "B",
+      "formula": "zt_today / market.zt = 9 / 100",
+      "value": 0.09
+    },
+    {
+      "claim": "中军 3 日成交额",
+      "grade": "A",
+      "formula": null,
+      "value": 12.4
+    },
+    {
+      "claim": "广度矩阵",
+      "grade": "B",
+      "formula": "0.6×0.75 + 0.4×0.9",
+      "value": 0.81
+    }
+  ],
+  "missing": [
+    "sellside"
+  ],
+  "warnings": [],
+  "eval_hooks": {
+    "t1_auction_pct": null,
+    "t1_open30_dir": null,
+    "t1_zt": null
+  },
+  "ledger_row": {
+    "date": "2026-12-08",
+    "code": "002338",
+    "name": "奥普光电",
+    "action": "买入",
+    "confidence": 0.55,
+    "risk": "中",
+    "state": "发酵",
+    "theme": "算力",
+    "note": "示例行"
+  }
+}

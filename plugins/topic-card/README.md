@@ -44,7 +44,7 @@ DeepSeek Harness 的页内签批插件：各线需要人类签批或拍板时，
 
 ## 默认使用方式
 
-插件可把「用 `topic_card` 作为向人类提问的默认通道」写进会话系统提示（插入位置跟随 `TEAM_POLICY`，缺失时 order 900），从而不必逐条会话口头通告。该段只在 Host 的 `ctx.systemPrompt.context` 可用且 `askDefault.enabled === true` 时注入。
+插件可把「用 `topic_card` 作为向人类提问的默认通道」写进会话系统提示（插入位置跟随 `TEAM_POLICY`，缺失时 order 900），从而不必逐条会话口头通告。该段只在 Host 的 `ctx.systemPrompt.context` 可用且 `askDefault.enabled === true` 时注入。**0.2.6 起包内默认配置即启用 `askDefault`（`enabled: true, mode: prefer, exceptions: true`）**，安装后所有会话默认以 `topic_card` 作为向人类提问的通道；仍可按下方配置关闭或切换模式。
 
 ```yaml
 # 插件配置（Host 侧）
@@ -86,6 +86,7 @@ askDefault:
 
 ## 变更
 
+- **0.2.6**（2027-01-01）：默认提问通道加固——`cordis.patch.yml` 显式启用 `askDefault`（prefer），策略 `text()` 不再因缺少 `agent` 返回空串，`PLUGIN_VERSION` 与包版本同步为 0.2.6，缺少或注册失败 `systemPrompt` 时工具与路由仍正常注册；自测 132 项。
 - **0.2.4**（2027-01-01）：根因修复——`inject` 补 `systemPrompt`。0.2.3 的 `apply-throw` 实证：`ctx.effect(..., 'topic-card: ask-policy')` 访问 `ctx.systemPrompt` 时 Cordis 抛 `cannot get property "systemPrompt" without inject`（`index.js:495`），`apply()` 在 `tool-registered` 之后中断，工具 1 秒后被 `tool-disposed` 撤销，于是会话里 `topic_card` 变成 `unknown tool`。本版新增 `promptService(ctx)`（读取 systemPrompt 一律 try/catch，缺失只降级为 `ask-policy-skipped`），且 `ask-policy` 注册失败改为记录后 `return () => {}` 不再抛出；探针新增 `get:systemPrompt`。
 - **0.2.3**（2027-01-01）：加装挂载诊断。`apply` 改成薄包装（`apply-start` / `apply-done` / `apply-throw` 三条写 `%TEMP%\dsh-topic-card-diag.log`，附 host 服务探针结果），工具注册、提示词注入、六条路由注册各自留痕（`tool-registered`、`ask-policy-registered|skipped`、`routes-registered` 及对应的 `failed` 事件）；`/api/topic-card/policy` 的响应新增 `mount` 字段（version / startedAt / tool / prompt / routes / uptimeMs），可据此判断宿主究竟挂到哪一步。行为与 0.2.2 完全一致。
 - **0.2.2**（2026-12-31）：侧栏底部两个入口改为各占一行、纵向堆叠（`人批历史` order 10 在上、`人话历史` order 20 在下）。`sidebar.footer.action` 槽容器默认 `display:flex` 横排，本版由插件 CSS 用 `:has()` 反向外改容器方向，窄侧栏（图标模式）同样成两行。

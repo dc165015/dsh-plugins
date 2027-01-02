@@ -35,7 +35,7 @@ const ATTACHMENT_MIME = {
 
 const DIAG_PATH = path.join(os.tmpdir(), 'dsh-topic-card-diag.log')
 const HISTORY_LIMIT = 300
-const PLUGIN_VERSION = '0.2.4'
+const PLUGIN_VERSION = '0.2.6'
 function historyPath() {
   const override = process.env.DSH_TOPIC_CARD_HISTORY
   return typeof override === 'string' && override.trim() ? override.trim() : path.join(os.homedir(), '.dsh', 'topic-card', 'history.json')
@@ -522,7 +522,7 @@ function applyInner(ctx, config = {}) {
         order,
         required: true,
         interpolate: false,
-        text: ({ agent } = {}) => (agent === undefined ? '' : text),
+        text: () => text,
       })
       mount.prompt = 'registered'
       diag('ask-policy-registered', { order, mode: askDefault.mode })

@@ -127,6 +127,13 @@ export function buildReceiptEnvelope(notice, now, late) {
   ].join('\n')
 }
 
+function dispatchFieldsOf(notice) {
+  const out = {}
+  if (typeof notice?.dispatchId === 'string' && notice.dispatchId !== '') out.dispatchId = notice.dispatchId
+  if (Array.isArray(notice?.dispatchIds) && notice.dispatchIds.length > 0) out.dispatchIds = notice.dispatchIds.filter((entry) => typeof entry === 'string')
+  return out
+}
+
 /** Normalize one stored record; isolated so a malformed notice never blocks start-up. */
 export function normalizeNotice(raw) {
   if (!isObject(raw)) return undefined
@@ -150,8 +157,11 @@ export function normalizeNotice(raw) {
     receiptByAt: Number.isFinite(raw.receiptByAt) ? raw.receiptByAt : 0,
     status,
   }
-  for (const key of ['fromTitle', 'toTitle', 'messageId', 'lastError']) {
+  for (const key of ['fromTitle', 'toTitle', 'messageId', 'lastError', 'dispatchId', 'kind']) {
     if (typeof raw[key] === 'string') value[key] = raw[key]
+  }
+  if (Array.isArray(raw.dispatchIds)) {
+    value.dispatchIds = raw.dispatchIds.filter((entry) => typeof entry === 'string' && entry !== '').slice(0, 10)
   }
   for (const key of ['deliveredAt', 'ackAt', 'timeoutNotifiedAt']) {
     if (Number.isFinite(raw[key])) value[key] = raw[key]
@@ -323,6 +333,12 @@ export class SessionNoticeService {
       receiptByAt: receipt ? now + minutes * 60 * 1000 : 0,
       status: priority === 'min' ? 'held' : 'pending',
     }
+    if (typeof input.dispatchId === 'string' && input.dispatchId.trim() !== '') notice.dispatchId = input.dispatchId.trim()
+    if (Array.isArray(input.dispatchIds)) {
+      const ids = input.dispatchIds.filter((entry) => typeof entry === 'string' && entry !== '').slice(0, 10)
+      if (ids.length > 0) notice.dispatchIds = ids
+    }
+    if (typeof input.kind === 'string' && input.kind.trim() !== '') notice.kind = input.kind.trim()
     await this.store.write((draft) => {
       if (!isObject(draft.notices)) draft.notices = {}
       draft.notices[notice.id] = notice
@@ -368,7 +384,7 @@ export class SessionNoticeService {
       throw new GroupError('notice-not-recipient', 'Only the target session may acknowledge this notice.')
     }
     if (Number.isFinite(current.ackAt)) {
-      return { notice_id: id, status: 'already-acked', ack_at: current.ackAt }
+      return { notice_id: id, status: 'already-acked', ack_at: current.ackAt, ...dispatchFieldsOf(current) }
     }
     const now = this.now()
     const late = current.receipt !== false && Number.isFinite(current.receiptByAt) && now > current.receiptByAt
@@ -389,7 +405,7 @@ export class SessionNoticeService {
       const row = draft.notices?.[id]
       if (row) row.receiptDelivered = receiptDelivered
     }).catch(() => {})
-    return { notice_id: id, status: 'acked', late, receipt_delivered: receiptDelivered }
+    return { notice_id: id, status: 'acked', late, receipt_delivered: receiptDelivered, ...dispatchFieldsOf(current) }
   }
 
   async #readyForLow(notice) {

@@ -1,0 +1,31 @@
+{
+  "name": "dsh-session-prewarm",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Pre-warms recent cold session observations in the DSH host so switching to large sessions is fast.",
+  "license": "MIT",
+  "author": "dc165015",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "session",
+    "prewarm",
+    "cache"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

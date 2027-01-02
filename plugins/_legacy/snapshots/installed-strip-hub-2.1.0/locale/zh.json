@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "巡查条底座",
+    "description": "会话顶部统一巡查条：内置宏观环境、中观板块、个股三条巡查条，可在 config.builtins 配置启用、顺序、标题与数据路径；另提供 ctx.stripHub.register 与 strip_hub 工具，每 15 秒刷新。"
+  }
+}

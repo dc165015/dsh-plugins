@@ -113,7 +113,7 @@ function runtimeFromScope(scope) {
   if (!registry || typeof registry.list !== 'function') throw new TreeError('service_unavailable', 'workspace registry is unavailable')
   if (!registry.environments || typeof registry.environments.mainDirectory !== 'function') throw new TreeError('service_unavailable', 'workspace environments are unavailable')
   const sessionController = get('sessionController')
-  return {
+  const runtime = {
     workspaces() {
       const list = registry.list()
       if (!Array.isArray(list) || list.length > MAX_WORKSPACES) throw new TreeError('service_unavailable', 'workspace registry returned an invalid list')
@@ -173,7 +173,42 @@ function runtimeFromScope(scope) {
       if (!registry || typeof registry.unarchiveSession !== 'function') throw new TreeError('service_unavailable', 'workspace registry cannot unarchive sessions')
       await registry.unarchiveSession(sessionId)
     },
+    async attachSession(workspaceId, sessionId) {
+      let workspace
+      try { workspace = await (typeof registry.get === 'function' ? registry.get(workspaceId) : undefined) } catch (error) { throw detailedError('workspace_attach_failed', 'could not access workspace: ' + String((error && error.message) || error), { sessionId }) }
+      if (!workspace || typeof workspace.attachSession !== 'function') return { supported: false, attached: false, missing: false }
+      try {
+        await workspace.attachSession(sessionId)
+        return { supported: true, attached: true, missing: false }
+      } catch (error) {
+        if (error && (error.name === 'WorkspaceSessionOwnedError' || error.code === 'WORKSPACE_SESSION_OWNED')) {
+          const ownerId = error.ownerId != null ? String(error.ownerId) : null
+          const owner = ownerId ? runtime.workspaces().find(item => item.id === ownerId) : null
+          const ownerLabel = owner ? (owner.title || owner.id) : ownerId || ''
+          throw detailedError('session_in_other_workspace', 'session already belongs to another workspace' + (ownerLabel ? ': ' + ownerLabel : ''), { sessionId, ownerId, ...(owner ? { owner: { id: owner.id, title: owner.title } } : {}) })
+        }
+        if (error && (error.code === 'session/not-found' || error.name === 'WorkspaceUnknownSessionError' || /holds no such session|cannot validate session/i.test(String((error && error.message) || '')))) return { supported: true, attached: false, missing: true }
+        throw detailedError('workspace_attach_failed', 'could not attach session: ' + String((error && error.message) || error), { sessionId })
+      }
+    },
   }
+  return runtime
+}
+
+function previewSessionIds(workspaceSessionIds, sid) {
+  return workspaceSessionIds.includes(sid) ? workspaceSessionIds : [...workspaceSessionIds, sid]
+}
+
+async function ensureSessionAccounted(runtime, workspaceId, sessionId) {
+  const before = runtime.workspaces().find(w => w.id === workspaceId)
+  if (!before) throw new TreeError('workspace_not_found', 'workspace not found: ' + workspaceId)
+  if (before.sessionIds.includes(sessionId)) return { workspace: before, attached: false }
+  const outcome = await runtime.attachSession(workspaceId, sessionId)
+  if (!outcome.supported) throw detailedError('workspace_attach_unavailable', 'this DSH host cannot attach a session to a workspace automatically', { sessionId })
+  if (outcome.missing) throw new TreeError('session_not_in_workspace', 'session does not belong to this workspace: ' + sessionId)
+  const after = runtime.workspaces().find(w => w.id === workspaceId)
+  if (!after || !after.sessionIds.includes(sessionId)) throw detailedError('workspace_attach_failed', 'session was attached but is not listed in this workspace', { sessionId })
+  return { workspace: after, attached: outcome.attached }
 }
 
 function wsPurpose(pw) {
@@ -244,14 +279,29 @@ async function uiCommand(payload, scope) {
   if (typeof command !== 'string' || !args || typeof args !== 'object' || Array.isArray(args)) throw new TreeError('invalid_command', 'command and args are required')
   if (!UI_COMMANDS.has(command)) throw new TreeError('invalid_command', 'command is not available from the sidebar: ' + command)
   let sessionIds
+  let runtime, workspace
   if (command !== 'state.replace' && command !== 'state.restore' && command !== 'state.import') {
     if (typeof args.workspaceId !== 'string' || !args.workspaceId) throw new TreeError('invalid_workspace', 'workspace is required')
-    const runtime = runtimeFromScope(scope)
-    const workspace = runtime.workspaces().find(w => w.id === args.workspaceId)
+    runtime = runtimeFromScope(scope)
+    workspace = runtime.workspaces().find(w => w.id === args.workspaceId)
     if (!workspace) throw new TreeError('workspace_not_found', 'workspace not found: ' + args.workspaceId)
     sessionIds = workspace.sessionIds
   }
-  return commitMutation((current) => applyCommand(current, { ...args, command }, sessionIds ? { sessionIds } : {}), { expectedRevision })
+  let workspaceAttached = false
+  if (runtime && workspace) {
+    const sid = command === 'session.assign' || command === 'session.order' ? args.sessionId : command === 'group.create' ? args.assignSessionId : null
+    if (typeof sid === 'string' && sid && !workspace.sessionIds.includes(sid)) {
+      const stored = await serialize(loadStored)
+      const current = stored.state ? sanitizeState(stored.state) : emptyState()
+      // Preflight the exact command on a cloned state before touching workspace membership.
+      applyCommand(current, { ...args, command }, { sessionIds: previewSessionIds(workspace.sessionIds, sid) })
+      const accounting = await ensureSessionAccounted(runtime, workspace.id, sid)
+      workspaceAttached = accounting.attached
+      sessionIds = accounting.workspace.sessionIds
+    }
+  }
+  const outcome = await commitMutation((current) => applyCommand(current, { ...args, command }, sessionIds ? { sessionIds } : {}), { expectedRevision })
+  return workspaceAttached ? { ...outcome, workspaceAttached: true } : outcome
 }
 
 async function sessionsMap(scope) {
@@ -326,7 +376,21 @@ async function executeCli(scope, method, payload, cwd) {
   const runtime = runtimeFromScope(scope)
   const workspace = resolveWorkspace(runtime, input.workspace, cwd)
   const ws = wsInfo(workspace)
-  const workspaceSessionIds = workspace.sessionIds
+  let workspaceSessionIds = workspace.sessionIds
+  let workspaceAttached = false
+  const attachField = () => (workspaceAttached ? { workspaceAttached: true } : {})
+  const accountSession = async (sid) => {
+    if (workspaceSessionIds.includes(sid)) return false
+    const accounting = await ensureSessionAccounted(runtime, workspace.id, sid)
+    workspaceSessionIds = accounting.workspace.sessionIds
+    if (accounting.attached) workspaceAttached = true
+    return accounting.attached
+  }
+  const requireKnownIfUnaccounted = async (sid) => {
+    if (workspaceSessionIds.includes(sid)) return
+    const infos = await readSessionMap(runtime)
+    if (!infos.has(sid)) throw new TreeError('session_not_in_workspace', 'session does not belong to this workspace: ' + sid)
+  }
   if (method === 'state.info') {
     const stored = await serialize(loadStored)
     return { workspace: ws, revision: stored.state ? finiteRevision(stored.state.revision) : 0, hasGroups: !!(stored.state && stored.state.workspaces[workspace.id]), updatedAt: stored.updatedAt }
@@ -428,7 +492,6 @@ async function executeCli(scope, method, payload, cwd) {
     }
     const sid = typeof input.sessionId === 'string' ? input.sessionId.trim() : ''
     if (!sid) throw new TreeError('invalid_argument', 'sessionId is required')
-    if (!workspaceSessionIds.includes(sid)) throw new TreeError('session_not_in_workspace', 'session does not belong to this workspace: ' + sid)
     if (method === 'session.rename') {
       const title = normalizeTitleText(input.title)
       if (!title) throw new TreeError('invalid_argument', 'title must not be empty')
@@ -436,9 +499,10 @@ async function executeCli(scope, method, payload, cwd) {
       const infos = await readSessionMap(runtime)
       const previousTitle = infos.get(sid)?.title ?? null
       if (previousTitle === title) return { workspace: ws, revision: await storedRevision(), sessionId: sid, previousTitle, title, changed: false }
+      await accountSession(sid)
       let accepted
       try { accepted = await runtime.renameSession(sid, title) } catch (error) { if (error instanceof TreeError) throw error; throw detailedError('session_rename_failed', 'could not rename session: ' + String((error && error.message) || error)) }
-      return { workspace: ws, revision: await storedRevision(), sessionId: sid, previousTitle, title: accepted.title, seq: accepted.seq, changed: true }
+      return { workspace: ws, revision: await storedRevision(), sessionId: sid, previousTitle, title: accepted.title, seq: accepted.seq, changed: true, ...attachField() }
     }
     if (method === 'session.archive') {
       if (runtime.archivedSessionIds().includes(sid)) return { workspace: ws, revision: await storedRevision(), sessionId: sid, archived: true, changed: false }
@@ -447,33 +511,58 @@ async function executeCli(scope, method, payload, cwd) {
       const infos = await readSessionMap(runtime)
       const running = infos.get(sid)?.running === true
       if (!stopActivity && (activity.length > 0 || running)) throw detailedError('session_active', 'session has active work; pass stopActivity to stop and archive it', { sessionId: sid, activity: activity.length > 0 ? activity : [{ kind: 'running' }] })
+      await accountSession(sid)
       try { await runtime.archiveSession(sid, { stopActivity }) } catch (error) { if (error instanceof TreeError) throw error; throw detailedError('session_archive_failed', 'could not archive session: ' + String((error && error.message) || error)) }
-      return { workspace: ws, revision: await storedRevision(), sessionId: sid, archived: true, changed: true, stopActivity, stoppedActivity: activity.length > 0 || running }
+      return { workspace: ws, revision: await storedRevision(), sessionId: sid, archived: true, changed: true, stopActivity, stoppedActivity: activity.length > 0 || running, ...attachField() }
     }
     if (method === 'session.unarchive') {
-      if (!runtime.archivedSessionIds().includes(sid)) return { workspace: ws, revision: await storedRevision(), sessionId: sid, archived: false, changed: false }
+      if (!runtime.archivedSessionIds().includes(sid)) {
+        await requireKnownIfUnaccounted(sid)
+        return { workspace: ws, revision: await storedRevision(), sessionId: sid, archived: false, changed: false }
+      }
+      await accountSession(sid)
       try { await runtime.unarchiveSession(sid) } catch (error) { if (error instanceof TreeError) throw error; throw detailedError('session_unarchive_failed', 'could not unarchive session: ' + String((error && error.message) || error)) }
-      return { workspace: ws, revision: await storedRevision(), sessionId: sid, archived: false, changed: true }
+      return { workspace: ws, revision: await storedRevision(), sessionId: sid, archived: false, changed: true, ...attachField() }
     }
   }
-  // Agent writes: only existing groups, only sessions belonging to this workspace, never collapse/expand preferences.
-  const outcome = await commitMutation((current) => {
-    const tree = current.workspaces[workspace.id]
-    const sid = typeof input.sessionId === 'string' ? input.sessionId.trim() : ''
-    if (!sid) throw new TreeError('invalid_argument', 'sessionId is required')
-    if (method === 'session.move') {
-      if (!tree) throw new TreeError('group_not_found', 'this workspace has no session groups')
-      const group = resolveGroup(tree, input.group)
-      const command = { command: 'session.move', workspaceId: workspace.id, sessionId: sid, groupId: group.id, position: input.position === undefined || input.position === null || input.position === '' ? 'last' : input.position }
-      const out = applyCommand(current, command, { sessionIds: workspaceSessionIds })
-      return { ...out, result: { ...out.result, group: { id: group.id, name: group.name, path: flattenGroups(tree).find(x => x.group.id === group.id)?.path || group.name } } }
+  // Agent writes: only existing groups, only sessions belonging to this workspace (or repaired via workspace attach), never collapse/expand preferences.
+  const sid = typeof input.sessionId === 'string' ? input.sessionId.trim() : ''
+  if (!sid) throw new TreeError('invalid_argument', 'sessionId is required')
+  const stored = await serialize(loadStored)
+  const current = stored.state ? sanitizeState(stored.state) : emptyState()
+  const tree = current.workspaces[workspace.id]
+  if (method === 'session.move') {
+    if (!tree) throw new TreeError('group_not_found', 'this workspace has no session groups')
+    const group = resolveGroup(tree, input.group)
+    const command = {
+      command: 'session.move', workspaceId: workspace.id, sessionId: sid, groupId: group.id,
+      position: input.position === undefined || input.position === null || input.position === '' ? 'last' : input.position,
     }
-    const command = { command: 'session.remove', workspaceId: workspace.id, sessionId: sid }
-    const out = applyCommand(current, command, { sessionIds: workspaceSessionIds })
-    const prev = out.result.previousGroupId ? tree?.groups.find(g => g.id === out.result.previousGroupId) : null
+    applyCommand(current, command, { sessionIds: previewSessionIds(workspaceSessionIds, sid) })
+    await accountSession(sid)
+    const outcome = await commitMutation((latest) => {
+      const latestTree = latest.workspaces[workspace.id]
+      if (!latestTree) throw new TreeError('group_not_found', 'this workspace has no session groups')
+      const latestGroup = resolveGroup(latestTree, input.group)
+      const out = applyCommand(latest, { ...command, groupId: latestGroup.id }, { sessionIds: workspaceSessionIds })
+      return { ...out, result: { ...out.result, group: { id: latestGroup.id, name: latestGroup.name, path: flattenGroups(latestTree).find(x => x.group.id === latestGroup.id)?.path || latestGroup.name } } }
+    }, { expectedRevision: undefined, ctx: { sessionIds: workspaceSessionIds } })
+    return { workspace: ws, revision: outcome.revision, ...outcome.result, changed: outcome.changed, ...attachField() }
+  }
+  const removeCommand = { command: 'session.remove', workspaceId: workspace.id, sessionId: sid }
+  const removePreview = applyCommand(current, removeCommand, { sessionIds: previewSessionIds(workspaceSessionIds, sid) })
+  if (!removePreview.changed) {
+    await requireKnownIfUnaccounted(sid)
+    return { workspace: ws, revision: finiteRevision(current.revision), ...removePreview.result, previousGroup: null, changed: false }
+  }
+  await accountSession(sid)
+  const outcome = await commitMutation((latest) => {
+    const latestTree = latest.workspaces[workspace.id]
+    const out = applyCommand(latest, removeCommand, { sessionIds: workspaceSessionIds })
+    const prev = out.result.previousGroupId ? latestTree?.groups.find(g => g.id === out.result.previousGroupId) : null
     return { ...out, result: { ...out.result, previousGroup: prev ? { id: prev.id, name: prev.name } : null } }
   }, { expectedRevision: undefined, ctx: { sessionIds: workspaceSessionIds } })
-  return { workspace: ws, revision: outcome.revision, ...outcome.result, changed: outcome.changed }
+  return { workspace: ws, revision: outcome.revision, ...outcome.result, changed: outcome.changed, ...attachField() }
 }
 
 // ---- authenticated HTTP RPC -------------------------------------------------
@@ -648,8 +737,8 @@ export function apply(ctx) {
         const content = '本机路径（由 Host 自动填写）：CLI=' + JSON.stringify(cli) + '；DSH 运行时 Node=' + JSON.stringify(node) + '（Electron 可执行文件；只有设置环境变量 ELECTRON_RUN_AS_NODE=1 时才可作为 node 使用）。调用示例：node ' + JSON.stringify(cli) + ' group list。若 PATH 中没有 node：先将环境变量 ELECTRON_RUN_AS_NODE 设为 1，再执行 ' + JSON.stringify(node) + ' ' + JSON.stringify(cli) + ' group list。\n\n' + guide
         scope.effect(() => skills.register({
           name: 'session-tree',
-          description: '左侧会话树/分组：用 shell CLI 查看工作区分组和会话，归类/换位已有分组，按需新建、重命名、归档/取消归档会话，或批量改名/归档/恢复组内会话。用户要求按分组管理或整理会话时使用；不创建/删除分组，不删除会话。',
-          whenToUse: '需要查看或调整 DSH 左侧工作区会话分组，或按用户要求新建/改名/归档/恢复会话时。',
+          description: '左侧会话树/分组：用 shell CLI 查看工作区分组和会话，归类/换位已有分组，按需新建、重命名、归档/取消归档会话，或批量改名/归档/恢复组内会话。Host 会在单会话命令预演通过后自动补登记缺失的工作区归属（不跨工作区抢会话）。用户要求按分组管理或整理会话时使用；不创建/删除分组，不删除会话。',
+          whenToUse: '需要查看或调整 DSH 左侧工作区会话分组，或按用户要求新建/改名/归档/恢复会话时；若会话报未归属当前工作区，按指南区分可自动补登记与跨工作区拒绝。',
           source: 'runtime',
           content,
           metadata: { source: 'dsh-session-groups', cli, guide: GUIDE_PATH },

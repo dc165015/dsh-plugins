@@ -36,9 +36,27 @@ const activities = new Map([['session-b', [{ kind: 'running-task' }]]]);
 let createdSequence = 0;
 let renameSequence = 0;
 const archiveCalls = [];
+const attachCalls = [];
+let attachAvailable = true;
+let attachVisible = true;
 const services = {
   workspaceRegistry: {
     list: () => workspaces,
+    get(id) {
+      const ws = workspaces.find((item) => item.id === id);
+      if (!ws) return undefined;
+      if (!attachAvailable) return { id: ws.id, title: ws.title };
+      return {
+        id: ws.id,
+        async attachSession(sessionId) {
+          attachCalls.push({ workspaceId: id, sessionId });
+          const owner = workspaces.find((item) => item.id !== id && item.sessionIds.includes(sessionId));
+          if (owner) throw Object.assign(new Error('session is owned by another workspace'), { name: 'WorkspaceSessionOwnedError', code: 'WORKSPACE_SESSION_OWNED', ownerId: owner.id });
+          if (!sessionItems.some((row) => row.sessionId === sessionId)) throw new Error("cannot validate session '" + sessionId + "': session persistence holds no such session");
+          if (attachVisible && !ws.sessionIds.includes(sessionId)) ws.sessionIds.unshift(sessionId);
+        },
+      };
+    },
     environments: { mainDirectory: (id) => (id === 'env1' ? workspaceDir : '') },
     archivedSessionIds: archivedSessions,
     async archiveSession(sessionId, options) {
@@ -377,6 +395,135 @@ try {
   eq(j.changed, false);
   cliFail(await runCli(['session', 'archive', 'session-zzz']), 'session_not_in_workspace', 'archive unknown session');
   cliFail(await runCli(['group', 'rename-sessions', 'g1', '--mode', 'sequence', '--digits', '9']), 'invalid_argument', 'sequence digits out of range');
+
+  // ---- workspace attach repair for orphaned session-tree assignments ----
+  const detachFromWorkspace = (sid) => { const i = workspaces[0].sessionIds.indexOf(sid); if (i >= 0) workspaces[0].sessionIds.splice(i, 1); };
+  j = cliOk(await runCli(['session', 'create', '--group', 'g3']), 'create orphan candidate');
+  eq(j.sessionId, 'session-new-2');
+  eq(j.revision, 14);
+  detachFromWorkspace('session-new-2');
+  ok(!workspaces[0].sessionIds.includes('session-new-2'), 'detached fixture is orphaned');
+  let callsBefore = attachCalls.length;
+  cliFail(await runCli(['session', 'move', 'session-new-2', '--to', '不存在']), 'group_not_found', 'orphan invalid group preflight');
+  cliFail(await runCli(['session', 'move', 'session-new-2', '--to', 'g1', '--position', 'before:session-b']), 'anchor_not_in_group', 'orphan invalid anchor preflight');
+  eq(attachCalls.length, callsBefore, 'failed preflight never attaches');
+  eq((await __test__.loadStored()).state.revision, 14);
+  attachAvailable = false;
+  cliFail(await runCli(['session', 'move', 'session-new-2', '--to', 'g2']), 'workspace_attach_unavailable', 'attach API absent');
+  eq(attachCalls.length, callsBefore, 'missing API is not called');
+  eq(workspaces[0].sessionIds.includes('session-new-2'), false);
+  attachAvailable = true;
+  attachVisible = false;
+  cliFail(await runCli(['session', 'move', 'session-new-2', '--to', 'g2']), 'workspace_attach_failed', 'attach did not appear in workspace');
+  eq(attachCalls.length, callsBefore + 1, 'attach attempted once');
+  eq(workspaces[0].sessionIds.includes('session-new-2'), false);
+  eq((await __test__.loadStored()).state.revision, 14, 'failed attach does not mutate tree');
+  attachVisible = true;
+  j = cliOk(await runCli(['session', 'move', 'session-new-2', '--to', 'g2', '--position', 'first']), 'orphan move repairs membership');
+  eq(j.workspaceAttached, true); eq(j.sessionId, 'session-new-2'); eq(j.group.id, 'g2'); eq(j.changed, true); eq(j.revision, 15);
+  ok(workspaces[0].sessionIds.includes('session-new-2'), 'orphan session now accounted');
+  eq(j.order, ['session-new-2', 'session-c', 'session-b']);
+  eq(attachCalls.length, callsBefore + 2);
+  j = cliOk(await runCli(['group', 'show', 'g2']), 'repaired orphan visible immediately');
+  eq(j.sessions.map((item) => item.sessionId), ['session-new-2', 'session-c', 'session-b']);
+
+  detachFromWorkspace('session-new-2');
+  callsBefore = attachCalls.length;
+  j = cliOk(await runCli(['session', 'rename', 'session-new-2', '--title', '孤儿改名']), 'orphan rename repairs membership');
+  eq(j.workspaceAttached, true); eq(j.title, '孤儿改名'); eq(j.changed, true);
+  ok(workspaces[0].sessionIds.includes('session-new-2'));
+  eq(attachCalls.length, callsBefore + 1);
+  detachFromWorkspace('session-new-2');
+  j = cliOk(await runCli(['session', 'rename', 'session-new-2', '--title', '孤儿改名']), 'orphan rename same title no-op');
+  eq(j.changed, false); eq(j.workspaceAttached, undefined);
+  eq(workspaces[0].sessionIds.includes('session-new-2'), false, 'no-op rename does not attach');
+  detachFromWorkspace('session-new-2');
+  callsBefore = attachCalls.length;
+  j = cliOk(await runCli(['session', 'archive', 'session-new-2']), 'orphan archive repairs membership');
+  eq(j.workspaceAttached, true); eq(j.archived, true); eq(j.changed, true);
+  ok(archivedSessions.has('session-new-2'));
+  eq(attachCalls.length, callsBefore + 1);
+  detachFromWorkspace('session-new-2');
+  j = cliOk(await runCli(['session', 'archive', 'session-new-2']), 'orphan already archived no-op');
+  eq(j.changed, false); eq(j.workspaceAttached, undefined);
+  eq(archiveCalls.filter((call) => call.sessionId === 'session-new-2').length, 1, 'no-op archive does not call registry');
+  eq(workspaces[0].sessionIds.includes('session-new-2'), false);
+  detachFromWorkspace('session-new-2');
+  callsBefore = attachCalls.length;
+  j = cliOk(await runCli(['session', 'unarchive', 'session-new-2']), 'orphan unarchive repairs membership');
+  eq(j.workspaceAttached, true); eq(j.archived, false); eq(j.changed, true);
+  ok(!archivedSessions.has('session-new-2'));
+  eq(attachCalls.length, callsBefore + 1);
+  detachFromWorkspace('session-new-2');
+  j = cliOk(await runCli(['session', 'unarchive', 'session-new-2']), 'orphan unarchive no-op');
+  eq(j.changed, false); eq(j.workspaceAttached, undefined);
+  eq(workspaces[0].sessionIds.includes('session-new-2'), false);
+  cliFail(await runCli(['session', 'unarchive', 'session-zzz']), 'session_not_in_workspace', 'unarchive unknown session');
+  detachFromWorkspace('session-new-2');
+  callsBefore = attachCalls.length;
+  j = cliOk(await runCli(['session', 'remove', 'session-new-2']), 'orphan remove repairs membership before ungrouping');
+  eq(j.workspaceAttached, true); eq(j.removed, true); eq(j.changed, true);
+  ok(workspaces[0].sessionIds.includes('session-new-2'));
+  eq(attachCalls.length, callsBefore + 1);
+  detachFromWorkspace('session-new-2');
+  j = cliOk(await runCli(['session', 'remove', 'session-new-2']), 'orphan ungrouped remove no-op');
+  eq(j.changed, false); eq(j.workspaceAttached, undefined);
+  eq(workspaces[0].sessionIds.includes('session-new-2'), false);
+
+  // A session owned by another workspace is never stolen or reclassified.
+  workspaces.push({ id: 'ws-other', title: '其它工作区', defaultEnvironmentId: 'env2', sessionIds: ['session-owned'] });
+  sessionItems.push({ sessionId: 'session-owned', title: '别人的会话', updatedAt: 9000, running: false, projections: { values: { title: '别人的会话' } } });
+  const revBeforeOwner = (await __test__.loadStored()).state.revision;
+  callsBefore = attachCalls.length;
+  const ownerFail = cliFail(await runCli(['session', 'move', 'session-owned', '--to', 'g3']), 'session_in_other_workspace', 'owned by another workspace');
+  eq(ownerFail.error.details.ownerId, 'ws-other');
+  eq(ownerFail.error.details.owner.title, '其它工作区');
+  eq(attachCalls.length, callsBefore + 1);
+  eq(workspaces[0].sessionIds.includes('session-owned'), false, 'owner not stolen');
+  eq((await __test__.loadStored()).state.revision, revBeforeOwner, 'owner refusal leaves tree unchanged');
+
+  // UI commands preflight, attach, then commit.
+  j = cliOk(await runCli(['session', 'create', '--group', 'g3']), 'create orphan for UI assign');
+  eq(j.sessionId, 'session-new-3');
+  detachFromWorkspace('session-new-3');
+  callsBefore = attachCalls.length;
+  rpcOut = await postRpc('command', { command: 'session.assign', args: { workspaceId: wsId, sessionId: 'session-new-3', groupId: 'missing' } });
+  eq(rpcOut.result.ok, false); eq(rpcOut.result.error.code, 'session-tree/group_not_found');
+  eq(attachCalls.length, callsBefore, 'invalid UI assign preflight does not attach');
+  eq(workspaces[0].sessionIds.includes('session-new-3'), false);
+  rpcOut = await postRpc('command', { command: 'session.assign', args: { workspaceId: wsId, sessionId: 'session-new-3', groupId: 'g3' } });
+  eq(rpcOut.result.ok, true); eq(rpcOut.result.value.workspaceAttached, true);
+  ok(workspaces[0].sessionIds.includes('session-new-3'));
+  eq(attachCalls.length, callsBefore + 1);
+  detachFromWorkspace('session-new-3');
+  callsBefore = attachCalls.length;
+  rpcOut = await postRpc('command', { command: 'session.order', args: { workspaceId: wsId, sessionId: 'session-new-3', groupId: 'g3', position: 'first' } });
+  eq(rpcOut.result.ok, true); eq(rpcOut.result.value.workspaceAttached, true);
+  ok(workspaces[0].sessionIds.includes('session-new-3'));
+  eq(attachCalls.length, callsBefore + 1);
+
+  j = cliOk(await runCli(['session', 'create', '--group', 'g3']), 'create orphan for UI group.create');
+  eq(j.sessionId, 'session-new-4');
+  detachFromWorkspace('session-new-4');
+  callsBefore = attachCalls.length;
+  rpcOut = await postRpc('command', { command: 'group.create', args: { workspaceId: wsId, name: 'UI新组', parentId: null, assignSessionId: 'session-new-4' } });
+  eq(rpcOut.result.ok, true); eq(rpcOut.result.value.workspaceAttached, true);
+  ok(workspaces[0].sessionIds.includes('session-new-4'));
+  stored = JSON.parse(await readFile(join(home, 'storages', 'dsh-session-tree', 'state.json'), 'utf8'));
+  const uiGroup = stored.state.workspaces[wsId].groups.find((g) => g.name === 'UI新组');
+  ok(uiGroup, 'UI group.create created group');
+  eq(stored.state.workspaces[wsId].assignments['session-new-4'], uiGroup.id);
+  eq(attachCalls.length, callsBefore + 1);
+
+  // Batch previews never attach or classify orphaned sessions.
+  j = cliOk(await runCli(['session', 'create', '--group', 'g3']), 'create orphan for batch boundary');
+  eq(j.sessionId, 'session-new-5');
+  detachFromWorkspace('session-new-5');
+  callsBefore = attachCalls.length;
+  j = cliOk(await runCli(['group', 'rename-sessions', 'g3', '--prefix', 'B-', '--preview']), 'orphan excluded from batch preview');
+  eq(j.rows.some((row) => row.sessionId === 'session-new-5'), false);
+  eq(attachCalls.length, callsBefore);
+  eq(workspaces[0].sessionIds.includes('session-new-5'), false);
 
   // ---- Host not running: CLI times out non-zero and cleans the request ----
   const offlineHome = join(tempRoot, 'offline-home');

@@ -1,3 +1,15 @@
+## 2.13.1
+
+- **修复**：旧派单缺 `priority` 等可选字段时，`group_talk_dispatch_list` 返回含 `undefined` 导致工具输出无法作为无损 JSON 交付（`returned invalid output: value is not lossless JSON`）。`list` 的紧凑字段统一补 `null`，三个 dispatch 工具返回值统一 JSON 清洗。新增回归断言（缺 priority 的旧项 → `priority:null` 且无 undefined）。307 项测试（306 通过、1 项 POSIX-only 跳过）。
+
+## 2.13.0
+
+- **dispatch 自动跟进模块（新增，默认关闭）**：插件作为群聊壳，真身与唯一写入口仍是 `D:/股票/学习/sec/sec.py`（插件不直接读写 `交接簿.json`，全部经 CLI `--json`）。配置块 `dispatch: { enabled:false, python:'python', secDir:'D:/股票/学习/sec', workspace:'D:/股票/学习', assigneeGroup:'全员通告', remindBeforeMin:30, remindEveryMin:240, escalateAfterMin:60, quietHours:'21:00-08:00', digestAt:'08:40', perPersonMerge:true }`；默认 `enabled:false` 时不注册新工具、不跑计时器，不影响公共安装。
+- **三个全局工具**：`group_talk_dispatch_create`（仅 sec / human 可建；先按 `人员名单.md`「主会话 id」行解析 alias→sessionId，未知别名直接拒绝且不建单；调 `sec.py dispatch` 建单、用既有 session notice 机制投递带 `dispatchId` 与 `kind:'dispatch'` 的通知并写回 `dispatch-link`）；`group_talk_dispatch_update`（仅该单责任人 `to` 或 sec / human；透传 `evidence_required` / `blocked_reason_required` / `bad_status` 等 sec.py 错误）；`group_talk_dispatch_list`（任意会话可读，紧凑视图，不回 events / 全量账）。
+- **计时器与去重**：挂在 GroupService 现有 maintenance（15s tick，60s 节流，无模型调用）；调 `dispatch-sweep --now <本地分钟> --remind-before <remindBeforeMin>`：`due_soon` 到期前提醒一次（中优先级、要回执），`overdue` 每 `remindEveryMin` 最多催办一次（高优先级），逾期超过 `escalateAfterMin` 且距上次升级 ≥24h 向 sec 升级一条（高优先级、不要回执、列出最多 10 条），`blocked` / `nodue` 不催，已 ack 或已终结不催；安静时段静默顺延并进当日汇总；工作日 ≥ `digestAt` 给 sec 一条汇总（今日到期 / 逾期 / 等待回执全 0 不发、同日只发一次）；`perPersonMerge` 同责任人合并为一条 notice（最多 10 个 D 号）；每类错误每日最多给 sec 一条错误通知并写日志。去重状态存于 `$DSH_HOME/group-chat/dispatch-state.json`（跨重启保留）。
+- **回执联动**：`session_notice_ack` 成功后若 notice 带 `dispatchId` / `dispatchIds`，逐单调 `sec.py dispatch-ack`（只记 `ack_at`，不改 status；失败只记日志与每日一次错误通知，不阻塞 ack 返回）。notices 记录新增并透传 `dispatchId` / `dispatchIds` / `kind`（旧数据与既有多档优先级行为不变）。
+- **测试**：新增 `test/dispatch.test.mjs`（12 项）与 `test/dispatch-integration.test.mjs`（真实 sec.py + SEC_ROOT 临时副本）；保留 2.12.0 五档优先级等全部改动；全量 307 项测试（306 通过、1 项 POSIX-only 跳过）。
+
 ## 2.12.0
 
 - **普通会话输入框「优先级」改为五档（用户 2026-12-30）**：参照 `session_notice` 的五档，选项为**最高 / 高 / 中 / 低 / 最低**（默认**最低**）；只有「最高」保存时把本会话已排队的消息改为 `steer`（其余四档只保存选择，不改队列）；注入的动态上下文「【会话消息设置】」按五档分别说明含义；默认组合（最低 + 要求回复）仍不注入。

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Strip hub",
+    "description": "Unified top-of-conversation strip layer with built-in vis environment, ind sector and rev stock patrol strips configured through config.builtins; also provides ctx.stripHub.register and the strip_hub tool, refreshed every 15 seconds."
+  }
+}

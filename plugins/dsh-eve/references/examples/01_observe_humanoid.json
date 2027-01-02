@@ -1,0 +1,130 @@
+{
+  "verdict": "观察但不入场",
+  "reason_code": null,
+  "confidence": "低",
+  "one_line": "涨停19家占比17.6%但零连板、中军逆势跌5%，结构不支持参与",
+  "gate": {
+    "time_ok": true,
+    "fresh_ok": true,
+    "market_ok": true,
+    "liquidity_ok": true
+  },
+  "l1_quality": {
+    "driver": "事件题材",
+    "persistence": "中（3–5日）",
+    "why": "外资行上调 2026 出货预测至近 5 万台，方向明确但无订单/价格落地；恒科成分股扩容提供第二层叙事",
+    "grade": "C",
+    "layer": "主线"
+  },
+  "l2_expectation": {
+    "first_seen": true,
+    "media_score": 1.0,
+    "market_score": 0.875,
+    "bias": "已充分定价",
+    "matrix": "双高",
+    "note": "首现 + 双高，但单日 19 家涨停已把预期打掉大半；中军逆势下跌属「该强不强」1/3 条",
+    "override": false
+  },
+  "l3_tradability": {
+    "core": "奥比中光",
+    "core_amt3d_yi": null,
+    "core_rank": "前1/3（1/38）",
+    "zt_today": 19,
+    "zt_prev": 7,
+    "zt_ratio": 0.1759,
+    "zt_tier": "主线级",
+    "auction_tag": "无数据",
+    "ladder_gap": "缺口",
+    "role": "无",
+    "buy_layer": "不参与",
+    "flow_note": "全量净买 +6.06%（15:00 快照，未验证）；主力净额未取；18:06 快照为全 0 重置，已剔除"
+  },
+  "l4_decay": {
+    "stage": "萌芽",
+    "zt_trend": "增",
+    "aux_signal": "2 板 0 家、3 板 0 家，全为首板；中军 -5.16% 与指数 +1.08% 背离"
+  },
+  "l5_exit": {
+    "entry_plan": "不参与",
+    "entry_ref": null,
+    "stop": null,
+    "stop_anchor": null,
+    "stop_pct": null,
+    "size_yuan": null,
+    "shares": null,
+    "max_loss": null,
+    "style": "中性",
+    "hold_action": "不适用",
+    "t1_sell_rules": []
+  },
+  "scenarios": [
+    {
+      "name": "强",
+      "trigger": "次日出现 3 家以上 2 板且中军转红、竞价均涨幅 ≥ +3%",
+      "action": "重新评估，把 verdict 提到「可交易」再算仓位"
+    },
+    {
+      "name": "中",
+      "trigger": "2 板 1–2 家、中军平走",
+      "action": "继续观察，不建仓"
+    },
+    {
+      "name": "弱",
+      "trigger": "次日跌停家数 ≥ 涨停家数一半，或涨停家数降到 8 家以下",
+      "action": "判定一日游，从关注列表删除"
+    }
+  ],
+  "evidence": [
+    {
+      "claim": "事件涨停占全市场比例",
+      "grade": "B",
+      "formula": "zt_today / market.zt = 19 / 108",
+      "value": 0.1759
+    },
+    {
+      "claim": "广度矩阵",
+      "grade": "B",
+      "formula": "0.6×0.875 + 0.4×1.0",
+      "value": 0.925
+    },
+    {
+      "claim": "中军当日涨跌幅",
+      "grade": "A",
+      "formula": null,
+      "value": -5.16
+    },
+    {
+      "claim": "连板梯队",
+      "grade": "A",
+      "formula": null,
+      "value": "2板0家 / 3板0家 / 4板0家"
+    }
+  ],
+  "missing": [
+    "auction",
+    "core_amt3d_yi",
+    "open30_dir",
+    "sellside"
+  ],
+  "warnings": [
+    "竞价结构缺数据，无法判断次日接力意愿",
+    "中军 3 日累计成交额未取，容量判据只能用当日 10.02 亿替代",
+    "事件影响.json 的 stage=发酵与本地计算的 day1 萌芽不一致，以首现日为准"
+  ],
+  "eval_hooks": {
+    "t1_auction_pct": null,
+    "t1_open30_dir": null,
+    "t1_zt": null
+  },
+  "ledger_row": {
+    "date": "2026-12-08",
+    "code": "688322",
+    "name": "奥比中光",
+    "action": "观望",
+    "confidence": 0.35,
+    "risk": "中",
+    "state": "分歧",
+    "theme": "人形机器人",
+    "note": "首日19家涨停但零连板、中军-5.16%；等2板出现再评"
+  }
+}

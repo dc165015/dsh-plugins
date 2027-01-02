@@ -1,0 +1,1550 @@
+[
+{
+"name": "ABS",
+"summary": "绝对值",
+"new": false,
+"body": "求绝对值.\n用法:\nABS(X)返回X的绝对值\n例如:\nABS(-34)返回34"
+},
+{
+"name": "ACOS",
+"summary": "反余弦",
+"new": false,
+"body": "反余弦值.\n用法:\nACOS(X)返回X的反余弦值"
+},
+{
+"name": "ADVANCE",
+"summary": "上涨家数",
+"new": false,
+"body": "返回该周期上涨家数.\n用法:\nADVANCE(本函数仅对沪深京指数有效),若为880005/880006等指数,则为涨幅在0-3%的家数"
+},
+{
+"name": "ALIGNRIGHT",
+"summary": "有效数据右对齐",
+"new": false,
+"body": "有效数据右对齐.\n用法:\nALIGNRIGHT(X)有效数据向右移动,左边空出来的周期填充无效值\n例如:TC:=IF(CURRBARSCOUNT=2 || CURRBARSCOUNT=5,DRAWNULL,C);XC:ALIGNRIGHT(TC);删除了两天的收盘价,并将剩余数据右移"
+},
+{
+"name": "AMO",
+"summary": "成交额(元)",
+"new": false,
+"body": "返回该周期成交额.期货和期权无成交金额,返回持仓量\n用法:\nAMO"
+},
+{
+"name": "AMOUNT",
+"summary": "成交额(元)",
+"new": false,
+"body": "返回该周期成交额.期货和期权无成交金额,返回持仓量\n用法:\nAMOUNT"
+},
+{
+"name": "ASIN",
+"summary": "反正弦",
+"new": false,
+"body": "反正弦值.\n用法:\nASIN(X)返回X的反正弦值"
+},
+{
+"name": "ATAN",
+"summary": "反正切",
+"new": false,
+"body": "反正切值.\n用法:\nATAN(X)返回X的反正切值"
+},
+{
+"name": "AVEDEV",
+"summary": "平均绝对偏差",
+"new": false,
+"body": "AVEDEV(X,N) 返回平均绝对偏差"
+},
+{
+"name": "BACKSET",
+"summary": "向前赋值(未来函数)",
+"new": false,
+"body": "属于未来函数,将当前位置到若干周期前的数据设为1.\n用法:\nBACKSET(X,N),若X非0,则将当前位置到N周期前的数值设为1.\n例如:\nBACKSET(CLOSE>OPEN,2)若收阳则将该周期及前一周期数值设为1,否则为0"
+},
+{
+"name": "BARSCOUNT",
+"summary": "有效数据周期数",
+"new": false,
+"body": "有效数据周期数.\n用法:\nBARSCOUNT(X)第一个有效数据到当前的间隔周期数\n注意:判断范围为指标或条件选股计算时公式使用的数据,如果给画线指标的数据少(比如没有按下箭头取更多K线)或给条件选股给的数据少,这个有效值也可能少"
+},
+{
+"name": "BARSLAST",
+"summary": "上一条件成立位置",
+"new": false,
+"body": "上一次条件成立到当前的周期数.\n用法:\nBARSLAST(X):上一次X不为0到现在的周期数\n例如:\nBARSLAST(CLOSE/REF(CLOSE,1)>=1.1)表示上一个涨停板到当前的周期数"
+},
+{
+"name": "BARSLASTCOUNT",
+"summary": "条件连续成立次数",
+"new": false,
+"body": "统计连续满足条件的周期数.\n用法:\nBARSLASTCOUNT(X),统计连续满足X条件的周期数.\n例如:\nBARSLASTCOUNT(CLOSE>OPEN)表示统计连续收阳的周期数"
+},
+{
+"name": "BARSLASTS",
+"summary": "倒数第N次成立时距今的周期数",
+"new": false,
+"body": "倒数第N次成立时距今的周期数.\n用法:\nBARSLASTS(X,N):X倒数第N满足到现在的周期数,N支持变量"
+},
+{
+"name": "BARSNEXT",
+"summary": "下一条件成立位置(未来函数)",
+"new": false,
+"body": "属于未来函数,下一次条件成立到当前的周期数.\n用法:\nBARSNEXT(X):下一次X不为0到现在的周期数\n例如:\nBARSNEXT(CLOSE/REF(CLOSE,1)>=1.1)表示下一个涨停板到当前的周期数"
+},
+{
+"name": "BARSSINCE",
+"summary": "首个条件成立位置",
+"new": false,
+"body": "第一个条件成立到当前的周期数.\n用法:\nBARSSINCE(X):第一次X不为0到现在的周期数\n例如:\nBARSSINCE(HIGH>10)表示股价超过10元时到当前的周期数"
+},
+{
+"name": "BARSSINCEN",
+"summary": "N周期内首个条件成立位置",
+"new": false,
+"body": "N周期内第一个条件成立到当前的周期数.\n用法:\nBARSSINCEN(X,N):N周期内第一次X不为0到现在的周期数,N为常量\n例如:\nBARSSINCEN(HIGH>10,10)表示10个周期内股价超过10元时到当前的周期数"
+},
+{
+"name": "BARSTATUS",
+"summary": "数据位置状态",
+"new": false,
+"body": "BARSTATUS返回数据的位置信息,结果1表示第一根K线,2表示最后一根K线,0表示在中间位置.\n例如:\nBARSTATUS=2表示当前是序列数据的最后一个."
+},
+{
+"name": "BETA",
+"summary": "β(Beta)系数",
+"new": false,
+"body": "β(Beta)系数\nBETA(N) 返回当前证券N周期收益与对应大盘指数收益相比的贝塔系数,N支持变量\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "BETAEX",
+"summary": "相关放大系数",
+"new": false,
+"body": "BETAEX(X,Y,N) 返回X与Y的N周期的相关放大系数,N支持变量"
+},
+{
+"name": "BETWEEN",
+"summary": "介于",
+"new": false,
+"body": "介于.\n用法:\nBETWEEN(A,B,C)表示A处于B和C之间时返回1(B<=A<=C或C<=A<=B),否则返回0\n例如:\nBETWEEN(CLOSE,MA(CLOSE,10),MA(CLOSE,5))表示收盘价介于5日均线和10日均线之间"
+},
+{
+"name": "BKJYONE",
+"summary": "板块交易类数据(指定日期)",
+"new": false,
+"body": "引用某天某种类型的板块交易类数据.如果指标支持云数据函数(用于选股除外),则不需要[专业财务数据]下载,该函数只适用于沪深京市场.\nBKJYONE(ID,N,Y,MMDD),ID为数据编号,N表示第几个数据(取1或2),Y和MMDD表示年和月日.\n如果Y为0,MMDD为0,表示最新数据,MMDD为1,2,3...,表示倒数第2,3,4...个数据"
+},
+{
+"name": "BKJYVALUE",
+"summary": "板块交易类数据(序列)",
+"new": false,
+"body": "引用板块交易类数据.如果指标支持云数据函数(用于选股除外),则不需要[专业财务数据]下载,该函数只适用于沪深京市场.\nBKJYVALUE(ID,N,TYPE),ID为数据编号,N表示第几个数据(取1或2),TYPE:为1表示做平滑处理,没有数据的周期返回上一周期的值;为0表示不做平滑处理;2表示没有数据则为0."
+},
+{
+"name": "BLOCKSETNUM",
+"summary": "板块股个数",
+"new": false,
+"body": "BLOCKSETNUM.横向统计\n用法:\nBLOCKSETNUM(板块名称),\n返回该板块的股票个数.\n板块名称支持系统板块(上证Ａ股,深证Ａ股,沪深Ａ股/全部Ａ股,创业板,科创板,自选股,板块指数等),地区,行业(按系统设置的通达信二级或研究二级),概念,风格,指数,组合和自定义板块,注意名称要准确(HY.和GN.和MY.开头就直接找行业和概念和自定义板块,此函数计算有较大耗时,请慎用于画线指标),\n第一个参数也可以是HYBLOCK等,某板块指数的STKNAME"
+},
+{
+"name": "BUY",
+"summary": "买入开仓",
+"new": false,
+"body": "多头建仓(买入开仓).\n参数1为触发条件,参数2为标记放置位置.此函数只适用于特定版本交易模式下.\n例如:\nBUY(CROSS(A,B),LOW),当A上穿B时,在LOW处画标记,同时突出提示或直接下单,如果LOW改为DRAWNULL,就不画标记.(分时图上不支持)"
+},
+{
+"name": "BUYSHORT",
+"summary": "买入平仓",
+"new": false,
+"body": "空头平仓(买入平仓).\n参数1为触发条件,参数2为标记放置位置.此函数只适用于特定版本交易模式下.\n例如:\nBUYSHORT(CROSS(A,B),LOW),当A上穿B时,在LOW处画标记,同时突出提示或直接下单,如果LOW改为DRAWNULL,就不画标记.(分时图上不支持)"
+},
+{
+"name": "BUYSHORT_BUY",
+"summary": "先平空仓再开多仓",
+"new": false,
+"body": "先平空仓再开多仓.\n参数1为触发条件,参数2为标记放置位置.此函数只适用于特定版本交易模式下.\n例如:\nBUYSHORT_BUY(CROSS(A,B),LOW),当A上穿B时,在LOW处画标记,同时突出提示或直接下单,如果LOW改为DRAWNULL,就不画标记.(分时图上不支持)\n独立池时,反手时平掉所有的原来仓位"
+},
+{
+"name": "CAPITAL",
+"summary": "当前流通股本(手)",
+"new": false,
+"body": "CAPITAL  当前流通股本,单位为手,债券1手为10张,其它为100"
+},
+{
+"name": "CEILING",
+"summary": "向上舍入",
+"new": false,
+"body": "向上舍入.\n用法:\nCEILING(A)返回沿A数值增大方向最接近的整数\n例如:\nCEILING(12.3)求得13,CEILING(-3.5)求得-3"
+},
+{
+"name": "CLOSE",
+"summary": "收盘价",
+"new": false,
+"body": "返回该周期收盘价.\n用法:\nCLOSE\n如果是复权状态,序列行情数据为复权后的数据;\n对于A股,若复权时需要当时的真实均价,可以用AMO/(VOL*100)来替代"
+},
+{
+"name": "CLOSEALLD",
+"summary": "清多头仓",
+"new": false,
+"body": "平掉所有多头仓位.\n参数1为触发条件,参数2为标记放置位置.此函数只适用于特定版本交易模式下.\n例如:\nCLOSEALLD(CROSS(A,B),HIGH),当A上穿B时,在HIGH处画标记,同时突出提示或直接下单,如果HIGH改为DRAWNULL,就不画标记.(分时图上不支持)"
+},
+{
+"name": "CODE",
+"summary": "品种代码",
+"new": false,
+"body": "返回品种代码.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,CODE);在屏幕左上角显示品种代码"
+},
+{
+"name": "CODELIKE",
+"summary": "模糊匹配品种代码",
+"new": false,
+"body": "品种代码是否以参数开头.\n用法:\nif(CODELIKE('600'),x,y);"
+},
+{
+"name": "CON2STR",
+"summary": "取值转为字符串",
+"new": false,
+"body": "CON2STR(A,N):取A最后的值(非序列值)转为字符串,小数位数N.\n用法:\nCON2STR(FINANCE(20),3)表示取营业收入,以3位小数转为字符串"
+},
+{
+"name": "CONST",
+"summary": "取值设为常数",
+"new": false,
+"body": "CONST(A):取A最后的值为常量.\n用法:\nCONST(INDEXC)表示取指数现价"
+},
+{
+"name": "CONSTA",
+"summary": "取A中倒数第N位置的值为常数.N=0时表",
+"new": true,
+"body": "CONSTA(A,N):取A中倒数第N位置的值为常数.N=0时表示是最后的值,N若为USEDDATANUM-1则为第一个值\n用法:\nCONSTA(INDEXC,1)表示取昨日的指数现价为常数"
+},
+{
+"name": "COS",
+"summary": "余弦",
+"new": false,
+"body": "余弦值.\n用法:\nCOS(X)返回X的余弦值"
+},
+{
+"name": "COST",
+"summary": "成本分布",
+"new": false,
+"body": "成本分布情况.\n用法:\nCOST(10),表示10%获利盘的价格是多少,即有10%的持仓量在该价格以下,其余90%在该价格以上,为套牢盘\n该函数仅对日线分析周期有效"
+},
+{
+"name": "COUNT",
+"summary": "统计",
+"new": false,
+"body": "统计满足条件的周期数.\n用法:\nCOUNT(X,N),统计N周期中满足X条件的周期数,若N<0则从第一个有效值开始.\n例如:\nCOUNT(CLOSE>OPEN,20)表示统计20周期内收阳的周期数"
+},
+{
+"name": "COVAR",
+"summary": "协方差",
+"new": false,
+"body": "COVAR(X,Y,N) 返回X和Y的N周期的协方差,N支持变量"
+},
+{
+"name": "CROSS",
+"summary": "上穿",
+"new": false,
+"body": "两条线交叉.\n用法:\nCROSS(A,B)表示当A从下方向上穿过B时返回1,否则返回0\n例如:\nCROSS(MA(CLOSE,5),MA(CLOSE,10))表示5日均线与10日均线交金叉"
+},
+{
+"name": "CURRBARSCOUNT",
+"summary": "到最后交易的周期",
+"new": false,
+"body": "求到最后K线的周期数.从最新一根K线倒数编号,从1开始计数.\n用法:\nCURRBARSCOUNT"
+},
+{
+"name": "DATE",
+"summary": "日期",
+"new": false,
+"body": "取得该周期从1900以来的的年月日.\n用法:\nDATE\n例如函数返回1000101,表示2000年1月1日,DATE+19000000后才是真正的日期值,公式内容中请不要直接写8位长的日期数字"
+},
+{
+"name": "DATETOCUR",
+"summary": "日期离当天的数据数",
+"new": true,
+"body": "指定日期离当天的数据数.\n用法:\nDATETOCUR(DT)\nDATETOCUR(DT).返回DT到当天的数据数.有效日期为(901219-1341231,+19000000后才是真正的日期值)"
+},
+{
+"name": "DATETODAY",
+"summary": "转换天数",
+"new": false,
+"body": "指定日期到1990.12.19的天数.\n用法:\nDATETODAY(date)\nDATETODAY(date).返回date到1990.12.19的天数.有效日期为(901219-1341231)\n例如:\nDATETODAY(901219)返回0."
+},
+{
+"name": "DAYSTOTODAY",
+"summary": "离今天的天数",
+"new": false,
+"body": "取得该周期的日期离今天的天数.\n用法:\nDAYSTOTODAY"
+},
+{
+"name": "DAYTODATE",
+"summary": "转换日期",
+"new": false,
+"body": "求1990.12.19后第若干天的日期.\n用法:\nDAYTODATE(N)\nDAYTODATE(N).返回1990.12.19后第N天的日期.有效天数为(0-20000)\n例如:\nDAYTODATE(0)返回901219."
+},
+{
+"name": "DECLINE",
+"summary": "下跌家数",
+"new": false,
+"body": "返回该周期下跌家数.\n用法:\nDECLINE(本函数仅对沪深京指数有效),若为880005/880006等指数,则为涨幅在-3%-0的家数"
+},
+{
+"name": "DEVSQ",
+"summary": "数据偏差平方和",
+"new": false,
+"body": "DEVSQ(X,N) 返回数据偏差平方和"
+},
+{
+"name": "DIVFACTOR",
+"summary": "除权因子",
+"new": false,
+"body": "除权因子\nDIVFACTOR(TYPE),TYPE=0表示根据使用公式时带进来的复权方式(自适应) 1表示前复权 2表示后复权"
+},
+{
+"name": "DMA",
+"summary": "动态移动平均",
+"new": false,
+"body": "求动态移动平均.\n用法:\nDMA(X,A),求X的动态移动平均.\n算法:Y=A*X+(1-A)*Y',其中Y'表示上一周期Y值,A必须大于0且小于1.A支持变量.\n例如:\nDMA(CLOSE,VOL/CAPITAL)表示求以换手率作平滑因子的平均价"
+},
+{
+"name": "DOWNNDAY",
+"summary": "连跌",
+"new": false,
+"body": "返回周期数内是否连跌.\n用法:\nDOWNNDAY(CLOSE,M)\n表示连跌M个周期,M为常量"
+},
+{
+"name": "DPZSCODE",
+"summary": "所属的大盘指数的代码",
+"new": false,
+"body": "所属的大盘指数的代码.比如: CALCSTOCKINDEX(DPZSCODE,'KDJ',3);"
+},
+{
+"name": "DPZSNAME",
+"summary": "所属的大盘指数的名称",
+"new": false,
+"body": "所属的大盘指数的名称.比如: DRAWTEXT_FIX(ISLASTBAR,0,0,0,DPZSNAME);"
+},
+{
+"name": "DRAWBMP",
+"summary": "画图片",
+"new": false,
+"body": "画出图片.\n用法:\nDRAWBMP(COND,PRICE,'Bmp文件名'),当条件COND满足时,在PRICE位置画T0002目录下面的signals目录下面的\"Bmp文件名\";\n例如:\nDRAWBMP(O>C,CLOSE,'高开');"
+},
+{
+"name": "DRAWGBK_DIV",
+"summary": "填充部分背景",
+"new": false,
+"body": "填充部分背景.\n用法:\nDRAWGBK_DIV(COND,COLOR1,COLOR2,填色方式,填充范围),填充满足COND条件的背景区域\n填色方式:0是上下渐进 1是左右渐进 2是用COLOR1画框线 3是用COLOR1画框线,用COLOR2填充\n填充范围:0为整个区域 1为最高最低区(主图) 2为开盘收盘区(主图)\n例如:\nDRAWGBK_DIV(C>O,RGB(0,255,0),RGB(255,0,0),0,0);"
+},
+{
+"name": "DRAWICON",
+"summary": "图标",
+"new": false,
+"body": "绘制小图标.\n用法:\nDRAWICON(COND,PRICE,TYPE),当COND条件满足时,在PRICE位置画TYPE号图标(TYPE为1--46).\n例如:\nDRAWICON(CLOSE>OPEN,LOW,1)表示当收阳时在最低价位置画1号图标."
+},
+{
+"name": "DRAWKLINE",
+"summary": "K线",
+"new": false,
+"body": "DRAWKLINE(HIGH,OPEN,LOW,CLOSE).\n用法:\n以HIGH为最高价,OPEN为开盘价,LOW为最低,CLOSE收盘画K线"
+},
+{
+"name": "DRAWNULL",
+"summary": "无效数",
+"new": false,
+"body": "返回无效数.\n用法:\nDRAWNULL\n例如:\nIF(CLOSE>REF(CLOSE,1),CLOSE,DRAWNULL)表示下跌时不画线"
+},
+{
+"name": "DRAWNUMBER",
+"summary": "画数字",
+"new": false,
+"body": "画出数字.\n用法:\nDRAWNUMBER(COND,PRICE,NUMBER),当COND条件满足时,在PRICE位置书写数字NUMBER.\n例如:\nDRAWNUMBER(CLOSE/OPEN>1.08,LOW,C)表示当日实体阳线大于8%时在最低价位置显示收盘价."
+},
+{
+"name": "DRAWNUMBER_FIX",
+"summary": "画定点数字",
+"new": false,
+"body": "固定位置显示数字.\n用法:\nDRAWNUMBER_FIX(COND,X,Y,TYPE,NUMBER),COND中一般需要加ISLASTBAR,当COND条件满足时,在当前指标窗口内(X,Y)位置书写数字NUMBER,X,Y为书写点在窗口中相对于左上角的百分比,TYPE:0为左对齐,1为右对齐.\n例如:\nDRAWNUMBER_FIX(ISLASTBAR AND CLOSE/OPEN>1.08,0.5,0.5,0,C)表示最后一个交易日实体阳线大于8%时在窗口中间位置显示收盘价."
+},
+{
+"name": "DRAWSL",
+"summary": "斜线",
+"new": false,
+"body": "绘制斜线.\n用法:\nDRAWSL(COND,PRICE,SLOPE,LEN,DIRECT),当COND条件满足时,在PRICE位置画斜线,SLOPE为斜率,LEN为长度,DIRECT为0向右延伸,1向左延伸,2双向延伸.\n注意:\n1.K线间的纵向高度差为SLOPE;\n2.SLOPE为0时,为水平线;\n3.SLOPE为10000时,为垂直线,LEN为向上的像素高度,DIRECT表示向上或向下延伸;\n4.SLOPE和LEN支持变量;"
+},
+{
+"name": "DRAWTEXT",
+"summary": "文字",
+"new": false,
+"body": "1.显示文字;2.在指标排序中显示字符串栏目.\n用法:\nDRAWTEXT(COND,PRICE,TEXT),当COND条件满足时,在PRICE位置书写文字TEXT.\n例如:\nDRAWTEXT(CLOSE/OPEN>1.08,LOW,'大阳线')表示当日实体阳线大于8%时在最低价位置显示'大阳线'字样.若文字中含有&,则进行折行.最多只能显示250个字符"
+},
+{
+"name": "DRAWTEXT_FIX",
+"summary": "定点文字",
+"new": false,
+"body": "1.固定位置显示文字;2.在指标排序中显示字符串栏目.\n用法:\nDRAWTEXT_FIX(COND,X,Y,TYPE,TEXT),COND中一般需要加ISLASTBAR,当COND条件满足时,在当前指标窗口内(X,Y)位置书写文字TEXT,X,Y为书写点在窗口中相对于左上角的百分比,TYPE:0为左对齐,1为右对齐.\n例如:\nDRAWTEXT_FIX(ISLASTBAR AND CLOSE/OPEN>1.08,0.5,0.5,0,'大阳线')表示最后一个交易日实体阳线大于8%时在窗口中间位置显示'大阳线'字样.若文字中含有&,则进行折行.最多只能显示250个字符"
+},
+{
+"name": "DYBLOCK",
+"summary": "所属地域(字串)",
+"new": false,
+"body": "返回品种所属地域.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,DYBLOCK);在屏幕左上角显示所属地域板块"
+},
+{
+"name": "DYNA_LB",
+"summary": "量比",
+"new": true,
+"body": "DYNA_LB 量比(同DYNAINFO(17) 即时行情数据"
+},
+{
+"name": "DYNA_NOW",
+"summary": "现价",
+"new": true,
+"body": "DYNA_NOW  现价(同DYNAINFO(7) 即时行情数据 没有现价时(比如在开盘前),返回昨收盘价"
+},
+{
+"name": "DYNA_ZAF",
+"summary": "涨幅",
+"new": true,
+"body": "DYNA_ZAF 涨幅(同DYNAINFO(14) 即时行情数据(沪深京早盘竞价期间使用匹配价的涨幅) 转换成幅度需要乘100"
+},
+{
+"name": "DYNA_ZAS",
+"summary": "涨速",
+"new": true,
+"body": "DYNA_ZAS  涨速(同DYNAINFO(24) 报价界面行情数据,可用于选股公式 转换成幅度需要乘100"
+},
+{
+"name": "EMA",
+"summary": "指数移动平均",
+"new": false,
+"body": "返回指数移动平均\n用法:\nEMA(X,N):X的N日指数移动平均.算法:Y=(X*2+Y'*(N-1))/(N+1)\nEMA(X,N)相当于SMA(X,N+1,2),N支持变量"
+},
+{
+"name": "EVERY",
+"summary": "一直存在",
+"new": false,
+"body": "一直存在.\n例如:\nEVERY(CLOSE>OPEN,N)\n表示N日内一直阳线(N应大于0,小于总周期数,N支持变量)"
+},
+{
+"name": "EXIST",
+"summary": "存在",
+"new": false,
+"body": "是否存在.\n例如:\nEXIST(CLOSE>OPEN,10)\n表示10日内存在着阳线,第2个参数为常量"
+},
+{
+"name": "EXISTR",
+"summary": "存在",
+"new": false,
+"body": "EXISTR(X,A,B):是否存在(前几日到前几日间).\n例如:\nEXISTR(CLOSE>OPEN,10,5)\n表示从前10日内到前5日内存在着阳线\n若A为0,表示从第一天开始,B为0,表示到最后日止,第2,3个参数为常量"
+},
+{
+"name": "EXP",
+"summary": "指数",
+"new": false,
+"body": "指数.\n用法:\nEXP(X)为e的X次幂\n例如:\nEXP(CLOSE)返回e的CLOSE次幂"
+},
+{
+"name": "EXPMEMA",
+"summary": "指数平滑移动平均",
+"new": false,
+"body": "返回指数平滑移动平均\n用法:\nEXPMEMA(X,N):X的N日指数平滑移动平均,N不支持变量\nEXPMEMA同EMA(EXPMA)的差别在于周期不满足N时,返回无效值"
+},
+{
+"name": "EXTDATA_USER",
+"summary": "引用扩展数据",
+"new": false,
+"body": "引用扩展数据.\n请用扩展数据管理器来设置和刷新数据.\nEXTDATA_USER(N,TYPE),N取(1-100),表示读当前品种的N号扩展序列数据,TYPE:1表示做平滑处理,没有数据的周期返回上一周期的值;0表示不做平滑处理;2表示没有数据则为0."
+},
+{
+"name": "EXTERNSTR",
+"summary": "引用自定义外部字符串数据",
+"new": false,
+"body": "EXTERNSTR(TYPE,ID)\nTYPE为1表示是系统定义数据(需要通达信官方提供,需要[专业财务数据]下载,支持的ID为10001以上,详见自定义数据管理器),\nTYPE为0表示是自定义外部数据,读取signals目录下面的的extern_user.txt,请用自定义数据管理器来维护\nextern_user.txt为文本结构,如下 1|600717|1|好股|0.33\n市场(0:深圳,1:上海,2:北京)|品种代码|数据号|文字串|数值 如果是导出格式,则不需要数据号"
+},
+{
+"name": "EXTERNVALUE",
+"summary": "引用自定义外部数值数据",
+"new": false,
+"body": "EXTERNVALUE(TYPE,ID),用法同EXTERNSTR类似"
+},
+{
+"name": "FFTRANS",
+"summary": "傅里叶变换",
+"new": true,
+"body": "FFTRANS(X,N) 返回序列X(比如收盘价)的N周期的傅里叶变换,N支持变量\n例如:FFTRANS(CLOSE,30)"
+},
+{
+"name": "FGBKZSCODE",
+"summary": "所属风格板块的指数代码",
+"new": false,
+"body": "返回品种所属风格板块的指数代码,参数表示是第几个,支持1-60.\n用于支持Level2行情的版本\n比如: CALCSTOCKINDEX(FGBKZSCODE(1),'KDJ',3);"
+},
+{
+"name": "FGBLOCK",
+"summary": "所属风格板块(字串)",
+"new": false,
+"body": "返回所属风格板块.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,FGBLOCK);在屏幕左上角显示所属风格板块"
+},
+{
+"name": "FILTER",
+"summary": "过滤",
+"new": false,
+"body": "过滤连续出现的信号.\n用法:FILTER(X,N):X满足条件后,将其后N周期内的数据置为0,N为常量.\n例如:\nFILTER(CLOSE>OPEN,5)查找阳线,5天内再次出现的阳线不被记录在内"
+},
+{
+"name": "FINDLOW",
+"summary": "寻找指定周期内的特定最小值",
+"new": false,
+"body": "N周期前的M周期内的第T个最小值.\n用法:\nFINDLOW(VAR,N,M,T):VAR在N日前的M天内第T个最低价"
+},
+{
+"name": "FINDSTR",
+"summary": "字符串查找",
+"new": false,
+"body": "FINDSTR(A,B):在字符串A中查找字符串B,如果找到返回1,否则返回0.\n用法:\nFINDSTR('多头开仓','开仓')在字符串'多头开仓'中查找字符串'开仓',返回1"
+},
+{
+"name": "FINONE",
+"summary": "专业财务数据(指定日期)",
+"new": false,
+"body": "引用指定年和月日的某类型的财务数据.如果指标支持云数据函数(用于选股除外),则不需要[专业财务数据]下载,该函数只适用于沪深京市场.\nFINONE(ID,Y,MMDD),ID为数据编号,Y和MMDD表示年和月日.\n如果Y和MMDD都为0,表示最新的财报;\n如果Y为0,MMDD为小于300的数字,表示最近一期向前推MMDD期的数据,如果是331,630,930,1231这些,表示最近一期的对应季报的数据;\n如果MMDD为0,Y为一数字,表示最近一期向前推Y年的同期数据;\n季报分界点为:0331,0630,0930,1231"
+},
+{
+"name": "FINVALUE",
+"summary": "专业财务数据(序列)",
+"new": false,
+"body": "引用专业财务数据.如果指标支持云数据函数(用于选股除外),则不需要[专业财务数据]下载,该函数只适用于沪深京市场.\nFINVALUE(ID),ID为数据编号"
+},
+{
+"name": "FLOOR",
+"summary": "向下舍入",
+"new": false,
+"body": "向下舍入.\n用法:\nFLOOR(A)返回沿A数值减小方向最接近的整数\n例如:\nFLOOR(12.3)求得12,FLOOR(-3.5)求得-4"
+},
+{
+"name": "FORCAST",
+"summary": "线性回归预测值",
+"new": false,
+"body": "FORCAST(X,N) 返回线性回归预测值,N支持变量"
+},
+{
+"name": "FRACPART",
+"summary": "小数部分",
+"new": false,
+"body": "小数部分.\n用法:\nFRACPART(X),返回X的小数部分"
+},
+{
+"name": "FROMOPEN",
+"summary": "当前离开盘分钟数",
+"new": false,
+"body": "求该品种当前时刻已开盘有多少分钟.\n用法:\nFROMOPEN\nFROMOPEN.返回当前时刻距开盘有多少分钟(开市期间的相对时间)."
+},
+{
+"name": "GETNAMEOFCODE",
+"summary": "根据品种代码得到品种名称",
+"new": false,
+"body": "根据品种代码和市场(比如深交所为0,上交所和板块指数为1,未知时可传-1),得到品种名称.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,GETNAMEOFCODE(1,HYZSCODE));"
+},
+{
+"name": "GNBKZSCODE",
+"summary": "所属概念板块的指数代码",
+"new": false,
+"body": "返回品种所属概念板块的指数代码,参数表示是第几个,支持1-60.\n用于支持Level2行情的版本\n比如: CALCSTOCKINDEX(GNBKZSCODE(1),'KDJ',3);"
+},
+{
+"name": "GNBLOCK",
+"summary": "所属概念板块(字串)",
+"new": false,
+"body": "返回所属概念板块.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,GNBLOCK);在屏幕左上角显示所属概念板块"
+},
+{
+"name": "GNBLOCKNUM",
+"summary": "所属概念板块(个数)",
+"new": false,
+"body": "返回所属概念板块的个数,比如:IF(GNBLOCKNUM>5,1,0);."
+},
+{
+"name": "GPJYONE",
+"summary": "股票交易类数据(指定日期)",
+"new": false,
+"body": "引用某天某种类型的股票交易类数据.如果指标支持云数据函数(用于选股除外),则不需要[专业财务数据]下载,该函数只适用于沪深京市场,不支持获取太早时间的数据.\nGPJYONE(ID,N,Y,MMDD),ID为数据编号,N表示第几个数据(取1或2),Y和MMDD表示年和月日.\n如果Y为0,MMDD为0,表示最新数据,MMDD为1,2,3...,表示倒数第2,3,4...个数据"
+},
+{
+"name": "GPJYVALUE",
+"summary": "股票交易类数据(序列)",
+"new": false,
+"body": "引用股票交易类数据.如果指标支持云数据函数(用于选股除外),则不需要[专业财务数据]下载,该函数只适用于沪深京市场,不支持获取太早时间的数据.\nGPJYVALUE(ID,N,TYPE),ID为数据编号,N表示第几个数据(取1或2),TYPE:为1表示做平滑处理,没有数据的周期返回上一周期的值;为0表示不做平滑处理;2表示没有数据则为0."
+},
+{
+"name": "GPONEDAT",
+"summary": "股票的单个数据(非序列)",
+"new": false,
+"body": "引用股票的某种数据,该函数只适用于沪深京市场.\nGPONEDAT(ID),ID为数据编号"
+},
+{
+"name": "HHV",
+"summary": "最高值",
+"new": false,
+"body": "求最高值.\n用法:\nHHV(X,N),求N周期内X最高值,N=0则从第一个有效值开始.\n例如:\nHHV(HIGH,30)表示求30日最高价"
+},
+{
+"name": "HHVBARS",
+"summary": "上一高点位置",
+"new": false,
+"body": "求上一高点到当前的周期数.\n用法:\nHHVBARS(X,N):求N周期内X最高值到当前周期数,N=0表示从第一个有效值开始统计\n例如:\nHHVBARS(HIGH,0)求得历史新高到到当前的周期数"
+},
+{
+"name": "HKSHORTVOL",
+"summary": "抛空量",
+"new": false,
+"body": "返回该周期抛空量,对于港股有意义.\n用法:\nHKSHORTVOL"
+},
+{
+"name": "HOD",
+"summary": "高值名次",
+"new": false,
+"body": "求高值名次.\n用法:\nHOD(X,N):求当前X数据是N周期内的第几个高值,N=0则从第一个有效值开始.\n例如:\nHOD(HIGH,20)返回是20日的第几个高价"
+},
+{
+"name": "HOUR",
+"summary": "小时",
+"new": false,
+"body": "取得该周期的小时数.\n用法:\nHOUR\n函数返回有效值范围为(0-23),对于日线及更长的分析周期值为0"
+},
+{
+"name": "HY_INDEXA",
+"summary": "行业指数的成交额",
+"new": false,
+"body": "HY_INDEXA    返回对应的行业指数成交额,如果没有通达信板块指数,港美股没有扩展板块指数,则不支持\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "HY_INDEXADV",
+"summary": "行业指数的上涨家数",
+"new": false,
+"body": "HY_INDEXADV  返回对应的行业指数上涨家数,如果没有通达信板块指数,则不支持\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "HY_INDEXC",
+"summary": "行业指数的收盘价",
+"new": false,
+"body": "HY_INDEXC    返回对应的行业指数收盘价,如果没有通达信板块指数,港美股没有扩展板块指数,则不支持\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "HY_INDEXDEC",
+"summary": "行业指数的下跌家数",
+"new": false,
+"body": "HY_INDEXDEC  返回对应的行业指数下跌家数,如果没有通达信板块指数,则不支持\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "HY_INDEXH",
+"summary": "行业指数的最高价",
+"new": false,
+"body": "HY_INDEXH    返回对应的行业指数最高价,如果没有通达信板块指数,港美股没有扩展板块指数,则不支持\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "HY_INDEXL",
+"summary": "行业指数的最低价",
+"new": false,
+"body": "HY_INDEXL    返回对应的行业指数最低价,如果没有通达信板块指数,港美股没有扩展板块指数,则不支持\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "HY_INDEXO",
+"summary": "行业指数的开盘价",
+"new": false,
+"body": "HY_INDEXO    返回对应的行业指数开盘价,如果没有通达信板块指数,港美股没有扩展板块指数,则不支持\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "HY_INDEXV",
+"summary": "行业指数的成交量",
+"new": false,
+"body": "HY_INDEXV    返回对应的行业指数成交量,如果没有通达信板块指数,港美股没有扩展板块指数,则不支持\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "HYBLOCK",
+"summary": "所属行业(字串)",
+"new": false,
+"body": "返回品种所属行业.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,HYBLOCK);在屏幕左上角显示所属行业板块"
+},
+{
+"name": "HYZSCODE",
+"summary": "所属行业的板块指数代码",
+"new": false,
+"body": "返回品种所属行业的板块指数代码.比如: CALCSTOCKINDEX(HYZSCODE,'KDJ',3);"
+},
+{
+"name": "IF",
+"summary": "条件判断",
+"new": false,
+"body": "根据条件求不同的值.\n用法:\nIF(X,A,B)若X不为0则返回A,否则返回B\n例如:\nIF(CLOSE>OPEN,HIGH,LOW)表示该周期收阳则返回最高值,否则返回最低值"
+},
+{
+"name": "IFC",
+"summary": "条件判断,可终止",
+"new": false,
+"body": "根据条件执行不同的语句(根据序列的最后一个数值来判断).\n用法:\nIFC(X,A,B)若X不为0则执行A,否则执行B.IFC与IF函数的区别:IFC根据X的值来选择性执行A或B表达式,并且只根据X序列的最后一个数据来判断.\n例如:\nIFC(CLOSE>OPEN,HIGH,TESTSKIP(1));L;表示当日收阳则返回最高值,并执行下一句\"L;\",否则退出公式计算"
+},
+{
+"name": "IFN",
+"summary": "条件反判断",
+"new": false,
+"body": "根据条件求不同的值,同IF判断相反.\n用法:\nIFN(X,A,B)若X不为0则返回B,否则返回A\n例如:\nIFN(CLOSE>OPEN,HIGH,LOW)表示该周期收阴则返回最高值,否则返回最低值"
+},
+{
+"name": "INBLOCK",
+"summary": "是否属于某板块",
+"new": false,
+"body": "返回品种是否属于某板块.\n用法:\nif(INBLOCK('沪深300'),x,y);\n板块名称支持系统板块(上证Ａ股,深证Ａ股,沪深Ａ股/全部Ａ股,创业板,科创板,自选股,板块指数等),地区,行业(按系统设置的通达信二级或研究二级),概念,风格,指数,组合和自定义板块,注意名称要准确(HY.和GN.和MY.开头就直接找行业和概念和自定义板块)"
+},
+{
+"name": "INCLUDED",
+"summary": "被前面包含",
+"new": true,
+"body": "INCLUDED(T,N)\n返回K线是否被前面的K线包含,T为0,最高最低包含;T为1,实体包含;\nN为向前判断包含的个数,为非负数,为0表示一直向前判断"
+},
+{
+"name": "INDEXA",
+"summary": "大盘的成交额",
+"new": false,
+"body": "INDEXA\n返回对应的大盘成交额,分别是上证指数,深证成指,科创50,创业板指,港股为恒生指数,国内期货为对应的L9指数品种(持仓量)\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "INDEXADV",
+"summary": "大盘的上涨家数",
+"new": false,
+"body": "INDEXADV  返回对应的上涨家数,分别是上证指数,深证成指,科创50,创业板指\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "INDEXC",
+"summary": "大盘的收盘价",
+"new": false,
+"body": "INDEXC    返回对应的大盘收盘价,分别是上证指数,深证成指,科创50,创业板指,港股为恒生指数,国内期货为对应的L9指数品种\n(对应指数的数据必须要先下载到本地) 注:多日线周期(除缺省45日),需要对应数据日期一致"
+},
+{
+"name": "INDEXDEC",
+"summary": "大盘的下跌家数",
+"new": false,
+"body": "INDEXDEC  返回对应的下跌家数,分别是上证指数,深证成指,科创50,创业板指\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "INDEXH",
+"summary": "大盘的最高价",
+"new": false,
+"body": "INDEXH    返回对应的大盘最高价,分别是上证指数,深证成指,科创50,创业板指,港股为恒生指数,国内期货为对应的L9指数品种\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "INDEXL",
+"summary": "大盘的最低价",
+"new": false,
+"body": "INDEXL    返回对应的大盘最低价,分别是上证指数,深证成指,科创50,创业板指,港股为恒生指数,国内期货为对应的L9指数品种\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "INDEXO",
+"summary": "大盘的开盘价",
+"new": false,
+"body": "INDEXO    返回对应的大盘开盘价,分别是上证指数,深证成指,科创50,创业板指,港股为恒生指数,国内期货为对应的L9指数品种\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "INDEXV",
+"summary": "大盘的成交量",
+"new": false,
+"body": "INDEXV    返回对应的大盘成交量,分别是上证指数,深证成指,科创50,创业板指,港股为恒生指数,国内期货为对应的L9指数品种\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "INTPART",
+"summary": "整数部分",
+"new": false,
+"body": "取整.\n用法:\nINTPART(A)返回沿A绝对值减小方向最接近的整数\n例如:\nINTPART(12.3)求得12,INTPART(-3.5)求得-3"
+},
+{
+"name": "ISBUYORDER",
+"summary": "主动性买单",
+"new": false,
+"body": "返回当前成交是否为主动性买单.\n用法:\nISBUYORDER\n当本笔成交为主动性买盘时,返回1,否则为0"
+},
+{
+"name": "ISQHQQCODE",
+"summary": "是否是期货或期权品种",
+"new": true,
+"body": "ISQHQQCODE 期货类或期权类的品种(支持做空交易)"
+},
+{
+"name": "ISQUITCODE",
+"summary": "是否是退市整理板",
+"new": true,
+"body": "ISQUITCODE 沪深京市场中退市整理板"
+},
+{
+"name": "ISSTCODE",
+"summary": "是否是ST",
+"new": true,
+"body": "ISSTCODE 沪深京市场中ST品种"
+},
+{
+"name": "IST0CODE",
+"summary": "是否是T+0品种",
+"new": true,
+"body": "IST0CODE 沪深京市场中支持T+0交易的品种(T+0基金,可转债等)"
+},
+{
+"name": "IVOLAT",
+"summary": "期权波动率",
+"new": false,
+"body": "IVOLAT(N,M) 返回期权波动率 N表示计算周期 M表示类型,0:标的证券的历史波动率 1:隐含波动率"
+},
+{
+"name": "L2_AMO",
+"summary": "成交额分档",
+"new": false,
+"body": "L2_AMO(N,M)\n成交额分档,按: N(0--3):超大/大/中/小四档处理,M(0--3):买入/卖出/主买/主卖四类,沪深京品种的资金流向,仅日线以上周期,用于特定版本"
+},
+{
+"name": "L2_VOL",
+"summary": "成交量分档",
+"new": false,
+"body": "L2_VOL(N,M)\n成交量分档,按: N(0--3):超大/大/中/小四档处理,M(0--3):买入/卖出/主买/主卖四类,沪深京品种的资金流向,仅日线以上周期,用于特定版本"
+},
+{
+"name": "L2_VOLNUM",
+"summary": "单数分档",
+"new": false,
+"body": "L2_VOLNUM(N,M)\n单数分档,按: N(0--1):(超大+大)/(中+小),M(0--1):买/卖二类,沪深京品种的资金流向,仅日线以上周期,用于特定版本"
+},
+{
+"name": "LAST",
+"summary": "持续存在",
+"new": false,
+"body": "LAST(X,A,B):持续存在.\n例如:\nLAST(CLOSE>OPEN,10,5)\n表示从前10日到前5日内一直阳线\n若A为0,表示从第一天开始,B为0,表示到最后日止"
+},
+{
+"name": "LEVEL1HYBLOCK",
+"summary": "所属一级研究行业(字串)",
+"new": true,
+"body": "返回品种所属一级研究行业.此函数仅用于PC客户端.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,LEVEL1HYBLOCK);在屏幕左上角显示所属一级研究行业板块"
+},
+{
+"name": "LLV",
+"summary": "最低值",
+"new": false,
+"body": "求最低值.\n用法:\nLLV(X,N),求N周期内X最低值,N=0则从第一个有效值开始.\n例如:\nLLV(LOW,0)表示求历史最低价"
+},
+{
+"name": "LLVBARS",
+"summary": "上一低点位置",
+"new": false,
+"body": "求上一低点到当前的周期数.\n用法:\nLLVBARS(X,N):求N周期内X最低值到当前周期数,N=0表示从第一个有效值开始统计\n例如:\nLLVBARS(HIGH,20)求得20日最低点到当前的周期数"
+},
+{
+"name": "LN",
+"summary": "自然对数",
+"new": false,
+"body": "求自然对数.\n用法:\nLN(X)以e为底的对数\n例如:\nLN(CLOSE)求收盘价的对数"
+},
+{
+"name": "LOCALDAYNUM",
+"summary": "[新]本地日线数据个数",
+"new": false,
+"body": "LOCALDAYNUM  客户端本地已下载的该品种的日线数据个数(含当日)"
+},
+{
+"name": "LOD",
+"summary": "低值名次",
+"new": false,
+"body": "求低值名次.\n用法:\nLOD(X,N):求当前X数据是N周期内的第几个低值,N=0则从第一个有效值开始.\n例如:\nLOD(LOW,20)返回是20日的第几个低价"
+},
+{
+"name": "LOG",
+"summary": "对数",
+"new": false,
+"body": "求10为底的对数.\n用法:\nLOG(X)取得X的对数\n例如:\nLOG(100)等于2"
+},
+{
+"name": "LONGCROSS",
+"summary": "持续周期后上穿",
+"new": false,
+"body": "两条线维持一定周期后交叉.\n用法:LONGCROSS(A,B,N)表示A在N周期内都小于B,本周期从下方向上穿过B时返回1,否则返回0"
+},
+{
+"name": "LOW",
+"summary": "最低价",
+"new": false,
+"body": "返回该周期最低价.\n用法:\nLOW"
+},
+{
+"name": "LOWRANGE",
+"summary": "当前值是近多少周期内的最小值",
+"new": false,
+"body": "当前值是近多少周期内的最小值.\n用法:\nLOWRANGE(X):X是近多少周期内X的最小值\n例如:\nLOWRANGE(LOW)表示当前最低价是近多少周期内最低价的最小值"
+},
+{
+"name": "LWINNER",
+"summary": "近期获利盘比例",
+"new": false,
+"body": "近期获利盘比例.\n用法: LWINNER(5,CLOSE),表示最近5天的那部分成本以当前收市价卖出的获利盘比例\n例如:\n返回0.1表示10%获利盘"
+},
+{
+"name": "MACHINEDATE",
+"summary": "当前系统的日期",
+"new": false,
+"body": "取得当前客户端机器从1900以来的的年月日,比如2016年10月1日为:01161001,MACHINEDATE+19000000后才是真正的日期值,公式内容中请不要直接写8位长的日期数字"
+},
+{
+"name": "MAINBUSINESS",
+"summary": "主营构成(字串)",
+"new": false,
+"body": "返回主营构成.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,MAINBUSINESS);在屏幕左上角显示主营构成"
+},
+{
+"name": "MAINZSHQ",
+"summary": "[新]主要指数行情",
+"new": false,
+"body": "MAINZSHQ(M,N) 主要指数行情\nM:0:当前品种所属指数 1:上证指数 2:深圳成指 3:创业板指 4:科创50指数 N:0现价 1:昨收 2:今开 3:最高 4:最低 5:成交额 6:上涨家数 7:下跌家数 8:涨幅 9:3日涨幅"
+},
+{
+"name": "MAX",
+"summary": "较大值",
+"new": false,
+"body": "求最大值.\n用法:\nMAX(A,B)返回A和B中的较大值\n例如:\nMAX(CLOSE-OPEN,0)表示若收盘价大于开盘价返回它们的差值,否则返回0"
+},
+{
+"name": "MAX6",
+"summary": "较大值",
+"new": false,
+"body": "求6个参数中的最大值.\n用法:\nMAX6(A,B,C,D,E,F)返回较大值"
+},
+{
+"name": "MEDIAN",
+"summary": "中位数",
+"new": true,
+"body": "MEDIAN(X,M,N)返回序列X的倒数第M个开始N个周期的中位数,M>=0 N>0 (如果N太大,计算会耗时)\n例如:MEDIAN(CLOSE,0,30)"
+},
+{
+"name": "MEMA",
+"summary": "平滑移动平均",
+"new": false,
+"body": "返回平滑移动平均\n用法:\nMEMA(X,N):X的N日平滑移动平均,如Y=(X+Y'*(N-1))/N\nMEMA(X,N)相当于SMA(X,N,1)"
+},
+{
+"name": "MIN",
+"summary": "较小值",
+"new": false,
+"body": "求最小值.\n用法:\nMIN(A,B)返回A和B中的较小值\n例如:\nMIN(CLOSE,OPEN)返回开盘价和收盘价中的较小值"
+},
+{
+"name": "MIN6",
+"summary": "较小值",
+"new": false,
+"body": "求6个参数中的最小值.\n用法:\nMIN6(A,B,C,D,E,F)返回较小值"
+},
+{
+"name": "MINDIFF",
+"summary": "最小变动价位",
+"new": false,
+"body": "MINDIFF  返回某品种的最小变动价位(也是交易价格的最小间隔单位)"
+},
+{
+"name": "MINUTE",
+"summary": "分钟",
+"new": false,
+"body": "取得该周期的分钟数.\n用法:\nMINUTE\n函数返回有效值范围为(0-59),对于日线及更长的分析周期值为0"
+},
+{
+"name": "MONTH",
+"summary": "月份",
+"new": false,
+"body": "取得该周期的月份.\n用法:\nMONTH\n函数返回有效值范围为(1-12)\n注:MONTH关键字也可用于跨周期月线引用"
+},
+{
+"name": "MOREHYBLOCK",
+"summary": "所属细分行业(字串)",
+"new": false,
+"body": "返回品种所属细分行业.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,MOREHYBLOCK);在屏幕左上角显示所属细分行业板块"
+},
+{
+"name": "MULAR",
+"summary": "累乘",
+"new": false,
+"body": "求累乘.\n用法:\nMULAR(X,N),统计N周期中X的乘积.N=0则从第一个有效值开始.\n例如:\nMULAR(C/REF(C,1),0)表示统计从上市第一天以来的复利"
+},
+{
+"name": "NAMEINCLUDE",
+"summary": "品种名称中包含",
+"new": false,
+"body": "品种名称中是否包含参数.\n用法:\nif(NAMEINCLUDE('文化'),x,y);"
+},
+{
+"name": "NAMELIKE",
+"summary": "模糊匹配品种名称",
+"new": false,
+"body": "品种名称是否以参数开头.\n用法:\nif(NAMELIKE('ST'),x,y);"
+},
+{
+"name": "NDAY",
+"summary": "连大",
+"new": false,
+"body": "返回是否持续存在X>Y\n用法:\nNDAY(CLOSE,OPEN,3)\n表示连续3日收阳线"
+},
+{
+"name": "NOT",
+"summary": "取反",
+"new": false,
+"body": "求逻辑非.\n用法:\nNOT(X)返回非X,即当X=0时返回1,否则返回0\n例如:\nNOT(ISUP)表示平盘或收阴"
+},
+{
+"name": "NOTEXT",
+"summary": "不显示输出线数据",
+"new": false,
+"body": "输出线名称前带有NOTEXT字样时,不显示输出线数据"
+},
+{
+"name": "OPEN",
+"summary": "开盘价",
+"new": false,
+"body": "返回该周期开盘价.\n用法:\nOPEN"
+},
+{
+"name": "PEAK",
+"summary": "波峰值(未来函数)",
+"new": false,
+"body": "属于未来函数,前M个ZIG转向波峰值.\n用法:\nPEAK(K,N,M)表示之字转向ZIG(K,N)的前M个波峰的数值,M必须大于等于1\n例如:\nPEAK(1,5,1)表示%5最高价ZIG转向的上一个波峰的数值"
+},
+{
+"name": "PEAKBARS",
+"summary": "波峰位置(未来函数)",
+"new": false,
+"body": "属于未来函数,前M个ZIG转向波峰到当前距离.\n用法:\nPEAKBARS(K,N,M)表示之字转向ZIG(K,N)的前M个波峰到当前的周期数,M必须大于等于1\n例如:\nPEAKBARS(0,5,1)表示%5开盘价ZIG转向的上一个波峰到当前的周期数"
+},
+{
+"name": "POW",
+"summary": "乘幂",
+"new": false,
+"body": "乘幂.\n用法:\nPOW(A,B)返回A的B次幂\n例如:\nPOW(CLOSE,3)求得收盘价的3次方"
+},
+{
+"name": "PPART",
+"summary": "远期成本分布比例",
+"new": false,
+"body": "远期成本分布比例.\n用法:\nPPART(10),表示10个周期前的成本占总成本的比例,0.2表示20%"
+},
+{
+"name": "PWINNER",
+"summary": "远期获利盘比例",
+"new": false,
+"body": "远期获利盘比例.\n用法: PWINNER(5,CLOSE),表示5天前的那部分成本以当前收市价卖出的获利盘比例\n例如:\n返回0.1表示10%获利盘"
+},
+{
+"name": "QHJSJ",
+"summary": "结算价",
+"new": false,
+"body": "返回该周期结算价,对于期货和期权有意义.\n用法:\nQHJSJ"
+},
+{
+"name": "RAND",
+"summary": "随机正整数",
+"new": false,
+"body": "取随机数.\n用法:\nRAND(N),返回一个范围在1-N的随机整数"
+},
+{
+"name": "REF",
+"summary": "日前的",
+"new": false,
+"body": "引用若干周期前的数据.\n用法:\nREF(X,A),引用A周期前的X值.A可以是变量.\n例如:\nREF(CLOSE,BARSCOUNT(C)-1)表示第二根K线的收盘价."
+},
+{
+"name": "REFDATE",
+"summary": "日",
+"new": false,
+"body": "引用自1900年以来指定日期的数据.\n用法:\nREFDATE(X,A),引用A日期的X值.\n例如:\nREFDATE(CLOSE,1011208)表示2001年12月08日的收盘价"
+},
+{
+"name": "REFV",
+"summary": "日前的(平滑处理)",
+"new": false,
+"body": "引用若干周期前的数据(平滑处理).\n用法:\nREFV(X,A),引用A周期前的X值.A可以是变量.\n例如:\nREFV(CLOSE,BARSCOUNT(C)-1)表示第二根K线的收盘价."
+},
+{
+"name": "REFX",
+"summary": "日后的(未来函数)",
+"new": false,
+"body": "属于未来函数,引用若干周期后的数据.\n用法:\nREFX(X,A),引用A周期后的X值.A可以是变量.\n例如:\nTT:=IF(C>O,1,2);\nREFX(CLOSE,TT);表示阳线引用下一周期的收盘价,阴线引用日后第二周期的收盘价."
+},
+{
+"name": "REFXV",
+"summary": "日后的(平滑处理)(未来函数)",
+"new": false,
+"body": "属于未来函数,引用若干周期后的数据(平滑处理).\n用法:\nREFXV(X,A),引用A周期后的X值.A可以是变量.\n例如:\nREFXV(CLOSE,1)表示下一周期的收盘价,在日线上就是明天收盘价"
+},
+{
+"name": "RELATE",
+"summary": "相关系数",
+"new": false,
+"body": "RELATE(X,Y,N) 返回X和Y的N周期的相关系数,N支持变量"
+},
+{
+"name": "REVERSE",
+"summary": "求相反数",
+"new": false,
+"body": "求相反数.\n用法:\nREVERSE(X)返回-X.\n例如:\nREVERSE(CLOSE)返回-CLOSE"
+},
+{
+"name": "RGBX",
+"summary": "自定义色",
+"new": false,
+"body": "格式为RGBX+“RRGGBB”：RR、GG、BB表示红色、绿色和的蓝色分量，每种颜色的取值范围是00-FF，采用了16进制。\n例如：MA5:MA(CLOSE,5)，RGBXFFFF00表示纯红色与纯绿色的混合色：RGBX008080表示淡蓝色和淡绿色的混合色。"
+},
+{
+"name": "SAFESCORE",
+"summary": "安全分",
+"new": false,
+"body": "SAFESCORE  安全分(0-100),通达信扫雷宝数据,仅供参考"
+},
+{
+"name": "SARTURN",
+"summary": "抛物转向点",
+"new": false,
+"body": "抛物转向点.\n用法:\nSARTURN(N,S,M),N为计算周期,S为步长,M为极值,若发生向上转向则返回1,若发生向下转向则返回-1,否则为0\n其用法与SAR函数相同"
+},
+{
+"name": "SCJYONE",
+"summary": "市场交易类数据(指定日期)",
+"new": false,
+"body": "引用某天某种类型的市场总的交易类数据.如果指标支持云数据函数(用于选股除外),则不需要[专业财务数据]下载,该函数只适用于沪深京市场.\nSCJYONE(ID,N,Y,MMDD),ID为数据编号,N表示第几个数据(取1或2),Y和MMDD表示年和月日.\n如果Y为0,MMDD为0,表示最新数据,MMDD为1,2,3...,表示倒数第2,3,4...个数据"
+},
+{
+"name": "SCJYVALUE",
+"summary": "市场交易类数据(序列)",
+"new": false,
+"body": "引用市场总的交易类数据.如果指标支持云数据函数(用于选股除外),则不需要[专业财务数据]下载,该函数只适用于沪深京市场.\nSCJYVALUE(ID,N,TYPE),ID为数据编号,N表示第几个数据(取1或2),TYPE:为1表示做平滑处理,没有数据的周期返回上一周期的值;为0表示不做平滑处理;2表示没有数据则为0."
+},
+{
+"name": "SECTOTIME",
+"summary": "转换时间",
+"new": false,
+"body": "求0时后若干秒是什么时间.\n用法:\nSECTOTIME(N)\nSECTOTIME(N).返回0时后N秒是什么时间.有效秒数为(0-86399)\n例如:\nSECTOTIME(34200)返回93000."
+},
+{
+"name": "SELL",
+"summary": "卖出平仓",
+"new": false,
+"body": "多头平仓(卖出平仓).\n参数1为触发条件,参数2为标记放置位置.此函数只适用于特定版本交易模式下.\n例如:\nSELL(CROSS(A,B),HIGH),当A上穿B时,在HIGH处画标记,同时突出提示或直接下单,如果HIGH改为DRAWNULL,就不画标记.(分时图上不支持)"
+},
+{
+"name": "SELL_SELLSHORT",
+"summary": "先平多仓再开空仓",
+"new": false,
+"body": "先平多仓再开空仓.\n参数1为触发条件,参数2为标记放置位置.此函数只适用于特定版本交易模式下.\n例如:\nSELL_SELLSHORT(CROSS(A,B),HIGH),当A上穿B时,在HIGH处画标记,同时突出提示或直接下单,如果HIGH改为DRAWNULL,就不画标记.(分时图上不支持)\n独立池时,反手时平掉所有的原来仓位"
+},
+{
+"name": "SELLSHORT",
+"summary": "卖出开仓",
+"new": false,
+"body": "空头建仓(卖出开仓).\n参数1为触发条件,参数2为标记放置位置.此函数只适用于特定版本交易模式下.\n例如:\nSELLSHORT(CROSS(A,B),HIGH),当A上穿B时,在HIGH处画标记,同时突出提示或直接下单,如果HIGH改为DRAWNULL,就不画标记.(分时图上不支持)"
+},
+{
+"name": "SETCODE",
+"summary": "市场类型",
+"new": false,
+"body": "SETCODE 市场类型\n0:深圳 1:上海 2:北京 47:中金所期货 28:郑州商品 29:大连商品 30:上海商品,27:香港指数 31:香港主板,48:香港创业板..."
+},
+{
+"name": "SHINESCORE",
+"summary": "亮点数",
+"new": true,
+"body": "SHINESCORE  亮点数(0-100),通达信扫雷宝中的亮点数据,仅供参考,PC端有增强功能集的版本支持"
+},
+{
+"name": "SIGNALS_QS",
+"summary": "引用自定义序列数据(券商)",
+"new": false,
+"body": "引用自定义序列数据(券商).\nSIGNALS_QS(ID,TYPE),TYPE:1表示做平滑处理,没有自定义数据的周期返回上一周期的值;0表示不做平滑处理;2表示没有数据则为0."
+},
+{
+"name": "SIGNALS_SYS",
+"summary": "引用自定义序列数据(系统)",
+"new": false,
+"body": "引用自定义序列数据(需要通达信官方提供,需要[专业财务数据]下载,支持的ID为20001以上,详见自定义数据管理器)\nSIGNALS_SYS(ID,TYPE),TYPE:1表示做平滑处理,没有自定义数据的周期返回上一周期的值;0表示不做平滑处理;2表示没有数据则为0."
+},
+{
+"name": "SIGNALS_TQ",
+"summary": "引用自定义序列数据(TQ策略)",
+"new": true,
+"body": "引用自定义序列数据(TQ策略).\nSIGNALS_TQ(ID,TYPE),ID为TQ数据中的序号(1-16),TYPE:1表示做平滑处理,没有自定义数据的周期返回上一周期的值;0表示不做平滑处理;2表示没有数据则为0;如果数据项作为分母,请先判断是否为0"
+},
+{
+"name": "SIGNALS_USER",
+"summary": "引用自定义序列数据",
+"new": false,
+"body": "引用自定义序列数据.\n读取个人目录下的signals目录下面的[signals_user_?]目录,请用自定义数据管理器来维护.\nSIGNALS_USER(ID,TYPE):表示读当前品种的ID数据号的序列数据(自定义数据需按日期从小到大排序),\nTYPE:1表示做平滑处理,没有自定义数据的周期返回上一周期的值;0表示不做平滑处理;2表示没有数据则为0."
+},
+{
+"name": "SIMIBLOCK",
+"summary": "最相似板块(字串)",
+"new": true,
+"body": "返回最相似板块(代码 名称),注:供参考信息.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,SIMIBLOCK);在屏幕左上角显示最相似板块"
+},
+{
+"name": "SIN",
+"summary": "正弦",
+"new": false,
+"body": "正弦值.\n用法:\nSIN(X)返回X的正弦值"
+},
+{
+"name": "SLOPE",
+"summary": "线性回归斜率",
+"new": false,
+"body": "SLOPE(X,N) 返回线性回归斜率,N支持变量"
+},
+{
+"name": "SPLIT",
+"summary": "除权除息数据",
+"new": false,
+"body": "除权除息数据\nSPLIT(N,TYPE),取得之前第N次除息除权(送转股,分红)的除权除息数据,参数为0表示送转股的比例(送转/(送转+10)),1表示每股分红(分红/10)),例如:SPLIT(0,0)=0.5表示最近一次除权可能是10送10"
+},
+{
+"name": "SQRT",
+"summary": "开方",
+"new": false,
+"body": "开平方.\n用法:\nSQRT(X)为X的平方根\n例如:\nSQRT(CLOSE)收盘价的平方根"
+},
+{
+"name": "STD",
+"summary": "估算标准差",
+"new": false,
+"body": "STD(X,N) 返回估算标准差,N支持变量"
+},
+{
+"name": "STDP",
+"summary": "总体标准差",
+"new": false,
+"body": "STDP(X,N) 返回总体标准差,N支持变量"
+},
+{
+"name": "STKNAME",
+"summary": "品种名称",
+"new": false,
+"body": "返回品种名称.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,STKNAME);在屏幕左上角显示品种名称"
+},
+{
+"name": "STR2CON",
+"summary": "字符串转为数字",
+"new": false,
+"body": "STR2CON(S):将字符串S转化为数字.\n用法:\nSTR2CON('2365.02')表示将字符串'2365.02'转化为数字2365.02"
+},
+{
+"name": "STRCAT",
+"summary": "字符串相加",
+"new": false,
+"body": "STRCAT(A,B):将两个字符串A,B(非序列化)相加成一个字符串C.\n用法:\nSTRCAT('多头','开仓')将两个字符串'多头','开仓'相加成一个字符串'多头开仓'"
+},
+{
+"name": "STRCMP",
+"summary": "字符串比较",
+"new": false,
+"body": "STRCMP(A,B):比较两个字符串A,B是否相等.\n用法:\nSTRCMP(HYBLOCK,'房地产')将成分股行业字符串与'房地产'比较,是否相等,如果相等表示属于房地产板块"
+},
+{
+"name": "STRSPACE",
+"summary": "字符串加一空格",
+"new": false,
+"body": "STRSPACE(A):字符串附带一空格"
+},
+{
+"name": "SUBSTR",
+"summary": "字符串中取一部分",
+"new": false,
+"body": "SUBSTR(S,A,N):取字符串S中从位置A取N长的子字符串,A从1开始"
+},
+{
+"name": "SUM",
+"summary": "累和",
+"new": false,
+"body": "求总和.\n用法:\nSUM(X,N),统计N周期中X的总和,N=0则从第一个有效值开始.\n例如:\nSUM(VOL,0)表示统计从上市第一天以来的成交量总和"
+},
+{
+"name": "SUMBARS",
+"summary": "累加到指定值的周期数",
+"new": false,
+"body": "向前累加到指定值到现在的周期数.\n用法:\nSUMBARS(X,A):将X向前累加直到大于等于A,返回这个区间的周期数,若所有的数据都累加后还不能达到A,则返回此时前面的总周期数.\n例如:SUMBARS(VOL,CAPITAL)求完全换手到现在的周期数"
+},
+{
+"name": "SUMBARSX",
+"summary": "累加到指定值的周期数",
+"new": false,
+"body": "向前累加到指定值到现在的周期数.\n用法:\nSUMBARSX(X,A):将X向前累加直到大于等于A,返回这个区间的周期数,若所有的数据都累加后还不能达到A,则返回无效值"
+},
+{
+"name": "TAN",
+"summary": "正切",
+"new": false,
+"body": "正切值.\n用法:\nTAN(X)返回X的正切值"
+},
+{
+"name": "TESTSKIP",
+"summary": "是否就此返回",
+"new": false,
+"body": "TESTSKIP(A):满足A则直接返回.\n用法:\nTESTSKIP(A)\n表示如果满足条件A则该公式直接返回,不再计算接下来的表达式 注意:A为非序列数据,只取最后一个数据"
+},
+{
+"name": "TFILTER",
+"summary": "信号过滤(多头)",
+"new": false,
+"body": "过滤连续出现的信号.\n用法:TFILTER(买入条件,卖出条件,N);过滤掉买入(卖出)信号发出后,下一个反向信号发出前的所有买入(卖出)信号.\nN=1表示仅对买入信号过滤;\nN=2表示仅对卖出信号过滤;\nN=0表示对买入和卖出信号都过滤,返回1,2表示买入或卖出条件成立;\n同一K线上只能有一个信号;\n例如:\nENTERLONG:TFILTER(买入,卖出,1);\nEXITLONG:TFILTER(买入,卖出,2);"
+},
+{
+"name": "TIME",
+"summary": "时间(时分)",
+"new": false,
+"body": "取得该周期的时分,适用于日线以下周期\n用法:\nTIME\n函数返回有效值范围为(0000-2359)"
+},
+{
+"name": "TIME2",
+"summary": "时间(时分秒)",
+"new": false,
+"body": "取得该周期的时分秒,适用于日线以下周期.\n用法:\nTIME2\n函数返回有效值范围为(000000-235959)"
+},
+{
+"name": "TIMETOSEC",
+"summary": "当日秒数",
+"new": false,
+"body": "求指定时刻距0时有多长时间.\n用法:\nTIMETOSEC(time)\nTIMETOSEC(time).返回time时刻距0时有多长时间,单位为秒.有效时间为(0-235959)\n例如:\nTIMETOSEC(93000)返回34200."
+},
+{
+"name": "TMA",
+"summary": "移动平均",
+"new": false,
+"body": "返回移动平均\n用法:\nTMA(X,A,B),A和B必须小于1,算法\tY=(A*Y'+B*X),其中Y'表示上一周期Y值.初值为X"
+},
+{
+"name": "TOKENWORD",
+"summary": "标识简字",
+"new": true,
+"body": "返回用户在客户端设置的标识简字\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0.1,0.5,0,TOKENWORD);"
+},
+{
+"name": "TOPRANGE",
+"summary": "当前值是近多少周期内的最大值",
+"new": false,
+"body": "当前值是近多少周期内的最大值.\n用法:\nTOPRANGE(X):X是近多少周期内X的最大值\n例如:\nTOPRANGE(HIGH)表示当前最高价是近多少周期内最高价的最大值"
+},
+{
+"name": "TOTALBARSCOUNT",
+"summary": "总的周期数",
+"new": false,
+"body": "求总的周期数.\n用法:\nTOTALBARSCOUNT 求总的周期数"
+},
+{
+"name": "TOTALCAPITAL",
+"summary": "当前总股本(手)",
+"new": false,
+"body": "TOTALCAPITAL  当前总股本,单位为手,债券1手为10张,其它为100"
+},
+{
+"name": "TOTALHQINFO",
+"summary": "沪深京市场表现",
+"new": true,
+"body": "TOTALHQINFO(N) 沪深京市场表现\nN:1:上涨家数 2:下跌家数 3:涨停家数 4:跌停家数 5:昨日上涨家数 6:总成交金额(亿元) 7:上涨5%以上家数 8:下跌5%以下家数 9:上涨3%以上家数 10:下跌3%以下家数"
+},
+{
+"name": "TOTALMMPAMO",
+"summary": "沪深买卖盘金额",
+"new": true,
+"body": "TOTALMMPAMO(N) 沪深买卖盘金额\nN:1:买一总金额 2:卖一总金额 3:前5档或前10档(Level2时)的买盘总金额 4:前5档或前10档(Level2时)的卖盘总金额 5:总委买金额(Level2时) 6:总委卖金额(Level2时)\n单位为亿元,即时行情数据"
+},
+{
+"name": "TQFLAG",
+"summary": "当前的复权状态",
+"new": false,
+"body": "TQFLAG  当前的复权状态,0:无复权 1:前复权 2:后复权"
+},
+{
+"name": "TR",
+"summary": "真实波幅",
+"new": false,
+"body": "求真实波幅, (最高-最低),(最高-昨收),(最低-昨收)三者绝对值中的最大值.\n用法:\nTR,求真实波幅.\n例如:ATR:=MA(TR,10);\n表示求真实波幅的10周期均值"
+},
+{
+"name": "TROUGH",
+"summary": "波谷值(未来函数)",
+"new": false,
+"body": "属于未来函数,前M个ZIG转向波谷值.\n用法:\nTROUGH(K,N,M)表示之字转向ZIG(K,N)的前M个波谷的数值,M必须大于等于1\n例如:\nTROUGH(2,5,2)表示%5最低价ZIG转向的前2个波谷的数值"
+},
+{
+"name": "TROUGHBARS",
+"summary": "波谷位置(未来函数)",
+"new": false,
+"body": "属于未来函数,前M个ZIG转向波谷到当前距离.\n用法:\nTROUGHBARS(K,N,M)表示之字转向ZIG(K,N)的前M个波谷到当前的周期数,M必须大于等于1\n例如:\nTROUGHBARS(2,5,2)表示%5最低价ZIG转向的前2个波谷到当前的周期数"
+},
+{
+"name": "UNDERCODE",
+"summary": "对应标的的代码",
+"new": false,
+"body": "返回对应标的的代码,对于股票期权品种和可转债品种等有效.\n比如: CALCSTOCKINDEX(UNDERCODE,'KDJ',3);"
+},
+{
+"name": "UNDERLYC",
+"summary": "对应标的的收盘价",
+"new": false,
+"body": "UNDERLYC 返回对应标的的收盘价,对于股票期权品种和可转债品种等有效\n(对应指数的数据必须要先下载到本地)"
+},
+{
+"name": "UPDOWN",
+"summary": "大小变化",
+"new": true,
+"body": "返回数据相对上一周期的大小.\n用法:\nUPDOWN(X)\n表示X相对上一周期的大小,-1为变小,0表示不变,1为变大"
+},
+{
+"name": "UPNDAY",
+"summary": "连涨",
+"new": false,
+"body": "返回周期数内是否连涨.\n用法:\nUPNDAY(CLOSE,M)\n表示连涨M个周期,M为常量"
+},
+{
+"name": "USEDDATANUM",
+"summary": "当前使用的数据个数",
+"new": false,
+"body": "USEDDATANUM  当前使用的数据个数"
+},
+{
+"name": "USERFUNC0",
+"summary": "DLL函数(无参数)",
+"new": false,
+"body": "调用DLL中的函数,DLL中内部对应定义.\n用法:\nUSERFUNC0"
+},
+{
+"name": "USERFUNC1",
+"summary": "DLL函数(1参数)",
+"new": false,
+"body": "调用DLL中的函数,DLL中内部对应定义.\n用法:\nUSERFUNC1(param1)"
+},
+{
+"name": "USERFUNC2",
+"summary": "DLL函数(2参数)",
+"new": false,
+"body": "调用DLL中的函数,DLL中内部对应定义.\n用法:\nUSERFUNC2(param1,param2)"
+},
+{
+"name": "USERFUNC3",
+"summary": "DLL函数(3参数)",
+"new": false,
+"body": "调用DLL中的函数,DLL中内部对应定义.\n用法:\nUSERFUNC3(param1,param2,param3)"
+},
+{
+"name": "USERFUNC4",
+"summary": "DLL函数(4参数)",
+"new": false,
+"body": "调用DLL中的函数,DLL中内部对应定义.\n用法:\nUSERFUNC4(param1,param2,param3,param4)"
+},
+{
+"name": "VAR",
+"summary": "估算样本方差",
+"new": false,
+"body": "VAR(X,N) 返回估算样本方差,N支持变量"
+},
+{
+"name": "VAR2STR",
+"summary": "取值转为字符串(序列)",
+"new": false,
+"body": "VAR2STR(A,N):取A的每一个值转为字符串,小数位数N.\n每个数据都进行序列运算,若用于多股选股,建议换用CON2STR\n用法:\nVAR2STR(C,3)表示取收盘价,以3位小数转为字符串"
+},
+{
+"name": "VARCAT",
+"summary": "字符串相加(序列)",
+"new": false,
+"body": "VARCAT(A,B):将两个字符串A,B相加成一个字符串C.\n每个数据都进行序列运算,若用于多股选股,建议换用STRCAT\n用法:\nDRAWTEXT(CLOSE>OPEN,LOW,VARCAT('多头',VAR2STR(C,2))) 将两个字符串相加成一个字符串并按条件显示出来"
+},
+{
+"name": "VARCAT6",
+"summary": "将六个字符串A",
+"new": true,
+"body": "VARCAT6(A,B,C,D,E,F):将六个字符串A,B,C,D,E,F相加成一个字符串.\n每个数据都进行序列运算,若用于多股选股,建议换用STRCAT6\n用法:\nVARCAT6('多头',VAR2STR(C,2),' ',VAR2STR(O,2),' ',VAR2STR(MA(C,5),2))将六个字符串相加成一个字符串"
+},
+{
+"name": "VARP",
+"summary": "总体样本方差",
+"new": false,
+"body": "VARP(X,N) 返回总体样本方差,N支持变量"
+},
+{
+"name": "VOLINSTK",
+"summary": "持仓量",
+"new": false,
+"body": "返回该周期持仓量,对于期货和期权有意义.\n用法:\nVOLINSTK"
+},
+{
+"name": "WEEKDAY",
+"summary": "星期",
+"new": false,
+"body": "取得该周期的星期数.\n用法:\nWEEKDAY\n函数返回有效值范围为(1,2,3,4,5,6,0)"
+},
+{
+"name": "WEEKOFYEAR",
+"summary": "年内星期",
+"new": false,
+"body": "取得该周是年内第几个周.\n用法:\nWEEKOFYEAR"
+},
+{
+"name": "WINNER",
+"summary": "获利盘比例",
+"new": false,
+"body": "获利盘比例.\n用法:\nWINNER(CLOSE),表示以当前收市价卖出的获利盘比例,例如返回0.1表示10%获利盘;WINNER(10.5)表示10.5元价格的获利盘比例\n该函数仅对日线分析周期有效"
+},
+{
+"name": "WMA",
+"summary": "加权移动平均",
+"new": false,
+"body": "返回加权移动平均\n用法:\nWMA(X,N):X的N日加权移动平均.算法:Yn=(1*X1+2*X2+...+n*Xn)/(1+2+...+n)"
+},
+{
+"name": "XMA",
+"summary": "偏移移动平均(未来函数)",
+"new": false,
+"body": "属于未来函数,返回偏移移动平均\n用法:\nXMA(X,N):X的N日偏移移动平均,用到了当日以后N/2日的数据,N支持变量,只供内部测试使用"
+},
+{
+"name": "YEAR",
+"summary": "年份",
+"new": false,
+"body": "取得该周期的年份.\n用法:\nYEAR\n注:YEAR关键字也可用于跨周期年线引用"
+},
+{
+"name": "ZDBLOCK",
+"summary": "所属自定义板块(字串)",
+"new": false,
+"body": "返回所属自定义板块.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,ZDBLOCK);在屏幕左上角显示所属自定义板块"
+},
+{
+"name": "ZHBLOCK",
+"summary": "所属组合板块(字串)",
+"new": false,
+"body": "返回所属组合板块.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,ZHBLOCK);在屏幕左上角显示所属组合板块"
+},
+{
+"name": "ZIG",
+"summary": "之字转向(未来函数)",
+"new": false,
+"body": "属于未来函数,之字转向.\n用法:\nZIG(K,N),当价格变化量超过N%时转向,K表示0:开盘价,1:最高价,2:最低价,3:收盘价,其余:数组信息\n例如:\nZIG(3,5)表示收盘价的5%的ZIG转向"
+},
+{
+"name": "ZIGA",
+"summary": "之字转向(未来函数)",
+"new": false,
+"body": "属于未来函数,之字转向.\n用法:\nZIGA(K,X),当价格变化超过X时转向,K表示0:开盘价,1:最高价,2:最低价,3:收盘价,其余:数组信息\n例如:\nZIGA(3,1.5)表示收盘价变化1.5元的ZIGA转向"
+},
+{
+"name": "ZSBLOCK",
+"summary": "所属指数板块(字串)",
+"new": false,
+"body": "返回所属指数板块.\n用法:\nDRAWTEXT_FIX(ISLASTBAR,0,0,0,ZSBLOCK);在屏幕左上角显示所属指数板块"
+},
+{
+"name": "ZSTJJ",
+"summary": "分时图均价",
+"new": false,
+"body": "返回该周期的分时图均价线,对于分时图周期指标有效.\n用法:\nZSTJJ"
+},
+{
+"name": "ZTPRICE",
+"summary": "计算涨停价",
+"new": false,
+"body": "返回涨停价\n用法:\nZTPRICE(REF(CLOSE,1),0.1):按10%计算得到在昨收盘基础上的涨停价(对于复权序列K线,由于复权处理或不复权时的分红转增,根据前一天的收盘价计算结果可能与涨停价不符)\n比如:\nZTPrice(REF(QHJSJ,1),0.1),得到期货的涨停价"
+}
+]

@@ -1,0 +1,434 @@
+# Eve 技能 · 参考件：运维手册 §17（自 SKILL.md §17.3–§17.14 迁出，v4.47 起）
+
+> 用法：查运维细则、归类口径全文、度量沿革（v1.3–v1.11，只读数不改门）、盘前分流 schema、未来催化规则、数据调度表时读本文件；SKILL.md §17 只留边界/班表/落点。
+
+### 17.3 事件 → 股票 → 板块 → 行业 的关联口径
+
+关联不是"看起来像"，按四层取，**每层都要能指出来源字段**：
+
+1. **股票（成员集）**：以 `催化事件_盘中.json` 的 `events[].stocks[]` 为准；`事件概念归属.json` 的 `members` 只作补充，二者冲突时以盘中事件为准（当日盘面优先）。
+2. **板块**：`events[].blocks[]` 的 `n` / `spec`（`spec` = 该板块内此事件成员占比）。没有 blocks 时，用成员代码与 `事件概念归属.events[].members` 做覆盖率匹配，**覆盖率 ≥50% 才认**（已实现，见 `eve.py assoc`）。
+3. **行业**：`事件影响.json` 的 `industries[]` 反向索引（`industries[].events[]{title,n}`）。没有行业命中就写"—"，不要用板块名猜行业。
+4. **历史题材归属**：`题材库.json`（见 §17.8）。它回答两件当日盘面回答不了的事——**这只票为什么属于这个题材**（`逻辑说明`，可直接引用）、**这个题材还有哪些没动的票**（成分股人气排序，补涨/跟风候选）。题材库是"归属地图"，不是"当日强弱"，强弱仍以 `催化事件_盘中` + `事件发酵榜` 为准。
+
+三条硬规则：
+- 成员集不同的两个事件**不可横比**（`n=2` 与 `n=50` 的"背离"是假的）。
+- 板块名与题材名不是一回事：`人形机器人` 事件可以同时落在 `智能机器 / 新能源车 / 人形机器` 三个板块。
+- 一只票出现在多个事件里是正常的（多对多），评估时取"当日涨停归属的那个事件"，不要合并。
+
+### 17.4 刷新新闻的判定标准
+
+- **什么算"新"**：`新闻池.json` 的 `pool_items[]` 按 `time` 倒序；`age ≤ 10 分钟` 才是"刚发生"，`age ≤ 40 分钟` 属"可追"，更早的只能当背景。
+- **挂靠**：标题/正文/`concepts` 命中事件名、`alias_from`、盘前题材名或概念归属名 → 挂到该事件（`eve.py news` 已实现，最多 3 个）。
+- **挂不上怎么办**：如果 3 条以上新消息指向同一新名词且没有任何事件覆盖 → 记为**新事件候选**（写进 `eve_新闻筛选.json` 的待建事件），交给引擎的题材词/行业原因去认领，**不要自己造事件名**。
+- **不许做的事**：把海外宏观/汇率/油价新闻硬挂到 A 股题材上；把"资金播报/异动解析/GEO"类内容当催化（口径见 `references/数据契约与口径.md` §3）。
+
+### 17.5 每日检查清单（`eve.py audit` 的判据）
+
+| # | 检查 | 不通过的处置 |
+| --- | --- | --- |
+| 1 | 关键文件存在 | 缺 `盘前事件` → 跑 `premarket.py`（或垫片 `学习\dev\code\盘前纪要.py`）；缺 `催化事件_盘中` → 引擎没跑，先 `python 盘中引擎.py --once` |
+| 2 | 事件库生成日 = 盘面日 | 不一致 → 重跑引擎一拍，不要在旧库上出判定 |
+| 3 | 事件名不重复 | 重复 → 报告给引擎（题材词/行业原因两条路径撞名），不要手工改名 |
+| 4 | `events[].zt` = 成员中 `zt=true` 的只数 | 不等 → 记录差异条数与事件名，写进当日问题清单（2026-12-08 实测 3 条：三季报增长 1≠2、具身智能 1≠2、入股深迪半导体 1≠2） |
+| 5 | `events[].n` = 成员数 | 不等 → 同上 |
+| 6 | 股票名未污染 | 出现"XX+YY+ZZ"长串 → 用代码反查名称（坑 5），并在评估里用代码不用名 |
+| 7 | `事件影响` 覆盖当日事件 | 有未覆盖事件 → 重跑 `事件影响.py`；仍缺则该事件只做个股级判断 |
+| 8 | 派生文件生成日 ≥ 盘面日（概念归属/中军/发酵榜/影响/盘前/评估/提醒） | 过期 → 重跑对应脚本：`事件概念归属.py` / `事件产业链.py`（写事件中军）/ `事件发酵.py` / `事件影响.py` / `premarket.py` / `盘前评估.py` |
+| 9 | 新闻池新鲜度 | 盘中 >40 分钟无新消息 → 查 `新闻轮询.py` 与网络；盘后属正常 |
+| 10 | 服务 8898 在线 | 离线 → 查 `日志/交易面板服务.log`，必要时重启服务（不要重启引擎来修服务） |
+
+审计输出 `eve_审计.json`（`checks[]` 带 level/check/detail）。**FAIL 必须在当日结论里说出来**，不许只写在文件里。
+
+### 17.6 已知故障与处置
+
+| 现象 | 判定 | 处置 |
+| --- | --- | --- |
+| 引擎"假活"（进程在、数据不更新） | `status` 里 `催化事件_盘中` 生成时间停在几小时前，而现在是盘中 | 跑 `重启盘中引擎.ps1`（按 lock 里的 PID 杀再起），别反复 `--once` 叠进程 |
+| 事件涨停数 ≠ 成员涨停数 | 引擎对涨停的判断与成员 `zt` 标记不同源 | 记录差异；当日评估以 `zt_ratio`（占比）与梯队为准，别用 `zt` 单独下结论 |
+| 名称污染 | `name` 是题材标签串 | 用代码反查（`主题库缓存.json` / TDX 名称），判定里写代码 |
+| 派生文件过期 | 概念归属/中军停在昨天 | 按 §17.5 第 8 条重跑；重跑前确认引擎不在写入同一文件 |
+| 新闻断流 | 池最新时间 >40 分钟 | 查轮询进程/网络；盘中不要用旧新闻当"刚发生" |
+| 长赛道锁死旧闻（液冷/算力） | `catalyst_date` 是 9 月的新闻而事件每天还在 | 用 `catalyst_stale` + `age_days` 判"旧闻重提"，预期差按「已充分定价」处理（未决事项 2） |
+| 服务离线但引擎正常 | 8898 无响应 | 只重启服务；数据文件仍在，评估可继续用文件 |
+| 跨日残留 | 盘面日期 ≠ 今天 | 一律按上一交易日处理，判定写 `data_lag=1`，不给「可交易」上限（见 §4 第 3 行） |
+
+### 17.7 数据归属与回滚
+
+- 数据「从谁取、给谁、时点」见 §17.14（数据调度 v1，2026-12-24）。
+- 任何重启/重跑前，先 `status` 记下当前生成时间；重跑后对比条数，条数骤降（>30%）视为异常，回滚用 `*.bak.json`（引擎已有的备份命名）或重跑上一拍。
+- 引擎每次重跑都会覆盖 `催化事件_盘中.json`；**评估结论不要只存在会话里**，落成 `eve_*.json` 或台账行，否则下一拍就没证据了。
+- 每天结束只保留一条"当日结论"：`eve_审计.json` + 台账行；不要把 99 条事件的中间态堆进记忆或文档。
+
+### 17.8 题材库（板块列表 + 成分股 + 归属原因）
+
+**是什么**：`D:\股票\学习\题材库.json`，由 TDX数据工具 v2.63 导出的两个 CSV 转成——板块列表（254 个）+ 题材成分股（14,287 条归属）。每只票平均落在 3.25 个板块里，每条归属都带**逻辑说明**（为什么这只票算这个题材）。
+
+**它解决什么**：当日盘面只告诉你"今天谁涨停"，题材库告诉你"这个题材本来有哪些票、每只票凭什么算在里面"。前者判强弱，后者选层与找补涨。
+
+**怎么用**：
+
+```bash
+python scripts/theme_lib.py code 688322        # 这票属于哪些题材 + 归属理由
+python scripts/theme_lib.py board 人形机器人    # 板块成员（按人气）+ 逻辑
+python scripts/theme_lib.py match 人形机器人    # 事件名 → 相关板块（含名称/分类命中）
+python scripts/theme_lib.py stale              # 是否过期（剩余天数）
+```
+
+`eve.py assoc <代码|事件>` 已自动并入这一层：代码给出归属板块与理由，事件给出相近板块与成分。
+
+**三条使用纪律**：
+
+1. `逻辑说明` 是**归属理由**，可原样引用；不要改写成"公司将受益于…"这类推断（那是 C 级，要另标）。
+2. `个股人气` 是**个股级**指标（同一只票在各板块里相同），不是板块内排名，**不能当资金/成交量/封单用**。
+3. 有效期 = 导出日 + 60 天。过期后 `stale` 会报天数；过期数据只能当"历史归属参考"，**不能当"它现在还属于这个题材"的依据**。
+
+**刷新（两种路径）**：
+
+- 首选：TDX数据工具 v2.63 → 题材库 → 导出「板块列表」「题材成分股」两个 CSV（同一时点）→
+  `python scripts/theme_lib.py build --board <板块列表.csv> --stock <题材成分股.csv>`
+- 兜底（工具不可用时）：通达信客户端 `T0002\blocknew\blocknew.cfg` + 同名 `*.blk`（GBK；最多 33 个自定义板块，客户端运行中写会被周期性覆盖）+ `T0002\hq_cache\infoharbor_block.dat`（原生概念/行业板块）。
+  兜底**只有归属、没有逻辑说明与人气**，且板块名可能是缩写，评估时要降一档置信度。
+
+题材库与引擎的关系：**引擎产物永远优先**。题材库只补"归属与理由"，不参与判断当日强弱；两者冲突时（比如某票在题材库里属于A板块，但今天被引擎归到B事件），以引擎当日归属为准，并在 warnings 记一笔。
+
+### 17.9 新闻索引（实体倒排，找得快）
+
+新闻池取消上限后会到 5–6k 条，逐条扫关键词变慢。`scripts/news_index.py` 把「新闻 → 实体」预计算成倒排索引，产物 `新闻索引.json`：
+
+| 维度 | 来源 | 查询 |
+| --- | --- | --- |
+| 个股 | 题材库 4395 个股票名（≥3 字）+ 正文 6 位代码 | `find --code 688322` |
+| 板块 | 题材库 232 个板块名（≥3 字） | `find --board 人形机器人` |
+| 行业 | `事件影响.json` 的 industries 名 | `find --industry 半导体` |
+| 关键词 | 新闻 concepts + 引擎事件名（98 条）+ `海外` | `find --kw 人形机器人 --days 5` |
+
+```bash
+python scripts/news_index.py build     # 全量重建（1000 条约 2s；6k 条约 10s+）
+python scripts/eve.py find --code 688322          # 索引落后于新闻池时自动重建
+```
+
+**三条使用纪律**：
+
+1. **索引只回答"哪些新闻提到它"，不回答"影响多大"**——强弱仍看 `催化事件_盘中` 与 `发酵榜`，索引只是检索层。
+2. **通用名要剔除**：300024 的简称就是「机器人」，会命中所有机器人新闻（实测 45/1000）。脚本会识别「命中量 ≥4× 第二名且 ≥25 条」的离群实体并剔除，写在 `stats.dropped_generic` 里；两字名称（如板块「就业」）一律不进索引。
+3. **索引不是事实来源**：它是从新闻池推出来的，新闻池的 20 天保留与采集窗口才是边界；`find` 命中 0 条时先看池子的时间覆盖，再下"没消息"的结论。
+
+> 2026-12-08 的实证：`find --kw 固态电池` 命中 0 条，而当天固态电池确实有新闻——因为旧的 1000 条上限把早间新闻挤掉了。取消上限后 20 天内不再丢，索引才会完整。
+
+### 17.10 盘前分流：宏观 / 中观 / 微观（2026-12-10 用户定，待落地实现）
+
+**目的**：每天盘前把 Eve 收进来的东西先**分类**，再分给三条线（覆盖窗口=**前一日盘前约 08:00 到本次盘前**，跨日事件只转一次）。输入：新闻池、盘前纪要、`未来催化.json`、`催化事件_盘中` 未评估项；
+让 vis/ind/rev 各自只花时间在自己那层，且用的是同一份当日输入。
+
+**分类规则（按影响半径，不按字数）**
+
+| 层 | 进什么 | 判别 | 转给谁 |
+| --- | --- | --- | --- |
+| **宏观** | 货币政策/财政/汇率/监管制度/地缘军事/外盘系统性事件；影响全市场水位、宽度、集中度、风险偏好 | 一条事件同时影响 ≥2 个一级行业，且不是由某个题材内部驱动 | **vis** |
+| **中观** | 行业政策/招投标/涨价扩产/技术路线/海外映射/板块级催化；影响某条产业链或某个板块 | 能落到「行业三级 / 概念 / 题材 / 产业链环节」中的至少一个 | **ind** |
+| **微观** | 个股公告/业绩/并购重组/订单/股东行为/个股舆情；只影响单票或小范围同板块个股 | 主体是具体公司，或事件只由一两只票驱动 | **rev** |
+
+- 一条事件可以**同时进两层**（如「半导体大基金三期」→宏观口径进 vis、中观口径进 ind），但要在两边都写明另一层的存在，避免重复计数。
+- 拿不准归哪层 → 进**中观**并在条目里标 `ambiguous: true`，由 ind 判断是否上提宏观。
+
+**输出（落盘 `D:\股票\学习\盘前分流_YYYYMMDD.json`，schema `premarket-split/1`）**
+
+```jsonc
+{
+  "generated": "2026-12-11 09:10:00", "trade_date": "2026-12-11",
+  "source": {"news_pool": "...", "premarket": "...", "future": "未来催化.json"},
+  "macro": [{"id": "M1", "title": "...", "why": "判别依据", "codes": [], "industries": [], "confidence": "high|mid"}],
+  "meso": [{"id": "S1", "title": "...", "industries": [], "blocks": [], "chain": "", "codes": [], "ambiguous": false, "confidence": ""}],
+  "micro": [{"id": "W1", "title": "...", "codes": ["301077"], "event_type": "公告|业绩|并购|订单|舆情", "confidence": ""}],
+  "unclassified": [],
+  "stats": {"macro": 0, "meso": 0, "micro": 0, "ambiguous": 0}
+}
+```
+
+**转交（谁收到做什么）**
+
+| 收方 | 动作（写进各自技能） | 回执 |
+| --- | --- | --- |
+| vis | 记宏观事件台账、更新环境快照/事件日历、给方向/参与率判断 | `宏观事件台账.csv` 新行 + 一句方向结论 |
+| ind | 记盘前底稿、传导矩阵评估、更新板块/产业链/归属库相关标的 | `ind/日报/盘前_*.md` + `归属.py build`（如涉及归属） |
+| rev | 记入个股库（`db`/新事件）、表现评估与预测、更新相关标的数据 | `股评库/个股/<code>.json` 更新或 `连板预测/` 关联 |
+
+**纪律**：Eve **只分类转交，不替三条线做评估**；分流文件是「输入清单」不是「结论」；某一层为空也要输出空数组并在 `stats` 记 0。职责边界与「该找谁」见行为规范与《人员名单》`D:\股票\学习\人员名单.md`。
+**收方自选制**：见行为规范（vis/ind/rev 收到后三问自选，回执标 `do|skip|watch` + 一句理由）。
+**实现位置（待做）**：`eve.py premarket` 增加 `--split` 或在 09:10 盘前清单任务里先跑分类；接收侧先按上面口径人工执行，脚本化后再接自动。
+
+### 17.11 个股事件归类口径 v1（2026-12-17 用户拍板，eve 唯一事实源）
+
+**目标**：全 A 每只股（不止涨停）的"异动/催化事件定位"，一个唯一键（=6 位股票代码）一条主因，证据可解释、可回查、可重算。
+
+**归属与边界（用户 2026-12-17 明确）**
+
+- **eve**：事件实体、唯一键、事件成立/失效、归因主项、证据与权重、`事件归类_个股.json` 与 `归属审计_归类.json` 的写权；星图/页面/接口只读。
+- **ind**： 题材/产业链/概念的 **结构归属**（`事件概念归属.json`）、**风格板块**（通达信 FG_ 风格，如并购重组、业绩、次新、高股息、ST 同幅；分类与成分=ind 职责）供数；对结构一致性有一票否决（veto）与复核签字；不写股票事件案例。
+- **dev**：只读只展示；不写事件、不改映射、不做"像不像哪家"的推断。
+- **tdx**：只负责读取通达信板块/成分/指标数据源，不做事件判断。
+- **sec**：登记运行方式与接口，兜底放行前核对门禁。
+
+**事件三分类（写入 `kind`）**
+
+| kind | 举例 | 结构/产业链一致性 | 层级 |
+| --- | --- | --- | --- |
+| 题材 | 国产算力自主可控、AI 医疗、华为算力链、卫星互联网 | 要求（`struct_ok`，ind 供） | 行业级/多板块/单板块 |
+| 风格 | 并购重组、重组、资产注入、借壳、业绩、预增、扭亏、摘帽、ST 同幅、次新、高股息、破净、微盘、低价、举牌、国改、壳资源、妖股、高送转 | **不适用**（笨虫多值；风格板块成分归 ind） | 按成员数：≥12 行业级 / ≥3 多板块 / 其余单板块 |
+| 公司事件 | 股权激励、回购、中标、定增、可转债、分红、解禁、诉讼、拟 IPO、招股、实控人变更、易主、破产、拍卖、拟收购、出售资产、签订合同、订单 | 不适用 | 个股事件 |
+
+> 用户原话（2026-12-17）："不是所有异动都是产业链，可能是并购重组、业绩等"；"像并购重组这类属于风格板块，风格板块的归类与成员也是 ind 的职责"。→ **禁止把所有个股异动一律塞进产业链事件**。
+
+**取数五源（按可信度）**
+
+1. 公告/新闻原文（最近 3 日）：`新闻池`/`新闻快讯`/`Event 证据`；
+2. 当日异动原因（行情推送 title）；
+3. 事件成员/聚类（`催化事件_盘中`/`催化事件`/`事件补充`）；
+4. 结构（概念/板块成分，ind 供；风格板块=ind 的 FG_ 成分）；
+5. 停牌原因 / 涨跌停记录（TDX 文件）。
+> 1 与 2 冲突→取 1；3 与 4 冲突→4 为准（ind 复核）；都缺→unmapped（允许，禁止无证据硬归因）。
+
+**伪事件不建事件（2026-12-24 人类报「09:31 批量涨停」）**：引擎找不到共同题材词时按时间带兜底聚类（事件 `src="时间带"`，名形如 `HH:MM 批量涨停`）→ **只作盘中观察，不当事件**。`event_map.py` `collect_engine_events` 用 `is_timeband_event(e)` 跳过（盘中/盘后两循环），不进 `events`/`stocks`；成员照常走其它候选或落 unmapped。`事件影响.json` / `事件发酵榜.json` 直读 `催化事件_盘中.json`，同一过滤归 dev（已 relay）。
+
+**信息差判定（按事件类型分轨，2026-12-17 用户口径；rev 案例 002467）**
+
+- **个股事件**（公司自身事项）：自身新增信息（公告/新闻/互动易/订单/IPO），时点须 ≤ 首板/异动日；无自身信息不得归个股事件。
+- **题材事件**（行业级/多板块/单板块）：板块主线的信息差时点 ≤ 首板即可；个股可为情绪载体/被动跟涨，但须有「板块启动日 + 个股介入日（首板/点名）」证据，且个股属该事件成员或被复盘点名。
+- **blocked 收紧**：仅用于「既无个股信息、也无板块主线时点」的纯资金接力/无名异动；有板块主线但个股非成员的，按题材 `unmapped`（注明非成员、仅情绪载体），不得 blocked。
+- 案例：002467 二六三 11-26 随后量子密码主线（电科网安/格尔软件/三未信安）起步，12-08 首板、12-14 复盘被点名、12-17 谷歌 Gemini Titanium 催化 9:55 封板 → 改归「后量子密码迁移（行业级）」，撤销原 blocked。
+
+**优先级与决胜（v1，用户要求"历史异动原因优先、可解释、结构化、可自动复核"）**
+
+- 公告级证据（`src=公告`/`新闻`/`互动易`）且日期 ≥ 当日-2 → 直接主因；
+- 历史异动命中 **2 天以上同事件** → 主因（1 天 ×0.5 折扣）；
+- 历史不足时：公告 > 覆盖首选 > 结构 > 联动；最终以分差和 veto 决定；
+- 多事件得分差 < 12 且都 ≥ 30 → 标记低置信（`多个事件得分接近`），**不自动改派**；高置信 mismatch 13 只（如 300045 华力创通、300888 稳健医疗、605179 一鸣食品）逐只人工，写入 `事件人工归属.json`（人工 override 只在该事件层级为单板块时生效，行业级不 override）；
+- 同一票连续 3 日被降级/改派 → 降级为 manual 并锁定，进审计。
+
+**层级系数 v1（`event_map.py` 内 `LEVEL_W`，2026-12-17 用户拍板）**
+
+| 层级 | 系数 | 依据 |
+| --- | --- | --- |
+| 个股事件 | 1.00 | 公司自身事实（公告/订单/IPO/回购）最硬 |
+| 单板块 | 0.90 | 单一题材板块，覆盖最具体 |
+| 多板块 | 0.85 | 跨 3+ 板块 |
+| 行业级 | 0.80 | 单一行业级事件，覆盖广、归因弱 |
+| 宏观 | 0.60 | 全市场政策，对个股归因最弱 |
+| 风格 | 0.75 | 风格派生，辅助先验 |
+| 空/未知 | 0.85 | 兜底 |
+
+> 系数序遵循「覆盖越广归因越弱」：个股 1.0 > 单板块 0.9 > 多板块 0.85 > 行业级 0.8 > 宏观 0.6。
+> 计算：`score = 证据分 × 层级系数 + 陈化惩罚(-30/-12) + 强迫加成(+0.5)`；惩罚与加成不乘系数。
+> `事件归类_个股.json` 的 `stocks[code].level_weight`、`score` 与 `events[level_weight]` 记录；`check` 输出层级分布并校验宏观事件系数=0.60。
+
+**权重表 v1（`event_map.py` 内 `WEIGHTS`，改权须 ≥3 样本且 match_rate 变化 ≥3pct）**
+
+| 维度 | 档位（分） |
+| --- | --- |
+| 历史归因(42) | 有交集 ≥2 天 42；1 天 26；无交集 0（更旧日期 ×0.5）；有交集但事件不同 → 0 并提示 |
+| 公告/新闻(20) | 当日公告 20；窗口新闻 15；仅点名 10 |
+| 联动(13) | 事件内中军自身涨停 ≥3 只 13；≥2 只 9；仅龙头 4 |
+| 结构/产业链(9) | 持股/概念 ≥50% 且 ≥2 只 9；1 只 5；仅同板块 0 |
+| 题材层级(4) | 行业级 4；多板块 2；单板块/个股 0（旧"个股-4 惩罚"已删，用户 12-17） |
+| 地位 tie-break(±3) | 仅分差 <12 时：中军 +3；龙头 +2；跟涨/补涨 -2 |
+| 惩罚 | 失效/过期 ≥20 日 -30 且硬禁；<20 日 -12 |
+
+**陈化与 veto**
+
+- `status: active` / `stale`（stale 事件不参与主因，硬禁用，非负权降权）；
+- 硬禁：过期 ≥20 日的"每日运营计划"级事件不得作为主因；
+- **结构 veto**：ind 复核 `struct_ok=false` 的候选直接剔除（写 `evidence`「结构否决」），eve 不得绕过；
+- 分级：主因 ≥40 且领先 ≥12 / 次因 ≥30 且差 <12 / 噪声 <25；差 <3 按 ⑥→①→最近日期决胜。
+
+**产物与时间（`stock-event-map/1.3`；1.3 = A 长期成分名单，2026-12-25 人类批）**
+
+- **长期成分（1.3，A 方案 · 人类 2026-12-25 18:12 批 I205）**：`events[].members` = **长期成分**（跨日稳定；明细在 `D:\股票\学习\事件成分_个股.json`（`eve-event-members/1`）：每条 `{code,name,state(active|faded),join_date,last_evidence_date,source,evidence}`；bootstrap = `事件概念归属.json` `events[].members` + 前日 members；日更 add 当日归入 / 刷新 `last_evidence_date`；超 20 天无证据 → `state=faded` 保留记录）。`events[].today_members` = **当日归入**（只读，来自 `stocks[].event`）。level/kind/solo/继承/gap/事件卡读长期成分；`event_map.py:sync_long_members()` 在 build 尾段执行；`cluster_inherit.py:event_active_codes/gap_rows` 读 `events[].members`；check「一票多事件」只看 `today_members`。
+- `事件归类_个股.json`：`events`（元数据：level/kind/aliases/status/stale_from/pinned/members）+ `stocks`（每票 event/level/kind/ev_source/score/weight/material_hit/struct_ok/history_hits/evidence/event_start_date/evidence_kind/status/updated/manual）+ `unmapped`（无事件，含「无催化事件」占位）+ `blocked`（含 reason/blocked_at）。
+- **missing 显式（1.2，2026-12-24 人类批裁定 G）**：`stocks[code]` 的 `category / chain_key / member_of_target / struct_ok` 为 null，及 `score`（null 或 `ev_source=="struct"` 的 0.0）→ 写字面 **`"missing"`**（不写 null/0 占位），该票 `missing:[字段…]` 列出；`unmapped[]` 每条 `missing:true` + `missing_fields:["event","category","chain_key"]`；`counts` 增 `missing_stocks / missing_unmapped / missing_fields`；顶层 `missing_rules` 记口径。build 尾自检（5 字段无 None、unmapped 全 true），失败 exit 1；消费侧按字符串 `"missing"` 判缺，不填 0/null。
+- `归属审计_归类.json`：每票 `engine_est`（聚类首选）/`evidence_based`（人工推定）/`match`/`mismatch` 三态，`previous` 快照，供跨日一致率与样本桩。
+- 生成：每日 16:20 盘后刷新链（`每日盘后刷新.bat`，紧跟事件概念归属、先于盘前提示）自动 `eve.py build`（收盘后拿当日结构/广度）；09:10 定时任务只跑 pending_converge（不 build），盘前/盘中确需重建时手动 `eve.py build`；每次写 `generated`。过期（非交易日/无 picks）不覆盖日文件。
+- 门禁（`eve.py check`，全绿才放星图）：picks 覆盖含 unmapped 100%、无证据 0、一票多事件 0、stale 在用 0、历史归因一致率 ≥70%、单票占比 ≤15%、level 缺失 0。
+- 事件卡库（T67，`event-card/1`）：`python scripts/event_card.py selftest|validate|import [--apply]|list|show <event_id>|stats|page`。卡片=§2 十维属性卡；库 `D:/股票/学习/事件卡库.json`（`event-card-lib/1`，源 `事件归类_个股.json` 只读导入）；静态人读页 `事件卡展示.html`。硬规矩：缺数据写 `unknown/pending/unavailable`（禁 0/默认 1）、`impact.elasticity/lag` 键必存、targets 只认五前缀、relations 只引用 `ind/数据/事件关系边.json` 的 `edge_id`。HTTP 端点未接（需重建 exe+重启 8898）。
+- 运维命令：`python scripts/eve.py mapping <code> [--json]`、`build`、`check`、`report <code>`、`set-stock <code> <事件> --level/--kind [--evidence D|src|text]`、`set-event <事件> --alias/--stale/--active`、`set-veto <code> --ok/--note`、`merge <旧> <新>`、`unmapped <code>`；solo 题材上收用 `python scripts/event_map.py uplift [--apply] [--selftest]`（映射表 `SOLO_UPLIFT`，主门 `SOLO_GATE=0.10` 题材 solo 率）；pending 层用 `event_map.py cluster …`，周审计 `pending_audit.py`。
+- 已知限制：`ind/数据/板块库.json（风格 FG_）` 未建时不臆造成分，风格事件 `board` 空、`board_src` 空，页面上待 ind 供数后切；eve 只引用不自行造。
+
+**候选集群 pending 层（2026-12-17 立项；文件 schema `stock-event-clusters/1.2`，1.1 字段集不再使用——字段与判据见下节 v1.2）**
+
+首日盘中不存在“板块启动日/复盘点名/梯队”，用事后标签做首日归类 = 前视偏差（用户 002467 指控、rev/vis 独立确认）。解法是把“暂时无法判主题”的票放进候选层，等封板结构与次日竞价把证据链补齐，而不是首日硬填。
+
+- **两时刻**：盘中 10:00/11:00/14:00 `recognition` 只出 `candidate`；盘后 16:00 按当日封板结构收敛；**次日 09:10 前**按次日竞价/隔夜消息定 `confirmed` / `blocked`。候选集群不称催化、不进主图分组、不进 picks。
+- **层级与时效**：层级系数保留（用户拍板）；首日 cap：行业级/宏观级最高 candidate。时效按证据分三值：`intraday_observable`（盘中可观察/首板当日）、`pre_hoc`（首板前已存在、当时未生效的板块启动类证据，仍进主因加权）、`post_hoc`（首板后的复盘/研报/公告/接力催化/盘后异动标签，只写持仓期历史、不参与首日判定）。`event_start_date` = 首日可观察日 = 最早盘中可观察证据日（首板日优先；手工保留显式值）；002432→12-11、002467→12-08 为回归样例。
+- **首日可用信号**（按可靠性）：同板块同封≥3；板块指数涨幅分位≥p80；龙一/中军方向一致性；09:25 竞价强度；封单额/流通市值+首封时间；公告/新闻≤首板日 09:30；成分覆盖（含非成员）。首日禁用：板块启动日/复盘点名/梯队成型/主线确立。
+- **字段**：`status(candidate/confirmed/blocked)`、`evidence_kind(intraday_observable/post_hoc/mixed)`、`event_start_date`、`valid_from`、`valid_next_trade_date`（必须是真实交易日，判据与顺延统一走 `trade_cal`，见 v1.2）、`cluster_scope(inherited|picked)`（**缺省 inherited**）、`inherited_from{event,at,n}`、`picked_reason(picked 必填)`、`window_min`、`same_slot_cnt`、`auction_strength(strong/mid/weak/unavailable)`、`members`、`attributed`、`board_hit`、`linked_event`。`auction_strength`：09:25 竞价涨幅、竞价额占比（09:26–09:30）、封流比三因子两分制，≥5 strong / 3–4 mid / ≤2 weak；两项以上缺失→`unavailable`（不写空串、不当弱处理）；数据源口径见交接 H84。
+- **TTL**：`valid_from + valid_next_trade_date`，不用自然日；周五/节前不跨自然日误杀。2026-12-21 起判据与顺延统一走 `trade_cal`（见 v1.2）。
+- **收敛按集群**：升级=次日≥2 只涨停或≥3 只涨>5% 且板块居前；维持降权=1 只强其余不跟；作废=≤1 只异动且无催化新闻。作废只能用集群自身次日表现，不得用“板块新/反抽”当理由。
+- **环境门**：vis 的 `ma20_ratio/cont/amount_ratio` 分档作为外部否决输入（`D:\股票\学习\vis\环境门_首日异动归因_2026-12-17.md`），决定 candidate 能否进 picks；不替代权重。
+- **命令**：`python scripts/event_map.py cluster add --id ... --event ... --members 002467,002432 --from 2026-12-17 --window 40 --slot 3 --evidence "2026-12-17|封板台账|同封3家|intraday_observable"`（`--scope inherited|picked`，`picked` 须带 `--picked-reason "..."`；inherited 时 `--members` 仅作参考、被父事件成员覆盖）；`cluster show --id`；`cluster confirm --id [--event] [--apply]`；`cluster block --id --note ...`；`cluster reopen --id`；`python scripts/eve.py cluster build`（按 scope 重算继承并落盘集群文件，只写集群、不碰主库，`meta.scope_applied` 留继承时点）；每周 `python scripts/pending_audit.py` 出 `事件聚类_审计.json`（收敛率/误报/首日 post_hoc 违规）；每日收敛见 v1.2（09:10 只读 / 16:05 写盘）。
+- **门禁（check v1.3）**：主库 schema=1.1；stocks 必有 status；首板前证据不得标 post_hoc；候选集群不得带 post_hoc；auction_strength 不得空串；候选/作废集群成员不得在主库；过期 candidate 判据统一 `trade_cal.expired`（v1.2）；confirmed 必有 `intraday_observable` 且首日无 post_hoc；blocked 必有理由；**历史归因语义一致率 ≥70%**（string 一致率仅打印对照、不作门槛）。盘中 cluster add 后不跑 build（build 已剔除候选成员，误撞不发布）。
+
+**候选集群 pending 层 v1.2（2026-12-21 用户签字：收敛机制；签字单 `D:\股票\股评\日报\签字单_集群收敛_2026-12-21.md`）**
+
+v1.1 的三个漏洞（2026-12-21 实测）：① 判据 `vnext <= today` 把「TTL 当天」当过期，09:10 常没跑完就误杀；② TTL 写侧 `_next_trade` 用「工作日顺延＋硬编码节假日」，把 12-18 的 TTL 写成 12-19（周六），之后再也判不到；③ blocked 只写一句尾注、无理由码，gap（事件成员 vs 集群成员背离）无人看见。
+
+- **唯一判据 `trade_cal.expired(vnext, today)` = `vnext < today`**（TTL 当天只进 `due_grace_today`，不关闭）。禁用「上一交易日」字面式：12-21 的上一交易日是 12-18，`12-19 <= 12-18` 为假 → 漏判。
+- **TTL 顺延 `fix_ttl`**：存值不在 交易日.json（周末/节假日）或为空 → 顺延到其后首个交易日，写 `ttl_fixed[{from,to,reason,at}]` 留痕（v1.2 旧键 `tl_fixed` 读时兼容）（`reason=non_trade_day|missing`）。日历末位之后的日期按工作日乐观推定（只顺延周末）；**日历闸 `is_trade_day` 仍严格在册**，不乐观推定。
+- **日历闸**：`today` 不在 交易日.json（日历滞后）→ `pending_converge.py` 只 warn、不写盘（宁可晚判不早判）；`event_map.py check` 把「过期未收敛」降级为 WARN，不计 fails。
+- **输出三键**：`due`（TTL 已过，待处理）/ `due_grace_today`（TTL 当天，仅告警）/ `ttl_fixed`（顺延留痕）；另 `gap_warn`（`event_members_n` 事件归类成员数 / `cluster_members_n` 集群成员数 / `gap` / `ratio`，触发条件只看 `extra_n≥1`（2026-12-28 A 方案；gap≥10 / ratio≥3 转信息参考））。
+- **关闭与理由**：只有 `--close-expired` 才写 `blocked`；理由码 `blocked_reason`：note 命中 `pending(...)` → `upstream_no_reply`，否则 `event_absent`；`note` 追加固定尾注「｜次日 09:10 前未补齐首证/次日表现（自动超时）」。写前备份 `事件聚类_待确认.json.bak_YYYYMMDD_HHMM`。
+- **两个调度（2026-12-21 起）**：交易日 **09:10** `scripts/pending_converge.py`（**只读**，日志 `日志/pending_converge_0910.log`；due 非空只报人工、不自行关闭；2026-12-24 20:00 人类 m23722 选 B → 2026-12-28 人类选 1：DSH 09:10 定时已删，09:10 只留 Windows 任务 `eve-pending-0910`；该 runner 的 `pending0910` 分支顺带做季度交易日表检查 `_quarter_calendar_check()`（`交易日.py --future-due` → NOT_DUE 静默；DUE 写 `日志/交易日_季度维护.log` 并 `sec.py handoff --member dev` 按 key 去重一次；异常只记日志不重试））；交易日 **16:05** `scripts/pending_converge.py --close-expired` + `scripts/pending_audit.py`（日志 `日志/pending_converge_1605.log`、`日志/pending_audit_1605.log`）。窗口与 08:50（盘前补齐窗）、16:30（盘后日线窗）不重叠，也不与 09:25 三池、18:00 数据链抢时点。
+- **三处同口径**：`pending_converge.py` / `pending_audit.py` / `event_map.py check` 全走 `trade_cal.expired`（审计按 `fix_ttl` 后的有效 TTL 判）；`pending_audit.py` 输出加 `calendar_lag`。
+- **日历取数（2026-12-21 晚 · rev 复核提示 2 处置）**：收敛/审计/check 一律经 `trade_cal.load_days_fresh(prefer_fresh=True)` **现读 `sh000001.day`**（只读不写盘）——`交易日.json` 当天只在 09:xx 写一次，而当日 bar 收盘后 15:05 才落盘，读缓存会让 `today_in_calendar` 恒 false、收敛永远关不掉；取不到才回落 json，输出 `calendar_src=day_file|json`。新增 `calendar_gap_days=biz_gap(末位,today)`（工作日差）：**gap≥2 打 `[WARN]`（日历真停更）**，gap=1 属正常隔夜滞后不报。`event_map.py check` 判过期前先 `fix_ttl`，与 converge/audit 完全同口径。
+  `pending_converge.py --days` **只作 `.day` 不可读时的回落文件**（无条件 fresh；显式带参不再读缓存）。
+- **字段（1.2，2026-12-21 21:39 落盘）**：`cluster_scope ∈ {inherited, picked}`，**缺省/空一律 inherited**；inherited 集群的 `members` 不再手写，一律继承父事件（集群 `event` 在 `事件归类_个股.json` 的当日 **active** 成员，剔除 candidate/blocked 与载体），并写 `inherited_from{event, at, n}`（父事件名/继承时点/继承条数）；**`picked` 才允许 `members ≠ 事件成员`，且必须写 `picked_reason`**（缺失时 `cluster_inherit` 填占位「人工精选（未填理由，待补）」并入 gap 诊断待补）；`dropped` 墓碑不参与继承。
+- **继承实现与落盘**：唯一实现 `scripts/cluster_inherit.py`（`scope_of` / `sync_cluster` / `sync_all` / `gap_rows`）；`pending_converge.py` 读时**内存内** `sync_all`、写侧（`--close-expired` 且今日在册）才把继承结果与 `meta.schema` 一并落盘并备份，输出 `cluster_scope` / `members_sync`；`eve.py cluster build` 只写集群文件。
+- **gap_warn 语义（1.2 起；1.3 起分母 `event_members_n` 读长期成分 `events[].members`）**：由「报警」改为**继承缺失诊断**，**只在 `picked` 集群出**（inherited 集群成员=事件 active 子集，gap 结构性为 0）；行带 `event_members_n / event_active_n / cluster_members_n / gap / ratio / extra_n / missing_n / picked_reason / diagnostic_only:true / kind:"inheritance_diagnostic"`，**触发条件只看 `extra_n≥1`（2026-12-28 人类 17:22 选 A · D202612280842）**，gap≥10 / ratio≥3 转信息参考（1.3 长期成分下 missing/ratio 结构性恒非空，旧条件 100% 触发）；`gap_warn_n` 只作诊断计数，**不阻断、不关闭集群**。
+
+#### 语义一致率（语义口径，2026-12-17 v1.3）
+
+- 判定：对每条有历史异动的 picks，事件名按 `/、+·` 分词 + 事件 blocks 板名 + aliases + `事件语义词典.json[event]` 关键词；命中标题任一关键词，或按 `+/>-、` 切出的标题词与关键词 bigram Jaccard≥0.6 → 一致。
+- 词典：`D:\股票\学习\事件语义词典.json`（schema `event-semantic-dict/1`，15 事件关键词，lead+ind 按产业链口径核定；新增事件同批维护）。只补语义，不改事件名/成员/口径。
+- 输出：`check` 同时打印 string_rate（对照）与 semantic_rate（门槛 ≥70%）；不降门槛、不删样本、不改分母。
+
+#### 封板台账接入（D72 契约，rev/dev 产数据）
+
+- `python scripts/event_map.py cluster add --ledger D:\股票\学习\封板台账_实时.json`：自动算 `window_min`（成员 first_seal_time 极差，分钟）、`same_slot_cnt`（与该集群最早封板同 5 分钟内的全市场封板数）、`auction_strength`（按 eve 口径两档：`auction_amt_pct>=4 且 seal_pct_float>=15`→强，`>=2 且 >=10`→中，否则弱；攒 10 个交易日用 pending_audit 收敛率/误报率校准，改阈值需 ≥3 样本且 match_rate 变化 ≥3pct）。
+- 台账字段见交班 H86；文件不存在→三字段保留 `unavailable/0`，check 不因缺文件 FAIL。
+
+#### 归属两字段 + ind 载体层接口（v1.4，2026-12-17）
+
+`struct_ok` 单布尔已废弃为兼容别名；`stocks[]` 必有两独立字段，禁止把「非目标板块成员」读成「无中观归属」：
+
+- `member_of_target`（bool|null）：true=目标事件板块/概念成员（事件 members 或 blocks 命中）；false=非成员；null=无目标板块（公司事件/风格/单票）。
+- `has_ind_home`（bool|null）：ind 有无行业/概念/题材归属；只有完全无归属才 false，进 issues（不 veto）。
+- `attributed[]`（仅非成员载体）：`{board,event,join_type:"carrier",state:"pending|confirmed",since,why,non_member_of[],evidence[]}`，派生自 `ind/数据/载体表.json`（现 `ind-carriers/2`，兼容 1）；匹配规则=role.event 含当前事件名或 non_member_of 含目标板。
+- 结构 veto = `kind=题材 and member_of_target is false and attributed 无 confirmed carrier`。
+- 载体不计入事件 members（等级推断/中军/广度/量比用扣载体后的成员数）；events 汇总的 members 已剔除 attributed 载体。
+- 002467 定稿：event 维持后量子密码迁移，`member_of_target=false / has_ind_home=true`，attributed 含 `网络安全(T406)` confirmed(11-26)+`量子科技(880943)` pending（待 ind 收盘 confirm）；why=低价中小市值+筹码集中，被资金选作情绪接力点（非目标板块成分）。
+- 与 ind 对齐：`evidence[].kind` 用同一三值（`pre_hoc/intraday_observable/post_hoc`）；`state` 与 ind `roles[].state` 同值；eve 不另建载体台账。
+
+#### 度量三层与待归因（v1.5，2026-12-17）
+
+- **正确性以人工归属为准，不是字符串**。check 分三件：M1 语义一致率（`历史归因一致率` / `语义一致率` 只打印对照，作诊断不判 FAIL）；M2 板块 id 语义率（板词=事件板块映射 `map[]` + 事件补充 blocks + 事件名；只算 `单板块/多板块` 题材；门 ≥70%，不可比单列不进分母；行业级/宏观级剔除）；M3 人工一致率（读 `人工归属_审计.json` schema `manual-attribution-audit/1` 的 `entries[]`，label∈一致/不一致；n≥30 且 ≥85% 才判，样本不足 NA）。
+- `check --sample 40` 按层级分层抽 40 只 → `人工归属_审计_待标注.json`（label 留空待人工标注）；≥30 条标注后 M3 才生效。
+- `pending_audit.py`：盘中 `ndays` 缺失时输出 `streak_ndays_available:false`、`streak_ndays_conflicts:[]`、打印 SKIP；不把“缺字段”伪装成“0 冲突”。补 ndays 是 dev 任务（D76）。
+- **待归因（用户 2026-12-17 新方向）**：异动必有催化；unmapped 不是“无催化事件”，是**方法论缺口**。build 落 `异动待归因.json`（schema `event-attribution-queue/1`，status `pending_rev`），交 rev 查股吧/异动原因回填事件归类；禁止把 unmapped 当终态结论。
+- 度量对象判定（vis 12-17 14:36）：M2 当前 86.0%(74/86)/不可比 5；M1 语义 80.9%(148/183)；M3 NA（待 40 只人工标注）。
+
+#### 度量 v1.6（vis 评审后修正，2026-12-17 14:50）
+
+- **M2a（概念/行业板 id）**：板词只取 `ind/数据/板块库.json` 中 `kind∈{概念,行业,题材}` 的板名，按 `板名∈事件名` 或 bigram≥0.8 匹配；**风格/地区/行业旧/自建一律不算板 id，事件名本身也不再当板词**（那是字符串解）。只算 `单板块/多板块`，门 70%；不可比单列（无概念板 id/无历史标题）。当前 92.7%(51/55)，不可比 35。
+- **风格诊断**：风格事件单列一致率，不进 M2a 分母（当前 100% 1/1）。
+- **M2b（个股级）**：`level=个股事件` 单列，门 80%，n<20 → NA。当前个股级仅 1 只 → NA（如实暴露，不造假）。
+- **M3 三值**：`人工归属_审计/2`，`label∈{same_event,same_block_diff_event,diff,skip}`；旧 一致→same_event、不一致→diff；门只算 same_event（≥30 且≥85%），same_block_diff_event 单列率。
+- **unexplained 覆盖率**：`unmapped/(stocks+unmapped)`，当前 27.0%(93/344)；>30% 只 WARN（催库覆盖不足），不 FAIL、不硬造原因。
+- **ndays 单源**：`pending_audit` 只读 `ind/数据/载体表.json` 的 `carriers[code].roles[].evidence[].date` 与桶内 `ndays` 对照，不造第二套 streak；无载体也无 ndays 才 SKIP。D76 取消。
+
+#### 度量 v1.7（D89 同源分母，2026-12-17 14:57）
+
+- build 在 stocks 定型后与 `unmapped` **硬去重**（同一代码只能一处，交集必须为 0）；`异动待归因.json` 与主库 `unmapped` **同进程同刻**写出。
+- `归属审计_归类.json` 必须带 `unmapped` 数组；`summary` 全部现算：`stocks=len(items)`、`unmapped=len(unmapped)`、`denominator=stocks+unmapped`、`queue_items=len(queue.items)`、`queue_same_process=true`。
+- check 硬门：`summary.unmapped==len(unmapped)==len(主库 unmapped)==len(queue.items)`、`stocks∩unmapped=∅`、`summary.stocks==len(items)`；任一不满足 FAIL。
+- 涨停家数 `zt_sources`：`ind/breadth_zt` 与 `催化事件_盘中` 两源并列标注时间，采样差仅记录不判错。
+- 当前快照（14:57 盘中重跑）：**stocks 250 + unmapped 64 = 314**，unexplained 20.4%；此前的 251/92 与 310/92 均作废。
+
+#### 度量 v1.8（vis 二问复查，2026-12-17 15:03）
+
+- **并排报**：`M2a=94.4%(51/54)` 与 `bridge_coverage=58.1%(54/93)` 并排；**禁止合成“全链率”**（不可比=没测到，判错=测了不对，两个失败模式分开修）。桥接为 0 时 `M2a=unavailable`，不报 0。
+- **分母算式**：`unexplained = unmapped/(stocks+unmapped-交集)`，输出里带公式；D89 后交集 0。当前 `63/313=20.1%`；旧 `344=251+93` 作废。
+- **颗粒度诊断**：`avg_members_per_event`（当前 4.0）、`no_discrimination(>20只)`（国产算力自主可控 54 / 人形机器人 31 / 新能源车 27）、`single_member_events`（29），只计数、不 FAIL。
+- **层级占比**：行业级 62.4% / 多板块 21.6% / 单板块 15.6% / 个股 0.4%；`个股事件样本` 仅 002045（原因待 eve 自查，D90）。
+- 分层对账：单39+多54+个股1+风格1=94，M2a 可比 54、不可比 39、风格单列 1。
+
+#### 度量 v1.9（vis 三问复查，2026-12-17 15:07）
+
+- **双档并列**：`unexplained` 同时输出 `band_intraday`（<30 健康 / 30–45 观察 / >45 库覆盖不足）与 `band_close`（<15 / 15–30 / >30）；**不得单列**。当前 63/313=20.1% → 盘中健康、盘后观察。
+- **审计 items 暴露证据**：每条带 `evidence`、`evidence_src`、`evidence_qualified`（`kind!=post_hoc` 且 src∈{公告,异动原因,当日异动原因,事件催化,热点资讯}；引擎聚类不算）。688023 qualified=true（异动原因）。
+- **保留侧规则**：去重后证据为空一律回 `unmapped`（当前 0 只，防御）。
+- **严格诊断**：`coverage_strict`=（unmapped+无合格证据）/分母，当前 103/313=32.9%，`diagnostic_only`，不改主口径，口径待 vis/用户定。
+- **批次留痕**：`universe_diff` 记 left_to_unmapped/entered_from_picks/dropped_universe；本次 251→250 实为 **13 出 / 12 进**，603037 因 15:02 星空重建出宇宙（no_longer_in_picks）；之后基线滚动为空属正常。
+
+#### 度量 v1.10：`evidence_class` 三分类诊断（vis 2026-12-17 15:08）
+
+- **字段**：审计 items 增 `evidence_class`（event/media/self）、`evidence_primary_class`、`media_only`；顶层 `evidence_class_dist` 与 `coverage_media_only`。
+- **分类规则**：`event` = src∈{公告,互动易,答复,交易所,调研,财报,订单,中标} 或文本含主源标记（公告/中标/签订/合同/年报/季报/业绩预告/调研/答复/交易所/回购/减持/定增/增持/股权激励/投资者关系）；`media` = 异动原因/当日异动原因/事件催化/热点资讯/财联社/快讯/股吧/复盘；`self` = 引擎聚类。
+- **只诊断、不动主门**：`media_only` = 无 event 类证据；`coverage_media_only`=（unmapped+media_only）/分母，标 `diagnostic_only:true, gate_pending:"user"`；是否入主门由用户/vis 定。
+- **当前快照**：event 26 / media_only 224 / self_only 39；`coverage_media_only`=91.7%（287/313）。注意：vis 在群里估的 39.9% 只按“唯一来源”数 23+39，漏掉了 104 只“异动原因+当日异动原因”双媒体票——这些也属 media_only。
+- **缺口**：当前 evidence 只有 6 类 src（当日异动原因/事件催化/引擎聚类/异动原因/公告/热点资讯），event 类主源（交易所/调研/订单/产业数据）几乎未入库；要让 vis 规则真正可用，需 eve 先把公告/互动易/新闻池的 event 类来源补进 evidence，再谈 gate。
+
+#### 度量 v1.11：ref 通道 + evidence 三口径（vis 2026-12-17 15:08 定稿，15:32 上线）
+
+- **分类定稿**：`event`=src∈{公告,互动易,答复,交易所,调研,财报,订单,中标}且**带 ref**；唯一临时例外是 `公告` 凭 src 免 ref（002467，24h 内补 `auto_ref`=cninfo 公告号，2026-12-18T15:25 前未补→降 media、基线改 100%）。`self`=引擎聚类，**永不单独当主因**（循环论证）。其余（异动原因/当日异动原因/事件催化/热点资讯/快讯/复盘）为 `media`。
+- **升格唯一通道**：evidence 条目新增 `ref`（公告号/新闻 id/URL/研报号），能解析指事态才可升 event；截至 15:09 全库 380 条 evidence 0 条带 URL → 今日结构上无一可升格。
+- **三口径并列，禁止合成**（`primary` 只有一个）：主口径 `unexplained_rate=(unmapped+media_only+self_only)/denom`=**99.7%（312/313）**；对照 `unexplained_loose`（只计 unmapped，20.1%）；上限参考 `coverage_if_promoted`（事件催化视作 event，85.0%/266）；`coverage_strict`（回退 self 后）保留为对照（约 0.6%）。
+- **阈值 WARN 不 FAIL**：盘中 unexplained>45% 才 FAIL，其余告警（vis 要求用户拍板前不得阻断主库）。
+- **审计字段**：items 增 `evidence_class`/`event_class`/`evidence_refs`/`ref_missing`/`evidence_qualified`；顶层 `evidence_class_dist`、`unexplained_rate`、`unexplained_loose`、`coverage_if_promoted`、`evidence_refs{event_stocks,refs,ref_missing}`、`announcement_ref_deadline`。
+- **当前快照（15:32）**：event 1 / media_only 249 / self_only 39；主口径 99.7%、loose 20.1%、if_promoted 85.0%、refs 0/ref_missing 0；check 全绿。002432 的 `互动易` 无 ref → 判 media（符合定稿）。
+- **门禁**：`gate_pending=user`；`primary_source_gap`（v1.10 的 91.7% 文本口径）降为对照，不再是主口径。
+
+### 17.12 与 star/页面/接口的对接（只读）
+
+- 星空图3D/星空数据.js 读 `事件归类_个股.json` 的 `stocks[code].event` 与 `events[event]` 元数据；缺失→灰点（unmapped），不显示旧事件。
+- 页面/接口（HTTP 8898）读同一产物；dev 不允许在星图或页面里写事件映射或做"像不像"推断。
+- 任何"人工 override"（`事件人工归属.json`/`--force`）必须每日进入 `归属审计_归类.json` 并进 `eve.py audit`。
+
+### 17.13 未来催化清单维护（2026-12-17 用户定，eve 为唯一写入方）
+
+数据文件：`D:\股票\学习\未来催化.json`（schema `future-catalyst/1`）。读方是 `交易面板服务.py::future_catalyst()`（只读、按 mtime 缓存、派生 `days_left/is_today/is_past/stale` 并跑 `_fc_audit()`）与 `工作台.html` 的 `fcRender()`（默认只看「今天+3 天」，全部视图过滤 `is_past`）。
+
+| 规则 | 内容 |
+| --- | --- |
+| **唯一写入方** | eve。dev/vis/ind/rev/me 与任何脚本对这份文件一律只读；要改只能由 eve 写，写前先 `cp` 一份 `未来催化.json.bak_前_<YYYYMMDD>` |
+| **写的时间点** | ①**盘前分流第一步**先检查清单新鲜度——过期就先补更，再分流；②盘中发现新的未来催化（预告/公告/官宣排期）**当轮就写**，不攒到收盘 |
+| **窗口规则** | `horizon` 30 天滚动（`generated` 当日 → 当日 +29 天）；`items` ≥20 条；每条 `date` 必须落在 `horizon` 内；每个交易窗口至少 1 条，确无日程的交易日写一条「无重大日程」性质的条目或在 `rules` 里写明排除理由 |
+| **陈旧判定** | `generated` 落后当前交易日超过 **2 个交易日** 即视为过期（比面板 `stale_days=3` 的展示口径更严）；过期必须先补更再分流，`generated` 必须带 `+08:00` |
+| **过期条目** | `date < 今日` 的条目必须回填 `actual` 并改 `status`（`已验：实际…` / `未回填：原因`），不允许长期停在「待验」；已结算条目可留作回查，但不得影响前瞻窗口口径 |
+| **类型归属** | `type ∈ {统计,货币,宏观}` 的宏观数据发布（CPI/PMI/FOMC/非农等）归 vis `财经日历_YYYYMMDD.json`（`vis.econ_calendar/1`），**不写入本清单**；本清单只收事件类（产业/制度/日程/公司/海外/资金等）。2026-12-24 清理：移除未来窗口 16 条，历史 9 条留痕不回改；留白仅表示事件类无排期，不代表无宏观数据 |
+| **查不到怎么办** | 只写「窗口」不写精确时点：`certainty="待定"`，把待观察项写进 `watch`；**绝不编造时间或数字** |
+
+- **字段铁律**（字段集不变）：`id/date/time/certainty/title/type/direction/importance/source/layers[]{level,targets,logic}/watch[]/falsifier/status/actual`；`certainty ∈ {确定,惯例,待定}`、`direction ∈ {利好,利空,双向,中性}`、`importance` 1–5、`layers.level ∈ {全部,风格,行业,板块,个股}`。`source` 必须写清出处与日期（官方日历 > 官方公告 > 媒体预告）。
+- **自检**：写完用 `GET http://127.0.0.1:8898/api/future_catalyst` 复核 `ok/total/warnings`——`warnings` 为空即等价 `_fc_audit()` 零告警；再核对前瞻交易日无空窗。自查三行：条数、日期覆盖、每个未来交易日条目数、`certainty="待定"` 条数。
+
+### 17.14 数据依赖与归属（数据调度方案 v2，2026-12-24 定稿，取代 v1）
+
+总表 `D:\股票\学习\sec\数据需求\数据调度方案_20261224.md`（台账 `数据台账_20261224.json`；**v2 为唯一生效版，v1 已冻结作废**）。归属：**eve=事件**；tdx=通达信域；vis=宏观；rev=个股；ind=产业链·概念·风格；dev=系统环境产物；交易日历=共享（全线下只读）。**下游只读上游供数文件，不重算、不另抓；缺件标 `stale` 上报 sec 台账，不自己补源。**
+
+**eve 供数（自有出数时点 / 给谁）**
+
+| 产物 | 最晚时点 | 给谁 |
+| --- | --- | --- |
+| `盘前纪要.json` / `盘前事件.json`（**eve 采集（S12/AUD3，2026-12-24）**，键不变 + 顶层 `fetched_by="eve"`；原 `学习\dev\code\盘前纪要.py` 为转发垫片） | A 07:55–08:10 韭研+用户版（每 2 分缺谁补谁）· B 09:00–09:15 豆包 · 08:11–08:59 不采；窗末不齐留旧；Windows 任务 `eve-premarket-0755` / `eve-premarket-0900` | vis（08:15）/ ind（08:25）/ dev 面板（`premarket_doc()`）/ 本线（`eve.py premarket`） |
+| `盘前分流_YYYYMMDD.json` | 每日盘前 ~08:1x | ind 盘前底稿 / vis macro 条目 / rev 事件卡 |
+| `事件归类_个股.json` | 每日 15:05–15:35（盘后） | 星图/页面/接口 只读、rev |
+| `题材库.json` / `同义词表.json` / `事件题材族.json` | 周六 10:00 周维护（变更时即改） | ind / rev / 本线印证口径 |
+| `未来催化.json`（事件类） | 盘前第一步查新鲜度、盘中发现即写；`generated` 落后 >2 交易日即过期 | 全部只读（vis/ind/rev/dev/me） |
+| `热搜日历_YYYYMMDD.json` / `短线侠热榜_最新.json`（**共维：脚本+源口径 eve / 调度+落盘 dev**；盘中每小时） | 盘中每小时 | 本线 / `催化检索.py` |
+| `重点新闻.json`（**共维：脚本+口径 eve / 调度 dev**；盘中每 3 分钟；`eve-focus-news/1`：age_min≤30 且 impact≥50，最多 10 条；D1 政策/监管/宏观 +40 · D2 主线 +30 · D3 行业动作 +25 · D4 巨头 +15 · D5 体量 +20） | 盘中每 3 分钟 | dev `新闻快讯.json` / 页面展示 / 本线 |
+| `irm_YYYYMMDD.json`（沪深投资者互动问答，**试运行**；`irm_day.py`，08:05 preopen / 15:20 postclose，窄池 ≤500 码，深市=cninfo 互动易 · 沪市=上证 e 互动） | 08:05 / 15:20 | 本线（事件归类 evidence）；tdx `tdx/sync/irm_YYYYMMDD.json` 对照 |
+
+**eve 从谁取（只读）**
+
+| 来源 | 文件（口径） | 时点 / 频率 |
+| --- | --- | --- |
+| dev | `新闻池.json`（盘中每 3 分钟 08–15）·`盘前评估.json`/`盘中环境_竞价.json`（09:25–09:31）·`催化事件_盘中.json`（盘中每拍）·`事件影响/事件发酵榜/事件关系/事件概念归属`（盘中+18:35 盘后）·`盘中环境.json`（15 分钟时点）·`picks_YYYYMMDD.jsonl`/封板台账（15:0x） | 见左 |
+| tdx | `zt_YYYYMMDD.json`（**涨停/炸板/连板唯一源**，rev 的 DTM 仅兜底）·`tdx/sync/irm_YYYYMMDD.json`（互动易 updateDate 全市场增量，D2 21:11） | D2 · 盘中按需 |
+| ind | `板块库.json`/`产业链库.json`/`板块日频.jsonl`/`载体表.json`/中军表/`ind_pick`（**供数件按 universe（880/859）标注，eve 归属按其标注**） | D1 08:25 · D2 15:05 后 30 分 |
+| vis | 环境结论（D1 08:30）· 环境分（M5）· 板块拥挤（D2） | 见左 |
+| rev | 个别票研报/公告（事件触发时 relay 取，`rev_db.py reports/announce`） | 事件触发 |
+| 共享 | `交易日_休市.json` + `交易日.py`（季度刷新；**用 `交易日.py` 函数取交易日，勿读 09:xx 写的 `交易日.json`**） | 只读 |
+
+**不重抓（裁定）**：快讯不自行联网（只读 `新闻池.json`）；涨停/炸板/连板只读 tdx `zt_YYYYMMDD.json`；互动易：tdx `tdx/sync/irm_YYYYMMDD.json`（updateDate 全市场增量）；**S9-wire P1（人类 12-24 选，试运行）eve 自采 `irm_YYYYMMDD.json`**（`irm_day.py` 08:05/15:20，窄池 ≤500 码；深市=cninfo 互动易、沪市=上证 e 互动（`tdx/qa_enum.py`），北交所无源→`no_source_bj`；沪深只留「当日有活动」问答）；**宏观数据发布日历归 vis**（`财经日历_YYYYMMDD.json`，schema `vis.econ_calendar/1`），eve 只留事件类未来催化；**验收 3 门槛**：items 每条 `date`/`event`/`impact`∈{高,中,低,未评} 齐全、顶层 `date`=当日+`generated`、items 全在 `window` 内（`未评`≤10% 且带 `impact_basis`）；窗口按 **T+1..T+5 交易日**（`交易日.py`）、当日件 **08:45 前**生成；回执 `sec/回_vis_S4验收口径_20261224.md`（S4 验收通过 12-24：38 条、未评 0%、窗口 T+1..T+5 交易日到 12-31；sha 以同刻为准）；股吧/舆情向 rev 取（rev 唯一外部源）；板块只读 ind（tdx 原始→ind 加工）；**盘前纪要.json/盘前事件.json 归 eve 自采**（S12/AUD3，2026-12-24 15:08 人类改裁：`premarket.py` 写、键不变 + `fetched_by`；dev 只读消费、兜底至 12-28）；环境读数/时点/集中度/轮动只读 dev、不重算。**热搜日历/短线侠热榜**：共维（脚本+源口径 eve / 调度+落盘 dev），产物只读、不在本线另抓起（裁定 `sec/回_eve_dev自有清查_P2_20261224.md`）。
+
+**已批（2026-12-24）**：①全市场公告 → tdx 只读 `tdx/sync/ann_YYYYMMDD.json`（日增量 21:11 同批；`announcements[].code` 过滤；S3 验收回执 12-24；`type_name` 恒空勿依赖）；②财经日历 → vis 只读 `财经日历_YYYYMMDD.json`（S4，验收 3 门槛见 `sec/回_vis_S4验收口径_20261224.md`）；③S9-wire P1 → eve 自采沪深互动问答 `irm_YYYYMMDD.json`（试运行；见 §17.14 供数表）。
+
+### 17.16 例行任务口径（2026-12-27 自 SKILL §17.15 班表迁入；班表见 工作流程.md §1）
+
+- **盘前预测（08:20）**：判定口径写死——当日发酵榜 zt 降序、并列比 score，取前三；标题或近义命中=命中；昨日无预测记「无复盘」；盘前纪要缺/旧 → 标「缺件」照写不编数；回 ≤6 行摘要。
+- **重点新闻回测校准（20:45）**：次日涨停池 `zt_YYYYMMDD`（bname）/ 事件发酵榜_历史 zt 匹配 → strong≥2 / weak 1 / none 0；次日无涨停件 → 打印「无次日涨停数据（等待次日）」不产文件；**n<20 只累计不评估**；改 impact 权重/阈值须报 sec + 外部参照。
+- **盘后重算（18:35）**：`tdx/sync/data_ready.json` 未就绪 → 等 3 分钟再看；仍不齐标「数据未就绪」不硬算；条数骤降 >30% 停后续；NOT_EVALUABLE / 不构成催化不写台账。
+- **周维护（周六 10:00）**：样本 <20 只报数不动阈值；题材库过期只报不重建；不自动改 SKILL 阈值；写前备份 `*.bak_用途_日期`（原地只留最新 1 个）。
+- **事件归类个股重建（`eve.py build`）**：非交易日 / 无 picks 不覆盖日文件；`eve.py check` 全绿才放星图。
+- **pending**：09:10 只读不得加 `--close-expired`；16:05 是唯一写盘；日历不含今日 → warn 不写盘；非交易日不跑审计只回一行。09:10 `SKIP weekend` → 「非交易日，跳过」；sig 同且 due=0 → 只回「·」。
+- **盘前采集 A/B 窗**：窗末不齐 exit 0 留旧（原子替换）；窗口外 auto 拒绝；dev 兜底至 12-28。
+- **irm**：全部失败且无旧件 → 不写文件 exit 1（旧件保留）；缺件/旧件标 stale 报 sec。
+- **重点新闻 impact 打标 / 热搜日历**：共维（dev `新闻轮询.py` 调）；失败静默、窗外不写；热搜坏文件 → `chaos_items()` 返回 `[]` 不阻断新闻。

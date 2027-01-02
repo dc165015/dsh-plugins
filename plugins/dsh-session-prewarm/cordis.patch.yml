@@ -1,0 +1,7 @@
+- insert:
+    - id: session-prewarm
+      name: 'dsh-session-prewarm'
+      config:
+        startupDelayMs: 5000
+        maxSessions: 10
+        pauseBetweenMs: 300

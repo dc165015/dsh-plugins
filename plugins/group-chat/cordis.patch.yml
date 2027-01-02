@@ -134,3 +134,19 @@
         # and has its own three-state switch.
         # en | zh; Chinese is the default for the Chinese-first product.
         commandLang: zh
+        # Dispatch auto-follow (2.12.0): off by default. When enabled the three
+        # group_talk_dispatch_* tools are registered and the GroupService
+        # maintenance loop runs sec.py dispatch-sweep every 60s (no model call).
+        # sec.py owns the ledger; the plugin never reads or writes 交接簿.json.
+        dispatch:
+          enabled: false
+          python: python
+          secDir: 'D:/股票/学习/sec'
+          workspace: 'D:/股票/学习'
+          assigneeGroup: '全员通告'
+          remindBeforeMin: 30
+          remindEveryMin: 240
+          escalateAfterMin: 60
+          quietHours: '21:00-08:00'
+          digestAt: '08:40'
+          perPersonMerge: true

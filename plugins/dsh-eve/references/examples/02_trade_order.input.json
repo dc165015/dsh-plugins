@@ -1,0 +1,45 @@
+{
+  "_note": "示例 2 的输入字段（合成数据，用于演示 input→verdict→校验 的闭环）",
+  "event_text": "某光电公司公告中标算力集群配套订单 3.2 亿元，占上年营收 12%，交付期 6 个月",
+  "event_date": "2026-12-08",
+  "market": {
+    "amount_yi": 18200.0,
+    "zt": 100,
+    "dt": 6,
+    "state": "发酵",
+    "streak_max": 4,
+    "generated": "2026-12-08 15:40:00"
+  },
+  "days_since_first": 1,
+  "first_seen_ever": true,
+  "zt_today": 9,
+  "zt_prev": 4,
+  "ladder": {
+    "n2": 3,
+    "n3": 1,
+    "n4": 0
+  },
+  "core": {
+    "name": "奥普光电",
+    "code": "002338",
+    "amt3d_yi": 12.4,
+    "auction_pct": 4.2,
+    "open30_dir": "进攻"
+  },
+  "breadth": {
+    "market_score": 0.75,
+    "media_score": 0.9,
+    "media_hits": 9,
+    "media_srcs": 2
+  },
+  "auction": {
+    "mean_pct": 4.2,
+    "up_ratio": 0.7,
+    "zt_gap": 1
+  },
+  "flow": {
+    "full_net": 0.061,
+    "main_net": null
+  },
+  "sellside": "不足"
+}

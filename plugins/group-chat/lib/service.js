@@ -52,6 +52,7 @@ import { DAILY_LIMIT_FIELDS, normalizeDailyLimitPatch, normalizeStoredLimits } f
 import { Metrics } from './metrics.js'
 import { createDshAdapter } from './adapters.js'
 import { SessionNoticeService } from './notices.js'
+import { DispatchService } from './dispatch.js'
 import { redactForExport, scanSecrets } from './secrets.js'
 import { hasPresetRole, roleIdOf, roleMatches } from './roles.js'
 import { closeWindow, dequeueHead, enqueue, openWindow, releaseState, shouldQueue } from './serial.js'
@@ -428,6 +429,16 @@ export class GroupService {
       log,
       now,
     })
+    this.dispatch = config?.dispatch?.enabled === true
+      ? new DispatchService({
+        config: config.dispatch,
+        store,
+        notices: this.notices,
+        now,
+        log,
+      })
+      : undefined
+    this.lastDispatchSweepAt = undefined
     this.deliveryActive = 0
     this.deliveryQueue = []
     // Groups whose serial window is being released right now (single-writer).
@@ -801,6 +812,10 @@ export class GroupService {
     }
     // A timed-out turn (or a retention trim) may have freed a serial window.
     await this.notices.tick().catch((error) => this.log('could not run the session-notice pass', error))
+    if (this.dispatch && (this.lastDispatchSweepAt === undefined || now - this.lastDispatchSweepAt >= 60000)) {
+      this.lastDispatchSweepAt = now
+      await this.dispatch.runSweep().catch((error) => this.log('dispatch sweep failed', error))
+    }
     await this.drainQueues().catch((error) => this.log('could not release serial queues', error))
   }
 

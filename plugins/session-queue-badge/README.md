@@ -4,6 +4,13 @@ DSH Web 插件：在左侧会话列表每一行的标题行尾部显示该会话
 
 ## 行为
 
+### 侧栏会话筛选与全部已读
+
+- 在侧栏「视图选项 → 筛选会话」中原有归档选项之后，增加「只看正在运行」「只看有未读消息」两个独立开关；可单开或同时开启（交集），再次点击当前项取消。筛选状态只在当前页面内存中保存，刷新后恢复。
+- 「正在运行」采用官方状态口径（running，并包含 subagentCatalog 中正在运行的直接子会话）；「有未读消息」采用官方 completionUnread。筛选尊重已归档筛选、工作区折叠状态和扁平列表；启用筛选时自动展开打开工作区里被折叠的会话，清除筛选后恢复自动展开的组。
+- 同一菜单单独增加「全部已读」：对当前状态表中所有未读会话逐个调用官方 sessionStatus.mark(id, false)；失败不会静默，页面底部给出 role=alert 提示。该操作不停止运行中的会话。
+- 因为官方 @deepseek-ai/dsh-client-ui-workspace@0.4.0-rc.2 的视图选项菜单没有扩展 slot，本功能通过客户端 DOM 适配器接入官方菜单与 data-row-key 行；会遍历文档内所有列表容器与行，并在隐藏时同时使用属性选择器和内联 display 备份；官方 DOM 选择器不存在时无操作、不隐藏任何行。升级 DSH 后需复核该兼容层。
+
 ### 角标
 
 - 计数口径：会话投影 `inbox["next-turn"]` 的数组长度，即 Host 已确认、等待后续轮次处理的用户消息。
@@ -57,6 +64,8 @@ DSH Web 插件：在左侧会话列表每一行的标题行尾部显示该会话
 - `locale/zh.json`、`locale/en.json`：插件管理器的标题与描述。
 - `icon.svg`：原创图标。
 
+- client.js 还安装侧栏筛选 DOM 适配器：识别官方视图选项菜单、追加筛选项和「全部已读」、按状态表隐藏会话行与空分组、订阅状态更新并清理。
+
 ## 安装与生效
 
 ```bash
@@ -73,4 +82,5 @@ dsh plugin --profile <profile> add dsh-session-queue-badge
 node --check index.js
 node --check client.js
 node selftest.mjs
+npm test
 ```

@@ -35,14 +35,16 @@ let captured = null;
 const windowMock = {
   __ModuleLoader__: { load(spec) { captured = spec; } },
 };
-vm.runInNewContext(source, { window: windowMock, document: mockDocument, console });
+const sandbox = { window: windowMock, document: mockDocument, console };
+const vmContext = vm.createContext(sandbox);
+vm.runInContext(source, vmContext);
 ok(captured && captured.id === 'dsh-session-queue-badge', 'module id registered');
 ok(typeof captured.factory === 'function', 'factory is a function');
 const plugin = captured.factory((name) => {
   if (name === 'react') return mockReact;
   throw new Error('unexpected client require: ' + name);
 });
-eq([...plugin.inject], ['slots', 'locale'], 'client plugin inject list');
+eq([...plugin.inject], ['slots', 'locale', 'uiSession', 'uiSession:sessionStatus', 'sessions'], 'client plugin inject list');
 ok(!source.includes('@deepseek-ai/dsh-client-'), 'client.js must not import DSH client packages');
 
 const effects = [];
@@ -241,7 +243,12 @@ eq(pkg.name, 'dsh-session-queue-badge', 'package name');
 eq(pkg.dsh.bundle.patch, './cordis.patch.yml', 'bundle patch path');
 eq(pkg.dsh.client.platform, 'web', 'client platform');
 eq(pkg.dsh.client.immediately, true, 'client immediately');
-eq(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-workspace'], 'client inject');
+eq(pkg.dsh.client.inject, [
+  '@deepseek-ai/dsh-api-session-controller',
+  '@deepseek-ai/dsh-client-ui-session',
+  '@deepseek-ai/dsh-client-ui-session-status',
+  '@deepseek-ai/dsh-client-ui-workspace',
+], 'client inject');
 for (const lang of ['zh', 'en']) {
   const meta = JSON.parse(fs.readFileSync(path.join(pluginDir, 'locale', lang + '.json'), 'utf8')).meta;
   ok(typeof meta.title === 'string' && meta.title.length > 0, lang + ' title');
@@ -249,6 +256,420 @@ for (const lang of ['zh', 'en']) {
 }
 const patch = fs.readFileSync(path.join(pluginDir, 'cordis.patch.yml'), 'utf8');
 ok(patch.includes('id: session-queue-badge') && patch.includes('dsh-session-queue-badge'), 'patch row');
+
+// ---------- Sidebar filter / mark-all-read tests ----------
+const {
+  toggleStatusFilter,
+  deriveRunningIds,
+  collectUnreadIds,
+  matchesFilter,
+  installSidebarFilters,
+} = plugin.__test;
+
+eq({ ...toggleStatusFilter({ running: false, unread: false }, 'running') }, { running: true, unread: false }, 'running filter toggles on');
+eq({ ...toggleStatusFilter({ running: true, unread: false }, 'running') }, { running: false, unread: false }, 'running filter toggles off');
+eq({ ...toggleStatusFilter({ running: false, unread: false }, 'unread') }, { running: false, unread: true }, 'unread filter toggles on');
+eq({ ...toggleStatusFilter({ running: true, unread: true }, 'unread') }, { running: true, unread: false }, 'unread filter toggles independently');
+
+const testStatuses = new Map([
+  ['s-run', { running: false, completionUnread: false }],
+  ['s-unread', { running: false, completionUnread: true }],
+  ['s-both', { running: true, completionUnread: true }],
+  ['s-idle', { running: false, completionUnread: false }],
+  ['s-child', { running: true, completionUnread: false }],
+]);
+const testSessions = {
+  byId: {
+    's-run': { running: false },
+    's-unread': { running: false },
+    's-both': { running: true },
+    's-idle': { running: false },
+    's-child': { running: true },
+  },
+  projectionsBySession: {
+    's-run': { values: { subagentCatalog: [{ id: 's-child' }] } },
+  },
+};
+const runningIds = deriveRunningIds(testSessions, testStatuses);
+ok(runningIds.has('s-run'), 'running includes parent with running subagent child');
+ok(runningIds.has('s-child') && runningIds.has('s-both'), 'running includes own or child running ids');
+ok(!runningIds.has('s-unread') && !runningIds.has('s-idle'), 'running excludes non-running ids');
+eq(Array.from(collectUnreadIds(testStatuses)), ['s-unread', 's-both'], 'collect unread ids');
+ok(matchesFilter('s-run', { running: true, unread: false }, testStatuses, runningIds), 'running filter matches running child parent');
+ok(!matchesFilter('s-unread', { running: true, unread: false }, testStatuses, runningIds), 'running filter excludes unread-only');
+ok(matchesFilter('s-both', { running: true, unread: true }, testStatuses, runningIds), 'combined filters intersect');
+ok(!matchesFilter('s-idle', { running: false, unread: true }, testStatuses, runningIds), 'unread filter excludes idle');
+
+class FakeElement {
+  constructor(tag) {
+    this.nodeType = 1;
+    this.tagName = String(tag).toUpperCase();
+    this.attrs = new Map();
+    this.children = [];
+    this.parentElement = null;
+    this.parentNode = null;
+    this.listeners = new Map();
+    this.textContent = '';
+    this.disabled = false;
+    this.type = '';
+    const styleProps = new Map();
+    this.style = {
+      display: '',
+      setProperty(name, value, priority = '') {
+        styleProps.set(name, { value: String(value), priority: String(priority || '') });
+        if (name === 'display') this.display = String(value);
+      },
+      removeProperty(name) {
+        styleProps.delete(name);
+        if (name === 'display') this.display = '';
+      },
+      getPropertyValue(name) {
+        const entry = styleProps.get(name);
+        return entry ? entry.value : '';
+      },
+      getPropertyPriority(name) {
+        const entry = styleProps.get(name);
+        return entry ? entry.priority : '';
+      },
+    };
+  }
+  get className() { return this.attrs.get('class') || ''; }
+  set className(value) { this.attrs.set('class', String(value)); }
+  getAttribute(name) { return this.attrs.has(name) ? this.attrs.get(name) : null; }
+  hasAttribute(name) { return this.attrs.has(name); }
+  setAttribute(name, value) { this.attrs.set(name, String(value)); }
+  removeAttribute(name) { this.attrs.delete(name); }
+  appendChild(child) {
+    if (child.parentNode) child.parentNode.removeChild(child);
+    child.parentNode = this;
+    child.parentElement = this;
+    this.children.push(child);
+    return child;
+  }
+  removeChild(child) {
+    const index = this.children.indexOf(child);
+    if (index >= 0) this.children.splice(index, 1);
+    if (child.parentNode === this) { child.parentNode = null; child.parentElement = null; }
+    return child;
+  }
+  addEventListener(type, fn, capture = false) {
+    const key = type + ':' + (capture ? 'c' : '');
+    if (!this.listeners.has(key)) this.listeners.set(key, []);
+    this.listeners.get(key).push(fn);
+  }
+  removeEventListener(type, fn, capture = false) {
+    const key = type + ':' + (capture ? 'c' : '');
+    const list = this.listeners.get(key) || [];
+    const index = list.indexOf(fn);
+    if (index >= 0) list.splice(index, 1);
+  }
+  matches(part) {
+    let rest = String(part).trim();
+    if (!rest) return false;
+    const tag = rest.match(/^[a-zA-Z][\w-]*/);
+    if (tag) {
+      if (this.tagName.toLowerCase() !== tag[0].toLowerCase()) return false;
+      rest = rest.slice(tag[0].length);
+    }
+    while (rest.length > 0) {
+      if (rest[0] === '.') {
+        const cls = rest.match(/^\.([\w-]+)/);
+        if (!cls) return false;
+        if (!this.className.split(/\s+/).includes(cls[1])) return false;
+        rest = rest.slice(cls[0].length);
+      } else if (rest[0] === '[') {
+        const attr = rest.match(/^\[([\w-]+)(?:(\^?=)"([^"]*)")?\]/);
+        if (!attr) return false;
+        const value = this.getAttribute(attr[1]);
+        if (!attr[2]) {
+          if (value === null) return false;
+        } else if (attr[2] === '=') {
+          if (value !== attr[3]) return false;
+        } else if (attr[2] === '^=') {
+          if (!(value || '').startsWith(attr[3])) return false;
+        }
+        rest = rest.slice(attr[0].length);
+      } else {
+        return false;
+      }
+    }
+    return true;
+  }
+  closest(selector) {
+    let element = this;
+    while (element && element.nodeType === 1) {
+      if (element.matches(selector)) return element;
+      element = element.parentElement;
+    }
+    return null;
+  }
+  querySelectorAll(selector) {
+    const parts = String(selector).split(',').map((part) => part.trim()).filter(Boolean);
+    const found = [];
+    const walk = (element) => {
+      for (const child of element.children) {
+        if (parts.some((part) => child.matches(part))) found.push(child);
+        walk(child);
+      }
+    };
+    walk(this);
+    return found;
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  click() {
+    if (this.disabled) return;
+    const event = {
+      target: this,
+      currentTarget: this,
+      defaultPrevented: false,
+      stopped: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.stopped = true; },
+    };
+    mockDocument._dispatchCapture(this, event);
+    for (const fn of (this.listeners.get('click:') || []).slice()) fn(event);
+  }
+}
+
+const rafQueue = [];
+sandbox.requestAnimationFrame = (fn) => { rafQueue.push(fn); return rafQueue.length; };
+sandbox.cancelAnimationFrame = () => {};
+sandbox.setTimeout = () => 1;
+sandbox.clearTimeout = () => {};
+sandbox.MutationObserver = class MutationObserver {
+  observe() {}
+  disconnect() {}
+};
+function flushRaf() {
+  while (rafQueue.length > 0) {
+    const fn = rafQueue.shift();
+    fn(Date.now());
+  }
+}
+
+const bodyRoot = new FakeElement('body');
+// The real workspace UI may mount more than one list area; the first one is not
+// always the visible sidebar tree. Filtering must process all of them.
+const decoySidebar = new FakeElement('div');
+decoySidebar.setAttribute('data-sidebar-list-area', '');
+bodyRoot.appendChild(decoySidebar);
+const sidebar = new FakeElement('div');
+sidebar.setAttribute('data-sidebar-list-area', '');
+const tree = new FakeElement('div');
+tree.setAttribute('role', 'tree');
+const group = new FakeElement('div');
+const header = new FakeElement('div');
+header.setAttribute('data-row-key', 'workspace:w1');
+header.setAttribute('role', 'treeitem');
+group.appendChild(header);
+const rowIds = ['s-run', 's-unread', 's-both', 's-idle'];
+const rowEls = {};
+for (const id of rowIds) {
+  const row = new FakeElement('div');
+  row.setAttribute('data-row-key', 'session:' + id);
+  row.setAttribute('role', 'treeitem');
+  group.appendChild(row);
+  rowEls[id] = row;
+}
+const overflow = new FakeElement('button');
+overflow.setAttribute('data-row-key', 'overflow:w1');
+overflow.setAttribute('aria-expanded', 'false');
+overflow.addEventListener('click', () => {
+  overflow.setAttribute('aria-expanded', overflow.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
+});
+group.appendChild(overflow);
+tree.appendChild(group);
+sidebar.appendChild(tree);
+bodyRoot.appendChild(sidebar);
+
+const anchorButton = new FakeElement('button');
+anchorButton.setAttribute('aria-label', '视图选项');
+const menu = new FakeElement('div');
+menu.setAttribute('role', 'menu');
+menu.textContent = '筛选会话 隐藏已归档 全部对话（显示已归档） 仅显示已归档';
+anchorButton.addEventListener('click', () => {
+  if (menu.parentNode) menu.parentNode.removeChild(menu);
+  else bodyRoot.appendChild(menu);
+});
+
+const docListeners = new Map();
+mockDocument.body = bodyRoot;
+mockDocument.documentElement = { lang: 'zh' };
+mockDocument.createElement = (tag) => new FakeElement(tag);
+mockDocument.querySelectorAll = (selector) => bodyRoot.querySelectorAll(selector);
+mockDocument.querySelector = (selector) => bodyRoot.querySelector(selector);
+mockDocument.addEventListener = (type, fn, capture = false) => {
+  const key = type + ':' + (capture ? 'c' : '');
+  if (!docListeners.has(key)) docListeners.set(key, []);
+  docListeners.get(key).push(fn);
+};
+mockDocument.removeEventListener = (type, fn, capture = false) => {
+  const key = type + ':' + (capture ? 'c' : '');
+  const list = docListeners.get(key) || [];
+  const index = list.indexOf(fn);
+  if (index >= 0) list.splice(index, 1);
+};
+mockDocument._dispatchCapture = (target, event) => {
+  for (const fn of (docListeners.get('click:c') || []).slice()) fn(event);
+};
+
+let liveStatuses = new Map(testStatuses);
+let readingReady = true;
+const marks = [];
+const failIds = new Set();
+const statusListeners = [];
+const sessionStatus = {
+  getSnapshot: () => liveStatuses,
+  subscribe: (fn) => { statusListeners.push(fn); return () => {}; },
+  mark: async (id, unread) => {
+    marks.push([id, unread]);
+    if (failIds.has(id)) throw new Error('mark failed');
+  },
+  readingReady: {
+    getSnapshot: () => readingReady,
+    subscribe: () => () => {},
+  },
+};
+const sessionsList = {
+  getSnapshot: () => testSessions,
+  subscribe: () => () => {},
+};
+const ctx2 = {
+  locale: {
+    getLocale: () => ({ active: 'zh' }),
+    subscribe: () => () => {},
+  },
+  uiSession: { sessionStatus },
+  sessions: { list: sessionsList },
+  get(name) {
+    if (name === 'uiSession') return { sessionStatus };
+    if (name === 'sessions') return { list: sessionsList };
+    return undefined;
+  },
+};
+
+const disposeFilters = installSidebarFilters(ctx2);
+flushRaf();
+ok(!rowEls['s-run'].getAttribute('data-sqb-filter-hidden'), 'no filter hides nothing initially');
+
+anchorButton.click();
+flushRaf();
+ok(menu.parentNode === bodyRoot, 'anchor opens menu fixture');
+const runningButton = menu.querySelector('[data-sqb-menu-filter="running"]');
+const unreadButton = menu.querySelector('[data-sqb-menu-filter="unread"]');
+const allReadButton = menu.querySelector('[data-sqb-menu-allread="true"]');
+ok(runningButton && unreadButton && allReadButton, 'two filters and mark-all-read injected into menu');
+eq(runningButton.getAttribute('aria-checked'), 'false', 'running starts unchecked');
+eq(allReadButton.disabled, false, 'mark-all-read enabled when unread exists and reading ready');
+
+runningButton.click();
+flushRaf();
+ok(!menu.parentNode, 'selecting filter closes menu through anchor');
+ok(!rowEls['s-run'].getAttribute('data-sqb-filter-hidden'), 'running filter keeps parent with running subagent');
+ok(!rowEls['s-both'].getAttribute('data-sqb-filter-hidden'), 'running filter keeps running unread session');
+eq(rowEls['s-unread'].getAttribute('data-sqb-filter-hidden'), 'true', 'running filter hides unread-only session');
+eq(rowEls['s-idle'].getAttribute('data-sqb-filter-hidden'), 'true', 'running filter hides idle session');
+eq(rowEls['s-idle'].style.display, 'none', 'hidden row also gets inline display none');
+eq(overflow.getAttribute('aria-expanded'), 'true', 'filter auto-expands overflow sessions');
+eq(anchorButton.getAttribute('data-sqb-filter-active'), 'true', 'filter marks anchor active');
+
+anchorButton.click();
+flushRaf();
+eq(menu.querySelector('[data-sqb-menu-filter="running"]').getAttribute('aria-checked'), 'true', 'reopened menu shows running checked');
+eq(menu.querySelectorAll('[data-sqb-menu-filter="running"]').length, 1, 'reopened menu does not duplicate running item');
+eq(menu.querySelectorAll('[data-sqb-menu-allread="true"]').length, 1, 'reopened menu does not duplicate all-read item');
+menu.querySelector('[data-sqb-menu-filter="running"]').click();
+flushRaf();
+ok(!rowEls['s-unread'].getAttribute('data-sqb-filter-hidden'), 'clearing running filter restores all rows');
+ok(!rowEls['s-run'].getAttribute('data-sqb-filter-hidden'), 'clearing running filter restores running row');
+eq(rowEls['s-idle'].style.display, '', 'clearing filter restores inline row display');
+eq(overflow.getAttribute('aria-expanded'), 'false', 'clearing filter restores overflow expansion');
+eq(anchorButton.getAttribute('data-sqb-filter-active'), null, 'clearing filters removes anchor marker');
+
+anchorButton.click();
+flushRaf();
+menu.querySelector('[data-sqb-menu-filter="unread"]').click();
+flushRaf();
+ok(!rowEls['s-unread'].getAttribute('data-sqb-filter-hidden'), 'unread filter keeps unread session');
+ok(!rowEls['s-both'].getAttribute('data-sqb-filter-hidden'), 'unread filter keeps running+unread session');
+eq(rowEls['s-run'].getAttribute('data-sqb-filter-hidden'), 'true', 'unread filter hides read-running session');
+eq(rowEls['s-idle'].getAttribute('data-sqb-filter-hidden'), 'true', 'unread filter hides idle session');
+
+anchorButton.click();
+flushRaf();
+menu.querySelector('[data-sqb-menu-filter="running"]').click();
+flushRaf();
+eq(rowEls['s-run'].getAttribute('data-sqb-filter-hidden'), 'true', 'combined filters hide running-but-read session');
+eq(rowEls['s-unread'].getAttribute('data-sqb-filter-hidden'), 'true', 'combined filters hide unread-but-idle session');
+ok(!rowEls['s-both'].getAttribute('data-sqb-filter-hidden'), 'combined filters keep running+unread session');
+
+anchorButton.click();
+flushRaf();
+menu.querySelector('[data-sqb-menu-filter="running"]').click();
+flushRaf();
+anchorButton.click();
+flushRaf();
+menu.querySelector('[data-sqb-menu-filter="unread"]').click();
+flushRaf();
+ok(!rowEls['s-run'].getAttribute('data-sqb-filter-hidden'), 'clearing both filters restores running row');
+
+anchorButton.click();
+flushRaf();
+menu.querySelector('[data-sqb-menu-allread="true"]').click();
+await new Promise((resolve) => setImmediate(resolve));
+flushRaf();
+eq(marks.map(([id, unread]) => [id, unread]), [['s-unread', false], ['s-both', false]], 'mark-all-read marks every unread session read');
+
+marks.length = 0;
+failIds.add('s-unread');
+liveStatuses = new Map(testStatuses);
+anchorButton.click();
+flushRaf();
+menu.querySelector('[data-sqb-menu-allread="true"]').click();
+await new Promise((resolve) => setImmediate(resolve));
+flushRaf();
+eq(marks.length, 2, 'mark-all-read continues after a failed session mark');
+const alertNode = bodyRoot.querySelector('[data-sqb-alert]');
+ok(alertNode && alertNode.textContent.includes('1'), 'partial mark-all-read failure is shown in alert');
+failIds.clear();
+
+readingReady = false;
+anchorButton.click();
+flushRaf();
+const unavailableButton = menu.querySelector('[data-sqb-menu-allread="true"]');
+eq(unavailableButton.disabled, true, 'mark-all-read disabled while reading is not synchronized');
+readingReady = true;
+anchorButton.click();
+flushRaf();
+
+liveStatuses = new Map([
+  ['s-run', { running: false, completionUnread: false }],
+  ['s-unread', { running: false, completionUnread: false }],
+  ['s-both', { running: false, completionUnread: false }],
+  ['s-idle', { running: false, completionUnread: false }],
+]);
+statusListeners.forEach((fn) => fn());
+flushRaf();
+anchorButton.click();
+flushRaf();
+menu.querySelector('[data-sqb-menu-filter="unread"]').click();
+flushRaf();
+ok(sidebar.querySelector('.sqb-filter-empty'), 'no matching rows shows filter empty state');
+eq(group.getAttribute('data-sqb-filter-empty'), 'true', 'empty workspace group is hidden');
+anchorButton.click();
+flushRaf();
+menu.querySelector('[data-sqb-menu-filter="unread"]').click();
+flushRaf();
+ok(!sidebar.querySelector('.sqb-filter-empty'), 'clearing filter removes empty state');
+eq(group.getAttribute('data-sqb-filter-empty'), null, 'clearing filter restores empty group visibility');
+
+anchorButton.click();
+flushRaf();
+disposeFilters();
+ok(!rowEls['s-run'].hasAttribute('data-sqb-filter-hidden'), 'dispose clears row filter attributes');
+eq(rowEls['s-run'].style.display, '', 'dispose restores inline row display');
+eq(anchorButton.getAttribute('data-sqb-filter-active'), null, 'dispose clears anchor marker');
+ok(!menu.querySelector('[data-sqb-menu-filter="running"]'), 'dispose removes injected menu items');
 
 // ---------- Host pre-step batch tests ----------
 const { apply: applyHost } = await import(pathToFileURL(path.join(pluginDir, 'index.js')).href);
